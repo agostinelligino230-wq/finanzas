@@ -78,7 +78,14 @@ Se prende una sola vez: crear un token en Supabase (Account → Access Tokens) y
 
 Las migraciones nuevas se llaman `NNN_nombre.sql` y no llevan `begin` ni `commit`: cada una entra completa o no entra. La primera vez se dan por hechas la 001 a la 015.
 
-La app del celular no se actualiza sola: necesita un build nuevo.
+La app del celular no se actualiza sola: necesita un build nuevo. Se arma en la nube de Expo, desde `mobile/` y con la sesión iniciada:
+
+```bash
+npm ci
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Devuelve un enlace para instalar el APK. Las claves públicas (`EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`) están cargadas en el entorno `preview` de Expo, y la firma de Android también vive ahí: si se pierde, los celulares tienen que desinstalar la app para poder actualizarla.
 
 ## Integración continua
 

@@ -64,10 +64,17 @@
             "backgroundColor": "#0a0b14"
           }
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "181c3190-0b92-499c-8a27-60266e76feff"
+      }
+    },
+    "owner": "gncw-zgxk"
   }
 }

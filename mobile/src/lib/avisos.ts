@@ -15,12 +15,13 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
-// El proyecto de EAS (lo agrega `eas init`): sin él no hay avisos y el interruptor no se muestra.
+// Hace falta el proyecto de EAS (lo agrega `eas init`) y, en Android, Firebase (`android.googleServicesFile` en app.json).
+// Sin eso no hay avisos y el interruptor no se muestra.
 const PROJECT_ID = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId ?? "";
-export const avisosDisponibles = Boolean(PROJECT_ID);
+export const avisosDisponibles = Boolean(PROJECT_ID) && (Platform.OS !== "android" || Boolean(Constants.expoConfig?.android?.googleServicesFile));
 
 export async function activarAvisos(): Promise<string | null> {
-  if (!supabase || !PROJECT_ID) return "Los avisos todavía no están configurados en esta versión de la app.";
+  if (!supabase || !avisosDisponibles) return "Los avisos todavía no están configurados en esta versión de la app.";
   if (Platform.OS === "android") await Notifications.setNotificationChannelAsync(CANAL, { name: "Movimientos", importance: Notifications.AndroidImportance.HIGH });
   const permiso = await Notifications.requestPermissionsAsync();
   if (!permiso.granted) return "El celular no dio permiso. Prendé las notificaciones de Finanzas Personales en Ajustes y probá de nuevo.";
