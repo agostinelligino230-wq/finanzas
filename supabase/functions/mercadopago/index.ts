@@ -2,11 +2,11 @@
 // y la app trae sus movimientos sin depender de los mails. Todo entra por ingest_movement: si un movimiento ya
 // había llegado por mail o por aviso del celular, se une en vez de duplicarse.
 // GET ?start=… → manda a la pantalla de Mercado Pago para autorizar.
-// GET ?code=…&state=… → vuelve de Mercado Pago: guarda el permiso (cifrado), trae los últimos 60 días y vuelve a la app.
-// POST (con sesión) → {accion:"actualizar"} trae lo nuevo · {accion:"desconectar"} borra la conexión.
+// GET ?code=…&state=… → vuelve de Mercado Pago: deja el permiso (cifrado) pendiente y vuelve a la app.
+// POST (con sesión) → {accion:"confirmar", codigo} conecta y trae los últimos 60 días · {accion:"actualizar"} trae lo nuevo · {accion:"desconectar"} borra la conexión.
 // POST sin sesión → 401.
-// Archivo único a propósito: se puede publicar desde el panel de Supabase sin la CLI.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { confirmarPendiente, dejarPendiente, olvidarPedido, pedidoVigente, tomarPedido, vuelta } from "../_shared/conexion.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -15,11 +15,9 @@ const CLIENT_ID = Deno.env.get("MP_CLIENT_ID") ?? "";
 const CLIENT_SECRET = Deno.env.get("MP_CLIENT_SECRET") ?? "";
 // Con esta clave se cifran los permisos antes de guardarlos. Si no hay una propia, se usa la de las claves de PDF.
 const TOKEN_KEY = Deno.env.get("MP_TOKEN_KEY") || Deno.env.get("PDF_KEY") || "";
-const DEFAULT_APP = "https://finanzas-personales-ar.vercel.app";
-const APP_SCHEME = "finanzas://";
 // Esta misma dirección hay que cargarla en "URLs de redireccionamiento" de la aplicación de Mercado Pago.
 const REDIRECT_URI = SUPABASE_URL + "/functions/v1/mercadopago";
-const API = "https://api.mercadopago.com";
+const API = Deno.env.get("MP_API_URL") || "https://api.mercadopago.com";
 // Durante la prueba, lo que llega solo por la API queda «para revisar» (no suma hasta que lo confirmás),
 // así ningún gasto se cuenta dos veces si la API y el mail no coinciden. Con MP_TRUST=verified suma directo.
 const TRUST_NUEVOS = Deno.env.get("MP_TRUST") === "verified" ? "verified" : "doubtful";
@@ -29,13 +27,7 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-// Solo se vuelve a la app (dominios propios o la app del celular), nunca a otro sitio.
-const safeReturn = (value: string | null) => (value && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(value)) || (value && /^http:\/\/localhost(:\d+)?$/.test(value)) || value === APP_SCHEME ? value : DEFAULT_APP;
-const returnUrl = (value: string | null, status: string) => {
-  const base = safeReturn(value);
-  return (base === APP_SCHEME ? APP_SCHEME + "conectar" : base + "/conectar") + "?mp=" + status;
-};
-
+type Permiso = { mp_user_id: string; nickname: string | null; email: string | null; access_token: string; refresh_token: string | null; expires_at: string | null };
 type Link = {
   user_id: string; mp_user_id: string; nickname: string | null; email: string | null; access_token: string; refresh_token: string | null;
   expires_at: string | null; last_sync_at: string | null; report_requested_at: string | null;
@@ -55,16 +47,16 @@ Deno.serve(async (req) => {
     return json({ error: "Método no permitido" }, 405);
   } catch (error) {
     console.error(error);
-    return json({ error: String(error) }, 500);
+    return json({ error: "interno" }, 500);
   }
 });
 
 // ---------- Conexión (OAuth) ----------
 
 async function start(state: string) {
-  const { data } = await admin.from("mp_link_states").select("state, return_to").eq("state", state).maybeSingle();
-  if (!data) return Response.redirect(DEFAULT_APP + "/conectar?mp=error", 302);
-  if (!CLIENT_ID || !CLIENT_SECRET || !TOKEN_KEY) return Response.redirect(returnUrl(data.return_to, "sin-configurar"), 302);
+  const pedido = await pedidoVigente(admin, "mp_link_states", state);
+  if (!pedido) return Response.redirect(vuelta(null, "mp", "error"), 302);
+  if (!CLIENT_ID || !CLIENT_SECRET || !TOKEN_KEY) return Response.redirect(vuelta(pedido.return_to, "mp", "sin-configurar"), 302);
   const params = new URLSearchParams({ client_id: CLIENT_ID, response_type: "code", platform_id: "mp", state, redirect_uri: REDIRECT_URI });
   return Response.redirect("https://auth.mercadopago.com/authorization?" + params.toString(), 302);
 }
@@ -72,35 +64,47 @@ async function start(state: string) {
 async function callback(url: URL) {
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
-  const { data: saved } = state ? await admin.from("mp_link_states").select("user_id, return_to").eq("state", state).maybeSingle() : { data: null };
-  const back = (status: string) => Response.redirect(returnUrl(saved?.return_to ?? null, status), 302);
-  if (!saved) return back("error");
-  await admin.from("mp_link_states").delete().eq("state", state!);
-  if (!code) return back("cancelado");
+  const pedido = await tomarPedido(admin, "mp_link_states", state);
+  if (!pedido) return Response.redirect(vuelta(null, "mp", "error"), 302);
+  const back = async (status: string) => {
+    await olvidarPedido(admin, "mp_link_states", state!);
+    return Response.redirect(vuelta(pedido.return_to, "mp", status), 302);
+  };
+  if (!code) return await back("cancelado");
 
   const token = await oauth({ grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI });
-  if (!token?.access_token || !token.user_id) { console.error("oauth", token?.message ?? token?.error ?? "sin token"); return back("error"); }
+  if (!token?.access_token || !token.user_id) { console.error("oauth", token?.message ?? token?.error ?? "sin token"); return await back("error"); }
   const access = String(token.access_token);
   const me = await mpGet(access, "/users/me");
   const sealedAccess = await seal(access);
   const sealedRefresh = token.refresh_token ? await seal(String(token.refresh_token)) : null;
-  if (!sealedAccess) return back("error");
-  const link = {
-    user_id: saved.user_id, mp_user_id: String(token.user_id), nickname: me.ok ? me.data?.nickname ?? null : null, email: me.ok ? me.data?.email ?? null : null,
-    access_token: sealedAccess, refresh_token: sealedRefresh, expires_at: expiry(token.expires_in), last_result: null, report_requested_at: null,
-  };
-  const { error } = await admin.from("mp_links").upsert(link, { onConflict: "user_id" });
-  if (error) { console.error("mp_links", error.message); return back("error"); }
-  const { data: row } = await admin.from("mp_links").select("*").eq("user_id", saved.user_id).single();
-  try { await sync(row as Link, 60); } catch (error) { console.error("primera lectura", error); }
-  return back("ok");
+  if (!sealedAccess) return await back("error");
+  // Todavía no se conecta: queda pendiente (cifrado) hasta que la app lo confirme con la sesión de quien empezó.
+  const codigo = await dejarPendiente(admin, "mp_link_states", state!, {
+    mp_user_id: String(token.user_id), nickname: me.ok ? me.data?.nickname ?? null : null, email: me.ok ? me.data?.email ?? null : null,
+    access_token: sealedAccess, refresh_token: sealedRefresh, expires_at: expiry(token.expires_in),
+  } satisfies Permiso);
+  if (!codigo) return await back("error");
+  return Response.redirect(vuelta(pedido.return_to, "mp", "confirmar", codigo), 302);
+}
+
+// La app volvió de Mercado Pago: si es la misma persona que empezó, se guarda el permiso y se traen los últimos 60 días.
+async function confirmar(userId: string, codigo: unknown) {
+  const result = await confirmarPendiente<Permiso>(admin, "mp_link_states", userId, codigo);
+  if ("error" in result) return result;
+  const { error } = await admin.from("mp_links").upsert({ user_id: userId, ...result.permiso, last_result: null, report_requested_at: null }, { onConflict: "user_id" });
+  if (error) { console.error("mp_links", error.message); return { error: "interno" }; }
+  const { data: row } = await admin.from("mp_links").select("*").eq("user_id", userId).single();
+  try { await sync(row as Link, 60); } catch (reason) { console.error("primera lectura", reason); }
+  return { ok: true };
 }
 
 async function request(req: Request) {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const body = await req.json().catch(() => ({})) as { accion?: string };
+  const body = await req.json().catch(() => ({})) as { accion?: string; codigo?: string };
   const { data: auth } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
   if (!auth?.user) return json({ error: "No autorizado" }, 401);
+  if (body.accion === "confirmar") return json(await confirmar(auth.user.id, body.codigo));
   const { data: row } = await admin.from("mp_links").select("*").eq("user_id", auth.user.id).maybeSingle();
   if (!row) return json({ error: "Mercado Pago no está conectado" }, 404);
   if (body.accion === "desconectar") {

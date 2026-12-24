@@ -37,7 +37,7 @@ export default function ImportPage() {
   const [listo, setListo] = useState("");
 
   const nombre = gmail.link?.name ?? (user.user_metadata?.full_name as string | undefined) ?? null;
-  const existentes = useMemo(() => [...data.movements, ...data.toReview], [data.movements, data.toReview]);
+  const existentes = useMemo(() => [...data.movements, ...data.toReview].map((item) => (item.yaSumado ? { ...item, amount: item.amount + item.yaSumado } : item)), [data.movements, data.toReview]);
   const items = useMemo(() => (filas ? leerFilas(filas, header, columnas) : []), [filas, header, columnas]);
   const estados = useMemo(() => new Map(items.map((item) => [item.clave, estadoDe(item, proveedor, existentes, nombre)])), [items, proveedor, existentes, nombre]);
   // Cada vez que cambia lo leído, quedan tildados solo los nuevos.
@@ -97,7 +97,7 @@ export default function ImportPage() {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary-text)]"><FileSpreadsheet size={20} /></div>
           <div>
             <h1 className="text-lg font-bold">Importar movimientos</h1>
-            <p className="text-sm text-[var(--muted)]">Subí el archivo de movimientos que descargás de tu banco o billetera (Excel o CSV). Se lee en tu compu y antes de cargar nada te mostramos qué entra. Si subís el mismo archivo dos veces, no se duplica.</p>
+            <p className="text-sm text-[var(--muted)]">Subí el archivo de movimientos que descargás de tu banco o billetera (Excel o CSV). Se lee en tu dispositivo y antes de cargar nada te mostramos qué entra. Si subís el mismo archivo dos veces, no se duplica.</p>
           </div>
         </div>
         <ErrorBox message={error} />
@@ -173,7 +173,7 @@ export default function ImportPage() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-sm tabular-nums"><span className="text-[var(--income)]">+{money(pesos("ingreso"))}</span> · <span className="text-[var(--expense)]">−{money(pesos("gasto"))}</span>{elegidosItems.some((item) => item.moneda === "USD") && <span className="text-[var(--muted)]"> (más lo que está en dólares, con la cotización de cada día)</span>}</span>
-                <button type="button" disabled={guardando || !elegidosItems.length} onClick={guardar} className="h-12 rounded-2xl bg-[var(--primary)] px-5 font-semibold text-white disabled:opacity-60">
+                <button type="button" disabled={guardando || !elegidosItems.length} onClick={guardar} className="h-12 rounded-2xl bg-[var(--accent)] px-5 font-semibold text-[var(--accent-text)] disabled:opacity-60">
                   {guardando ? "Importando…" : "Importar " + elegidosItems.length + (elegidosItems.length === 1 ? " movimiento" : " movimientos")}
                 </button>
               </div>

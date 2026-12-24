@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthGate";
-import { CategoryIcon, Card, ErrorBox, Tabs } from "./ui";
-import { findCategory, useCategories } from "../lib/categories";
+import { Card, ErrorBox, Tabs } from "./ui";
+import Dona, { type Reparto } from "./Dona";
+import { useCategories } from "../lib/categories";
 import { compactMoney, monthLabel, money, shiftMonth, shortMonth } from "../lib/format";
 import { currentCycle, inCycle } from "../../shared/cobro";
+import { sinMesesVacios } from "../../shared/comparar";
 import { useMovements } from "../lib/movements";
 
 type Range = "6" | "12";
@@ -45,14 +47,15 @@ export default function ChartsPage() {
     return Array.from({ length: count }, (_, index) => shiftMonth(last, index - count + 1));
   }, [range, cobro]);
 
-  const data = useMemo(() => months.map((month) => {
+  const data = useMemo(() => sinMesesVacios(months.map((month) => {
     const items = movements.filter((item) => inCycle(item.date, month, cobro));
     const income = items.filter((item) => item.type === "ingreso").reduce((sum, item) => sum + item.amount, 0);
     const expense = items.filter((item) => item.type === "gasto").reduce((sum, item) => sum + item.amount, 0);
     const saving = items.filter((item) => item.type === "gasto" && item.category === "ahorro").reduce((sum, item) => sum + item.amount, 0);
     return { month, income, expense, saving, result: income - expense };
-  }), [months, movements, cobro]);
+  }), (row) => row.income + row.expense > 0), [months, movements, cobro]);
 
+  const accumulated = movements.reduce((sum, item) => sum + (item.type === "ingreso" ? item.amount : -item.amount), 0);
   const max = Math.max(1, ...data.flatMap((row) => [row.income, row.expense, row.saving]));
   const niceMax = (() => { const step = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / step) * step; })();
   const plotW = W - PAD.left - PAD.right;
@@ -63,23 +66,16 @@ export default function ChartsPage() {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ratio * niceMax);
 
   const current = data.find((row) => row.month === selected) ?? data[data.length - 1];
-  const breakdown = useMemo(() => {
-    const map = new Map<string, number>();
-    movements.filter((item) => item.type === "gasto" && inCycle(item.date, current.month, cobro)).forEach((item) => map.set(item.category, (map.get(item.category) ?? 0) + item.amount));
-    const total = [...map.values()].reduce((sum, value) => sum + value, 0);
-    return { total, rows: [...map.entries()].map(([id, value]) => ({ category: findCategory(categories, "gasto", id), value, percent: total > 0 ? (value / total) * 100 : 0 })).sort((a, b) => b.value - a.value) };
-  }, [movements, current.month, categories, cobro]);
-
-  // Anillo por categoría con 2px de separación entre segmentos
-  const donut = (() => {
-    const radius = 70; const stroke = 22; const circumference = 2 * Math.PI * radius; let offset = 0;
-    return breakdown.rows.map((row) => { const length = (row.value / (breakdown.total || 1)) * circumference; const segment = { color: row.category.color, dash: Math.max(0, length - 2), offset }; offset += length; return segment; }).map((segment, index) => <circle key={index} cx="90" cy="90" r={radius} fill="none" stroke={segment.color} strokeWidth={stroke} strokeDasharray={`${segment.dash} ${circumference}`} strokeDashoffset={-segment.offset} transform="rotate(-90 90 90)" />);
-  })();
+  const reparto = useMemo<Reparto[]>(() => data.map(({ month }) => {
+    const gastos = new Map<string, number>();
+    movements.filter((item) => item.type === "gasto" && inCycle(item.date, month, cobro)).forEach((item) => gastos.set(item.category, (gastos.get(item.category) ?? 0) + item.amount));
+    return { month, gastos };
+  }), [data, movements, cobro]);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
       <ErrorBox message={error} />
-      <Tabs value={range} onChange={setRange} options={[{ value: "6", label: "Últimos 6 meses" }, { value: "12", label: "Últimos 12 meses" }]} />
+      <Tabs value={range} onChange={setRange} options={[{ value: "6", label: "6 meses" }, { value: "12", label: "12 meses" }]} />
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -89,7 +85,8 @@ export default function ChartsPage() {
           </div>
         </div>
         <div ref={boxRef} className="relative mt-3">
-          <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Ingresos, gastos y ahorro por mes">
+          <svg key={range} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Ingresos, gastos y ahorro por mes">
+            <defs>{SERIES.map((serie) => <linearGradient key={serie.key} id={"barra-" + serie.key} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={serie.color} /><stop offset="1" stopColor={serie.color} stopOpacity=".6" /></linearGradient>)}</defs>
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth="1" />
@@ -103,7 +100,7 @@ export default function ChartsPage() {
               return (
                 <g key={row.month} onMouseEnter={() => setSelected(row.month)} onClick={() => setSelected(row.month)} style={{ cursor: "pointer" }}>
                   {active && <rect x={x0 + 2} y={PAD.top} width={groupW - 4} height={plotH} rx="8" fill="var(--surface-2)" />}
-                  {SERIES.map((serie, serieIndex) => { const value = row[serie.key as SeriesKey]; return <path key={serie.key} d={barPath(start + serieIndex * (barW + 2), y(value), barW, PAD.top + plotH - y(value))} fill={serie.color} />; })}
+                  {SERIES.map((serie, serieIndex) => { const value = row[serie.key as SeriesKey]; return <path key={serie.key} d={barPath(start + serieIndex * (barW + 2), y(value), barW, PAD.top + plotH - y(value))} fill={"url(#barra-" + serie.key + ")"} className="barra-svg" style={{ animationDelay: index * 45 + serieIndex * 40 + "ms" }} />; })}
                   <text x={x0 + groupW / 2} y={H - 8} textAnchor="middle" fontSize="12" fontWeight={active ? 700 : 400} fill={active ? "var(--text)" : "var(--muted)"}>{shortMonth(row.month)}</text>
                   <rect x={x0} y={PAD.top} width={groupW} height={plotH + PAD.bottom} fill="transparent" />
                 </g>
@@ -118,30 +115,10 @@ export default function ChartsPage() {
           <p><span className="block text-[var(--muted)]">Ahorro</span><strong className="tabular-nums">{money(current.saving)}</strong></p>
           <p><span className="block text-[var(--muted)]">Te quedó</span><strong className="tabular-nums" style={{ color: current.result < 0 ? "var(--expense)" : "var(--income)" }}>{money(current.result)}</strong></p>
         </div>
-        <p className="mt-2 text-xs text-[var(--muted)]">Tocá un mes en el gráfico para ver el detalle.</p>
+        <p className="mt-2 text-xs text-[var(--muted)]">Tocá un mes en el gráfico para ver el detalle. Saldo acumulado de todos los meses: <strong className="tabular-nums text-[var(--text)]">{money(accumulated)}</strong></p>
       </Card>
 
-      <Card>
-        <h2 className="text-lg font-bold">¿En qué se fue la plata en {monthLabel(current.month).toLowerCase()}?</h2>
-        {breakdown.rows.length === 0 ? <p className="mt-4 text-sm text-[var(--muted)]">No hay gastos cargados ese mes.</p> : (
-          <div className="mt-4 grid items-center gap-5 sm:grid-cols-[180px_1fr]">
-            <div className="relative mx-auto h-[180px] w-[180px]">
-              <svg viewBox="0 0 180 180" className="h-full w-full" role="img" aria-label="Gastos por categoría">{donut}</svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-xs text-[var(--muted)]">Total</span><span className="text-lg font-bold tabular-nums">{compactMoney(breakdown.total)}</span></div>
-            </div>
-            <div className="space-y-2">
-              {breakdown.rows.map((row) => (
-                <div key={row.category.id} className="flex items-center gap-3">
-                  <CategoryIcon category={row.category} size={32} />
-                  <span className="min-w-0 flex-1 truncate font-medium">{row.category.name}</span>
-                  <span className="w-11 text-right text-sm text-[var(--muted)] tabular-nums">{Math.round(row.percent)}%</span>
-                  <span className="min-w-24 text-right font-semibold tabular-nums">{money(row.value)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </Card>
+      <Dona meses={reparto} month={current.month} onMonth={setSelected} categories={categories} />
     </div>
   );
 }

@@ -1,51 +1,85 @@
 # Finanzas Personales
 
-## Descripción
+App de finanzas personales para Argentina: carga tus movimientos sola (mails y notificaciones de bancos y billeteras), los ordena por mes o de cobro a cobro, y te dice cómo venís.
 
-Aplicación simplificada de finanzas personales con dos áreas principales: registro diario de gastos y metas de ahorro. Funciona con datos demo locales hasta conectar un backend.
+- **Web:** React 19 · TypeScript · Vite · Tailwind CSS · PWA (`src/`), publicada en Vercel.
+- **App:** Expo / React Native (`mobile/`, ver `mobile/AGENTS.md`).
+- **Servidor:** Supabase: base de datos (`supabase/migrations/`) y funciones (`supabase/functions/`).
+- **`shared/`:** las cuentas y reglas que usan la web, la app y el servidor. Si algo se calcula, va acá.
 
-## Stack
+## Pantallas
 
-React 19 · TypeScript · Vite · Tailwind CSS · PWA
+| Ruta | Qué es |
+|------|--------|
+| `/` | Inicio: disponible, ingresos y gastos contra el mes anterior, cómo venís, meta y mes a mes |
+| `/asistente` | Cuánto podés gastar y cuánto tenés que ahorrar este mes, alertas, límites por categoría y preguntas con IA |
+| `/movimientos` | Todos los movimientos, con filtros |
+| `/graficos` | Gastos por categoría y evolución |
+| `/gastos-fijos` | Gastos fijos y tarjetas del mes |
+| `/tarjetas` | Tarjetas, cuotas y resúmenes |
+| `/ahorro` | Metas de ahorro, que se suman solas |
+| `/sugerencias` | Guía de presupuesto con tus números |
+| `/conectar` | Gmail, Mercado Pago y celular |
 
-## Estructura
-
-- `/src/App.tsx` — punto de entrada con React Router
-- `/src/components/Layout.tsx` — Layout principal con sidebar de navegación y header responsive
-- `/src/components/ExpensesPage.tsx` — Registro diario, categorías, filtros y totales
-- `/src/components/SavingsPage.tsx` — Metas de ahorro mensuales, semestrales y anuales con progreso
-
-## Rutas
-
-| Ruta | Componente |
-|------|-----------|
-| `/` | Gastos diarios |
-| `/ahorro` | Metas de ahorro |
-
-## Instalación
+## Comandos
 
 ```bash
 npm install
-npm run dev    # desarrollo (Vite)
-npm run build  # build de producción → dist/
+npm run dev        # desarrollo (necesita VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY, ver .env.example)
+npm run typecheck  # tipos
+npm test           # pruebas de las cuentas (tests/)
+npm run build      # build de producción → dist/
+npm run motor      # regenera supabase/functions/_shared/motor.js después de tocar shared/
 ```
 
-## Datos y backend
+## Asistente
 
-La app ya incluye la estructura de persistencia para movimientos, gastos fijos y metas de ahorro mediante Supabase. Mientras no haya un proyecto conectado y el usuario no haya iniciado sesión, la interfaz continúa usando datos demo locales. Conectá un proyecto desde el panel Backend de Cosmos y aplicá la migración `001_finanzas_persistencia.sql` para habilitar el almacenamiento seguro por usuario.
+Las cuentas las hace `shared/asistente.ts` (sin IA), y es lo mismo que usan la web, los avisos al celular y el chat. El servidor no puede leer `shared/` directo: usa `supabase/functions/_shared/motor.js`, que se genera con `npm run motor`.
 
-## Deploy en Vercel
+La IA (Gemini) solo explica esos números. Arranca apagada: cada persona la activa y ve qué se manda. Van totales, categorías, fijos, metas y los diez gastos más grandes; nunca nombres de terceros, CBU, notas, fotos ni lugares (`resumenParaIA`).
 
-Dentro de Cosmos no hace falta crear archivos `.env`, copiar claves ni configurar manualmente las variables públicas. Si exportás el proyecto fuera de Cosmos, configurá las variables públicas de Supabase en el proveedor de despliegue y agregá el dominio publicado a los redirects de Auth.
+Es la pestaña del centro, con la cantidad de avisos encima. No hay botones flotantes: lo que se carga a mano entra por «Cargar», en las tarjetas de Ingresos y Gastos de Inicio.
+
+Usa los secretos que ya existen (`GEMINI_API_KEY` y `CRON_SECRET`). Opcionales: `GEMINI_MODEL_ASISTENTE`, `ASISTENTE_IA=off` para apagar el chat, `ASISTENTE_TOPE_DIARIO` (20 preguntas por persona) y `ASISTENTE_TOPE_MENSUAL` (1000 en toda la app).
+
+## Diseño
+
+- **Pensada para el teléfono.** La web usa la misma barra de abajo que la app; en computadora se abre a dos columnas.
+- **Colores:** verde para lo que entra y para confirmar, violeta para lo que sale y para lo elegido. El ámbar es solo para advertencias. Los tokens están en `src/styles.css` y `mobile/src/lib/theme.ts`: si cambia uno, cambia el otro.
+- **Oscuro de entrada.** Se pasa a claro desde el perfil (arriba a la derecha) y queda guardado en cada dispositivo.
+- **Perfil:** nombre y foto en `user_settings` (`019_perfil.sql`). La foto se achica a 256 × 256 antes de subirla. Sin foto propia se usa la de Google, o la inicial.
+- **Comparaciones:** el mes en curso se compara con el anterior a la misma altura, no contra el mes entero (`shared/comparar.ts`).
+- **Movimiento:** si el teléfono pide menos animaciones, no se anima nada.
+
+## Bienvenida y metas
+
+Al entrar por primera vez se pregunta cuánto entra por mes (aproximado, se puede saltear), qué día se cobra y si hay una meta. Con el ingreso se muestra cómo repartirlo; con la meta, cuánto separar por mes.
+
+Una meta puede tener un plan aceptado: para qué mes, desde cuándo y cuánto por mes (`shared/metas.ts`). Mientras esté vigente, el límite del mes reserva esa cuota, la guía de presupuesto se ajusta y los avisos ayudan a cumplirla: gasto de más, ingreso extra, lo que falta separar y si hay que rehacer el plan. Una meta también puede arrancar cuando termina otra.
+
+Todo se dice en totales del mes, nunca por día.
+
+## Lo que se hace solo
+
+- **Naranja X** avisa cada compra: el pago del resumen suma solo la diferencia (`shared/compras-tarjeta.ts`). Se calcula al mostrar, así que también corrige lo ya cargado; en la base queda lo que se pagó.
+- **Ahorro:** lo que entra en la categoría Ahorro va a las metas, en orden, o a la que nombre el movimiento (`metasConMovimientos`).
+- **Límites y sugerencias:** salen de los ingresos y gastos reales. Un límite puesto a mano manda sobre el automático.
+- **Inflación:** los promedios de otros meses se pasan a precios de hoy con el índice del INDEC (`shared/inflacion.ts`). Sin ese dato, se compara sin ajustar.
+
+## Conectar Gmail y Mercado Pago
+
+Al volver de Google o Mercado Pago el permiso queda pendiente. La app lo confirma sola con un código y la sesión abierta, y el servidor lo guarda únicamente si es la misma persona que empezó (`supabase/functions/_shared/conexion.ts`). Así, pasarle el enlace a otro no sirve para leer su cuenta. Si la web se usa desde otro dominio, hay que sumarlo al secreto `APP_ORIGENES`.
+
+## Publicación
+
+Al entrar un cambio a `main`, `.github/workflows/publicar.yml` corre los controles, aplica las migraciones que falten y publica las funciones. La web la publica Vercel.
+
+Se prende una sola vez: crear un token en Supabase (Account → Access Tokens) y guardarlo en GitHub (Settings → Secrets and variables → Actions) con el nombre `SUPABASE_ACCESS_TOKEN`. El repositorio es público: el token va solo ahí, nunca en un archivo. Sin el token, el workflow avisa y no publica nada.
+
+Las migraciones nuevas se llaman `NNN_nombre.sql` y no llevan `begin` ni `commit`: cada una entra completa o no entra. La primera vez se dan por hechas la 001 a la 015.
+
+La app del celular no se actualiza sola: necesita un build nuevo.
 
 ## Integración continua
 
-El workflow `.github/workflows/cosmos-build.yml` valida el build en cada push y, si falta `package-lock.json`, lo genera y propone un PR con el lockfile.
-
-## Navegación
-
-SPA con React Router. Sidebar lateral con dos áreas, colapsable en móvil. La pantalla principal prioriza la carga rápida de gastos y la segunda pestaña concentra las metas de ahorro.
-
----
-
-_Generado con Cosmos Code_
+`.github/workflows/cosmos-build.yml` corre tipos, pruebas, control del motor y build en cada push.

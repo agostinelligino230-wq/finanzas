@@ -11,11 +11,11 @@ import { useAuth } from "../lib/auth";
 import { useCards } from "../lib/cards";
 import { useFixed } from "../lib/fixed";
 import { radius, useColors } from "../lib/theme";
-import { Fab } from "../components/Fab";
+import { Fondo, Hero } from "../components/Fondo";
 import { Icon } from "../components/Icon";
 import { ProviderIcon } from "../components/ProviderIcon";
 import { FIXED_ICONS, PaidCheck, close, confirmAction } from "../components/fixedUi";
-import { Button, Card, CategoryIcon, ErrorBox, IconButton, MonthPicker, Segmented, T, styles } from "../components/ui";
+import { Button, Card, CategoryIcon, ErrorBox, IconButton, MonthPicker, Numero, Segmented, T, styles } from "../components/ui";
 
 export default function FixedScreen() {
   const { session } = useAuth();
@@ -58,6 +58,7 @@ function FixedAndCards({ userId }: { userId: string }) {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Fondo />
       <View style={[styles.row, { paddingHorizontal: 8, paddingTop: 4, gap: 4 }]}>
         <IconButton icon="ChevronLeft" label="Volver" color={colors.text} onPress={close} />
         <T variant="title" style={{ flex: 1, fontSize: 20 }} numberOfLines={1}>Fijos y tarjetas</T>
@@ -71,9 +72,9 @@ function FixedAndCards({ userId }: { userId: string }) {
         <ErrorBox message={fixed.error || cardsData.error} onRetry={refresh} />
         <MonthPicker month={month} onChange={setMonth} />
 
-        <View style={{ backgroundColor: colors.hero, borderRadius: 28, padding: 20, gap: 4 }}>
+        <Hero>
           <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 14 }}>Fijos y tarjetas de {monthName}</Text>
-          <Text accessibilityRole="header" style={{ color: colors.heroText, fontSize: 36, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{money(total)}</Text>
+          <Numero value={total} style={{ color: colors.heroText, fontSize: 36, letterSpacing: -0.8 }} />
           <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
             {[{ label: "Ya pagado", value: paidTotal }, { label: "Falta pagar", value: total - paidTotal }].map((box) => (
               <View key={box.label} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 16, padding: 12 }}>
@@ -82,8 +83,10 @@ function FixedAndCards({ userId }: { userId: string }) {
               </View>
             ))}
           </View>
-          <Text style={{ color: colors.heroText, opacity: 0.75, fontSize: 12, marginTop: 12 }}>Al marcar algo como pagado se suma a tus gastos del mes en Inicio.</Text>
-        </View>
+          <Pressable accessibilityRole="button" onPress={add} style={({ pressed }) => ({ marginTop: 12, minHeight: 48, borderRadius: radius.field, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "rgba(255,255,255,0.15)", opacity: pressed ? 0.7 : 1 })}>
+            <Icon name="Plus" size={18} color={colors.heroText} /><Text style={{ color: colors.heroText, fontSize: 15, fontWeight: "600" }}>{tab === "fijos" ? "Agregar gasto fijo" : "Agregar cuota o débito"}</Text>
+          </Pressable>
+        </Hero>
 
         <Segmented value={tab} onChange={setTab} options={[{ value: "fijos", label: "Fijos" }, { value: "tarjetas", label: "Tarjetas" }]} />
 
@@ -91,7 +94,7 @@ function FixedAndCards({ userId }: { userId: string }) {
           <>
             <SectionTitle icon="CalendarClock" label="Gastos fijos" total={fixedTotal} />
             {!fixed.loaded && !fixed.error ? <ActivityIndicator color={colors.primary} style={{ marginVertical: 24 }} /> : fixed.rows.length === 0 ? (
-              <Card style={{ paddingVertical: 24 }}><T variant="small" style={{ textAlign: "center", fontSize: 14 }}>No hay gastos fijos en {monthName}. Agregá alquiler, luz o gimnasio con el botón +.</T></Card>
+              <Card style={{ paddingVertical: 24 }}><T variant="small" style={{ textAlign: "center", fontSize: 14 }}>No hay gastos fijos en {monthName}. Agregá alquiler, luz o gimnasio con «Agregar gasto fijo».</T></Card>
             ) : (
               <Card style={{ paddingVertical: 4 }}>
                 {fixed.rows.map((row, index) => <FixedRow key={row.item.id} row={row} first={index === 0} cardName={cards.find((card) => card.id === row.item.cardId)?.name} onToggle={() => toggleFixed(row)} onEdit={() => editFixed(row)} />)}
@@ -119,7 +122,6 @@ function FixedAndCards({ userId }: { userId: string }) {
           </>
         )}
       </ScrollView>
-      <Fab onPress={add} label={tab === "fijos" ? "Agregar gasto fijo" : "Agregar cuota o débito de tarjeta"} />
       </View>
     </SafeAreaView>
   );

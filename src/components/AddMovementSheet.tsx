@@ -43,7 +43,7 @@ function CategoryCreator({ kind, onCreate, onCancel }: { kind: MovementType; onC
       {error && <p className="text-sm text-[var(--expense)]">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="h-11 flex-1 rounded-2xl border border-[var(--border)] font-semibold">Cancelar</button>
-        <button type="button" disabled={busy} onClick={create} className="h-11 flex-1 rounded-2xl bg-[var(--primary)] font-semibold text-white disabled:opacity-60">{busy ? "Creando…" : "Crear categoría"}</button>
+        <button type="button" disabled={busy} onClick={create} className="h-11 flex-1 rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)] disabled:opacity-60">{busy ? "Creando…" : "Crear categoría"}</button>
       </div>
     </div>
   );
@@ -57,6 +57,7 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
   const [description, setDescription] = useState("");
   const [paid, setPaid] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [mas, setMas] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState<Currency>("ARS");
@@ -67,7 +68,7 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
 
   useEffect(() => {
     if (!open) return;
-    setKind(initialKind); setAmount(""); setCategory(""); setDate(todayISO()); setDescription(""); setPaid(true); setCreating(false); setError("");
+    setKind(initialKind); setAmount(""); setCategory(""); setDate(todayISO()); setDescription(""); setPaid(true); setCreating(false); setMas(false); setError("");
     setCurrency("ARS"); setRate(""); setRateTouched(false);
   }, [open, initialKind]);
 
@@ -110,21 +111,15 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Agregar movimiento" onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-5 pb-8 text-[var(--text)] shadow-2xl sm:rounded-[28px]">
+      <div role="dialog" aria-modal="true" aria-label={kind === "gasto" ? "Nuevo gasto" : "Nuevo ingreso"} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-5 pb-8 text-[var(--text)] shadow-2xl sm:rounded-[28px]">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Nuevo movimiento</h2>
+          <h2 className="text-lg font-bold">{kind === "gasto" ? "Nuevo gasto" : "Nuevo ingreso"}</h2>
           <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--surface-2)]" aria-label="Cerrar"><X size={20} /></button>
         </div>
-        <Tabs value={kind} onChange={changeKind} options={[{ value: "gasto", label: "Gasto" }, { value: "ingreso", label: "Ingreso" }]} />
+        <Tabs suave value={kind} onChange={changeKind} options={[{ value: "gasto", label: "Gasto" }, { value: "ingreso", label: "Ingreso" }]} />
 
-        <div className="mt-4 flex justify-center">
-          <div className="flex rounded-full bg-[var(--surface-2)] p-1 text-sm font-semibold">
-            {(["ARS", "USD"] as const).map((item) => <button key={item} type="button" onClick={() => setCurrency(item)} className={"h-8 rounded-full px-4 " + (currency === item ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]")}>{item === "ARS" ? "$ Pesos" : "US$ Dólares"}</button>)}
-          </div>
-        </div>
-
-        <div className="mt-3 text-center">
-          <input value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="0" aria-label="Monto" className="w-full bg-transparent text-center text-4xl font-bold tabular-nums outline-none placeholder:text-[var(--muted)]" style={{ color: kind === "gasto" ? "var(--expense)" : "var(--income)" }} />
+        <div className="mt-5 text-center">
+          <input autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="0" aria-label="Monto" className="w-full bg-transparent text-center text-4xl font-bold tabular-nums outline-none placeholder:text-[var(--muted)]" style={{ color: kind === "gasto" ? "var(--expense)" : "var(--income)" }} />
           {currency === "ARS" ? (
             <p className="mt-1 text-sm text-[var(--muted)]">{value > 0 ? money(value) : "Pesos argentinos"}</p>
           ) : (
@@ -166,7 +161,7 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
         <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Fecha</p>
         <div className="flex flex-wrap items-center gap-2">
           {quickDates.map((item) => <button key={item.label} type="button" onClick={() => setDate(item.value)} className={"h-10 rounded-full px-4 text-sm font-semibold " + (date === item.value ? "bg-[var(--primary)] text-white" : "bg-[var(--surface-2)] text-[var(--muted)]")}>{item.label}</button>)}
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Otra fecha" className={"h-10 rounded-full border px-3 text-sm " + (isQuick ? "border-[var(--border)] bg-transparent text-[var(--muted)]" : "border-[var(--primary)] bg-[var(--primary-soft)]")} />
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Otra fecha" className={"h-10 rounded-full border px-3 text-base " + (isQuick ? "border-[var(--border)] bg-transparent text-[var(--muted)]" : "border-[var(--primary)] bg-[var(--primary-soft)]")} />
         </div>
 
         <label className="mt-5 block">
@@ -174,8 +169,14 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
           <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={kind === "gasto" ? "Ej.: luz, gas, súper" : "Ej.: sueldo de octubre"} className={field} />
         </label>
 
-        {kind === "gasto" && (
-          <label className="mt-4 flex cursor-pointer items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+        {!mas && <button type="button" onClick={() => setMas(true)} className="mt-2 min-h-11 text-sm font-semibold text-[var(--primary-text)]">{kind === "gasto" ? "En dólares o sin pagar todavía" : "Es en dólares"}</button>}
+        {mas && (
+          <div className="mt-4 flex rounded-2xl bg-[var(--surface-2)] p-1 text-sm font-semibold">
+            {(["ARS", "USD"] as const).map((item) => <button key={item} type="button" onClick={() => setCurrency(item)} className={"min-h-10 flex-1 rounded-xl " + (currency === item ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]")}>{item === "ARS" ? "Pesos" : "Dólares"}</button>)}
+          </div>
+        )}
+        {mas && kind === "gasto" && (
+          <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 py-3">
             <span><span className="block font-semibold">Ya lo pagué</span><span className="text-sm text-[var(--muted)]">Si no, queda como pendiente de pago.</span></span>
             <input type="checkbox" checked={paid} onChange={(event) => setPaid(event.target.checked)} className="h-6 w-6 accent-[var(--primary)]" />
           </label>

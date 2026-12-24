@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { readCache, writeCache } from "./cache";
-import { MOVEMENT_COLUMNS, counts, fromRow, isListed, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../shared/movimientos";
+import { cardFromRow, type CardRow, type CardsState, type CreditCard } from "../../shared/tarjetas";
+import { descontarCompras } from "../../shared/compras-tarjeta";
+import { MOVEMENT_COLUMNS, counts, fromRow, isListed, loadAllRows, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../shared/movimientos";
 // Tipos y reglas compartidos con la app del celular (shared/movimientos.ts).
 export * from "../../shared/movimientos";
+export { COMPRA_POR_COMPRA, notaDelPago } from "../../shared/compras-tarjeta";
 
 // Si la base todavía no tiene el registro de avisos (migración 009 sin correr), se cargan igual, sin las vías.
 export async function loadMovementRows() {
   if (!supabase) return { data: [] as MovementRow[], error: null };
-  const query = (columns: string) => supabase!.from("movements").select(columns).order("movement_date", { ascending: false }).order("created_at", { ascending: false });
+  const query = (columns: string) => loadAllRows<MovementRow, { message: string }>((from, to) => supabase!.from("movements").select(columns).order("movement_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to));
   const first = await query(MOVEMENT_COLUMNS);
-  if (!first.error) return { data: (first.data ?? []) as unknown as MovementRow[], error: null };
-  const plain = await query("*");
-  return { data: (plain.data ?? []) as unknown as MovementRow[], error: plain.error };
+  return first.error ? query("*") : first;
 }
 
 const TICKETS = "tickets";
@@ -25,10 +26,15 @@ export async function photoUrl(path: string) {
 }
 
 export function useMovements(userId: string) {
-  const [all, setAll] = useState<Movement[]>(() => readCache<Movement[]>("movements_v2", userId) ?? (readCache<MovementRow[]>("raw:movements", userId) ?? []).map(fromRow));
+  const [crudos, setAll] = useState<Movement[]>(() => readCache<Movement[]>("movements_v2", userId) ?? (readCache<MovementRow[]>("raw:movements", userId) ?? []).map(fromRow));
   const [error, setError] = useState("");
+  // Todavía no llegó la primera carga: no hay que decir «no tenés gastos».
+  const [loaded, setLoaded] = useState(crudos.length > 0);
+  const [tarjetas, setTarjetas] = useState<CreditCard[]>(() => readCache<CardsState>("cards_v3", userId)?.cards ?? []);
+  // El pago del resumen de Naranja X suma solo lo que no había entrado compra por compra.
+  const all = useMemo(() => descontarCompras(crudos, tarjetas), [crudos, tarjetas]);
 
-  useEffect(() => { writeCache("movements_v2", userId, all); }, [all, userId]);
+  useEffect(() => { writeCache("movements_v2", userId, crudos); }, [crudos, userId]);
 
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((value) => value + 1);
@@ -36,10 +42,11 @@ export function useMovements(userId: string) {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
+    supabase.from("credit_cards").select("*").then(({ data, error: cardsError }) => { if (active && !cardsError) setTarjetas(((data ?? []) as CardRow[]).map(cardFromRow)); });
     loadMovementRows().then(({ data, error: loadError }) => {
       if (!active) return;
       if (loadError) setError("No se pudieron cargar los movimientos. Revisá tu conexión.");
-      else setAll(data.map(fromRow));
+      else { setAll(data.map(fromRow)); setLoaded(true); }
     });
     return () => { active = false; };
   }, [userId, version]);
@@ -173,5 +180,5 @@ export function useMovements(userId: string) {
     setAll((current) => current.filter((movement) => movement.id !== item.id));
   };
 
-  return { all, movements, listed, toReview, error, add, togglePaid, confirm, reread, remove, reload, saveDetail, setExcluded, setPlace, split, uploadPhoto, removePhoto };
+  return { all, loaded, movements, listed, toReview, error, add, togglePaid, confirm, reread, remove, reload, saveDetail, setExcluded, setPlace, split, uploadPhoto, removePhoto };
 }

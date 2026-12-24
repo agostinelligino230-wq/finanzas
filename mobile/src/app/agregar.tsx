@@ -52,7 +52,7 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
   const { categories, addCategory } = useCategories(userId);
   const usdEdit = editing?.currency === "USD" && editing.original !== null;
   const [kind, setKind] = useState<MovementType>(initialKind);
-  const [amount, setAmount] = useState(editing ? amountText(usdEdit ? editing.original : editing.amount) : "");
+  const [amount, setAmount] = useState(editing ? amountText(usdEdit ? editing.original : editing.amount + editing.yaSumado) : "");
   const [category, setCategory] = useState(editing?.category ?? "");
   const [date, setDate] = useState(dayText(editing?.date ?? todayISO()));
   const [description, setDescription] = useState(editing?.description ?? "");

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { dayLabel, money, timeLabel, usd } from "../../../shared/format";
+import { dayLabel, diaCorto, money, timeLabel, usd } from "../../../shared/format";
 import { findCategory, type Category } from "../../../shared/categorias";
+import { notaDelPago } from "../../../shared/compras-tarjeta";
 import { findPayee } from "../../../shared/destinatarios";
 import { findProvider } from "../../../shared/providers";
 import { hasDetail, originLabel, type Movement } from "../../../shared/movimientos";
@@ -41,12 +42,12 @@ function Leading({ item, category }: { item: Movement; category: Category }) {
   const { payees } = usePayees(session?.user.id ?? "");
   const payee = findPayee(payees, item);
   const provider = findProvider(item.source);
-  if (payee?.icon) return <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? category.color }} size={32} />;
-  if (item.category === "transferencias" && provider) return <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={32} />;
-  return <CategoryIcon category={category} size={32} />;
+  if (payee?.icon) return <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? category.color }} size={38} />;
+  if (item.category === "transferencias" && provider) return <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={38} />;
+  return <CategoryIcon category={category} size={38} />;
 }
 
-export function MovementRow({ item, categories, onTogglePaid, onRemove, showDay }: { item: Movement; categories: Category[]; onTogglePaid?: (item: Movement) => void; onRemove?: (item: Movement) => void; showDay?: boolean }) {
+export function MovementRow({ item, categories, onTogglePaid, showDay }: { item: Movement; categories: Category[]; onTogglePaid?: (item: Movement) => void; showDay?: boolean }) {
   const colors = useColors();
   const category = findCategory(categories, item.type, item.category);
   const pending = item.type === "gasto" && !item.paid;
@@ -55,34 +56,54 @@ export function MovementRow({ item, categories, onTogglePaid, onRemove, showDay 
     <View style={[styles.row, { paddingVertical: 8 }]}>
       {onTogglePaid && item.type === "gasto" ? (
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.paid }} accessibilityLabel={item.paid ? "Marcar como pendiente" : "Marcar como pagado"} hitSlop={8} onPress={() => onTogglePaid(item)}
-          style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: item.paid ? colors.income : colors.border, backgroundColor: item.paid ? colors.income : "transparent" }}>
-          {item.paid ? <Icon name="Check" size={16} color="#ffffff" /> : null}
+          style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: item.paid ? colors.accent : colors.border, backgroundColor: item.paid ? colors.accent : "transparent" }}>
+          {item.paid ? <Icon name="Check" size={16} strokeWidth={3} color={colors.accentText} /> : null}
         </Pressable>
       ) : <Leading item={item} category={category} />}
       <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
         style={[styles.row, { flex: 1, minWidth: 0 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{item.excluded ? " · no cuenta" : ""}</T>
-          <T variant="small" numberOfLines={1}>{showDay ? dayLabel(item.date) + " · " : ""}{timeLabel(item.createdAt)}{item.currency === "USD" && item.original !== null ? " · " + usd(item.original) + " a " + money(item.rate ?? 0) : ""}</T>
+          <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{item.currency === "USD" && item.original !== null ? " · " + usd(item.original) + " a " + money(item.rate ?? 0) : ""}</T>
+          {notaDelPago(item) ? <T variant="small" numberOfLines={2}>{notaDelPago(item)}</T> : null}
           <Origin item={item} />
         </View>
         <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.excluded ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: item.excluded ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
       </Pressable>
-      {onRemove ? <IconButton icon="Trash2" label={"Eliminar " + title} onPress={() => confirmRemove(item, onRemove)} /> : null}
     </View>
   );
 }
 
-// Movimientos que llegaron sin un aviso verificado: no suman hasta que la persona los confirma.
-export function ReviewList({ items, onConfirm, onRemove }: { items: Movement[]; onConfirm: (item: Movement) => void; onRemove: (item: Movement) => void }) {
+// En la pestaña Movimientos: qué fue, de qué categoría, qué día y cuánto. Lo demás (hora, de dónde vino, cotización) está en el detalle.
+export function MovementLine({ item, categories }: { item: Movement; categories: Category[] }) {
   const colors = useColors();
-  const [open, setOpen] = useState(true);
+  const category = findCategory(categories, item.type, item.category);
+  const conDetalle = hasDetail(item, category.name);
+  const nota = item.excluded ? "No cuenta" : item.type === "gasto" && !item.paid ? "Pendiente" : "";
+  return (
+    <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
+      style={({ pressed }) => [styles.row, { minHeight: 64, paddingVertical: 10, opacity: pressed ? 0.7 : 1 }]}>
+      <Leading item={item} category={category} />
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{conDetalle ? item.description : category.name}</T>
+        <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle ? category.name : "", nota].filter(Boolean).join(" · ")}</T>
+      </View>
+      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.excluded ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: item.excluded ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
+    </Pressable>
+  );
+}
+
+// Movimientos que llegaron sin un aviso verificado: no suman hasta que la persona los confirma.
+// cerrada: en Inicio arranca como un renglón y se abre al tocarla.
+export function ReviewList({ items, cerrada = false, onConfirm, onRemove }: { items: Movement[]; cerrada?: boolean; onConfirm: (item: Movement) => void; onRemove: (item: Movement) => void }) {
+  const colors = useColors();
+  const [open, setOpen] = useState(!cerrada);
   if (items.length === 0) return null;
   return (
-    <Card>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.row, { minHeight: 44 }]}>
-        <Icon name="ShieldAlert" size={18} color={colors.expense} />
-        <T variant="subtitle" style={{ flex: 1 }}>Para revisar ({items.length})</T>
+    <Card style={{ paddingVertical: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.row, { minHeight: 48 }]}>
+        <Icon name="ShieldAlert" size={20} color={colors.warning} />
+        <T style={{ flex: 1, fontWeight: "600" }}>{items.length === 1 ? "1 movimiento para revisar" : items.length + " movimientos para revisar"}</T>
         <Icon name={open ? "ChevronDown" : "ChevronRight"} size={18} color={colors.muted} />
       </Pressable>
       {open ? (

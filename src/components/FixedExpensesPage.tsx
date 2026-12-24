@@ -9,7 +9,7 @@ import { SERVICE_PROVIDERS, type Provider } from "../lib/providers";
 import { cardMonthSummary, installmentNumber, itemsForMonth, lastMonth, useCards, type CreditCard } from "../lib/cards";
 import { useAuth } from "./AuthGate";
 import IconColorPicker from "./IconColorPicker";
-import { Card, CategoryIcon, ErrorBox, MonthPicker, Sheet, sheetField as field, sheetLabel as label } from "./ui";
+import { Card, CategoryIcon, ErrorBox, MonthPicker, Sheet, sheetField as field, sheetLabel as label, Hero, Numero } from "./ui";
 import { CardItemSheet, NewCardSheet, PaySheet, ProviderIcon, type ItemDraft } from "./sheets";
 
 const ICONS = { impuesto: Zap, suscripcion: CardIcon, alquiler: Home, servicio: Wifi, otro: MoreHorizontal };
@@ -191,26 +191,26 @@ export default function FixedExpensesPage() {
   const editingRow = editing?.item ? fixed.rows.find((row) => row.item.id === editing.item!.id) : null;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
       <ErrorBox message={fixed.error || cardsData.error} />
       <MonthPicker month={month} onChange={setMonth} />
 
-      <section className="rounded-[28px] bg-[var(--hero)] p-5 text-[var(--hero-text)]">
+      <Hero>
         <p className="text-sm opacity-80">Fijos y tarjetas de {monthLabel(month).toLowerCase()}</p>
-        <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{money(total)}</p>
+        <p className="mt-1 text-4xl font-bold tracking-tight"><Numero value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs opacity-80">Ya pagado</p><p className="mt-1 text-lg font-bold tabular-nums">{money(paidTotal)}</p></div>
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs opacity-80">Falta pagar</p><p className="mt-1 text-lg font-bold tabular-nums">{money(total - paidTotal)}</p></div>
         </div>
-        <p className="mt-3 text-xs opacity-75">Al marcar algo como pagado se suma a tus gastos del mes en Inicio.</p>
-      </section>
+        <button type="button" onClick={() => setChoosing(true)} className="toca mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white/15 font-semibold ring-1 ring-white/10 transition hover:bg-white/25"><Plus size={18} />Agregar fijo o cuota</button>
+      </Hero>
 
       <section className="space-y-2">
         <h2 className="flex items-center justify-between px-2 text-sm font-semibold text-[var(--muted)]"><span className="flex items-center gap-2"><CalendarClock size={16} />Gastos fijos</span><span className="tabular-nums">{money(fixedTotal)}</span></h2>
         {fixed.rows.length === 0 ? (
-          <Card className="py-6 text-center text-sm text-[var(--muted)]">No hay gastos fijos en {monthLabel(month).toLowerCase()}. Agregá alquiler, luz o gimnasio con el botón +.</Card>
+          <Card className="py-6 text-center text-sm text-[var(--muted)]">No hay gastos fijos en {monthLabel(month).toLowerCase()}. Agregá alquiler, luz o gimnasio con «Agregar fijo o cuota».</Card>
         ) : (
-          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-3xl bg-[var(--surface)]">
+          <div className="divide-y divide-[var(--border)] tarjeta overflow-hidden rounded-3xl">
             {fixed.rows.map((row) => {
               const card = row.item.paymentMethod === "tarjeta" ? cards.find((entry) => entry.id === row.item.cardId) : null;
               return (
@@ -240,7 +240,7 @@ export default function FixedExpensesPage() {
         {cardRows.length === 0 ? (
           <Card className="py-6 text-center text-sm text-[var(--muted)]">No hay cuotas ni débitos de tarjeta en {monthLabel(month).toLowerCase()}.</Card>
         ) : cardRows.map(({ card, summary, list }) => (
-          <div key={card.id} className="overflow-hidden rounded-3xl bg-[var(--surface)]">
+          <div key={card.id} className="tarjeta overflow-hidden rounded-3xl">
             <div className="flex items-center gap-3 p-3 sm:p-4">
               <PaidCheck paid={Boolean(summary.payment)} label={summary.payment ? "Desmarcar el pago de " + card.name : "Pagar " + card.name} onClick={() => { if (summary.payment) { if (window.confirm("¿Desmarcar el pago de " + card.name + "? También se quita de tus gastos del mes.")) cardsData.unpayCard(card, month); } else setPaying({ kind: "tarjeta", card, amount: summary.total }); }} />
               <ProviderIcon name={card.name} color={card.color} provider={card.provider} />
@@ -272,8 +272,6 @@ export default function FixedExpensesPage() {
         <Link to="/tarjetas" className="block px-2 text-sm font-semibold text-[var(--primary-text)]">Ver tarjetas y resúmenes →</Link>
       </section>
 
-      <button type="button" onClick={() => setChoosing(true)} className="fixed bottom-24 right-5 z-40 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] shadow-xl transition hover:scale-105 lg:bottom-8 lg:right-8" aria-label="Agregar"><Plus size={30} strokeWidth={2.5} /></button>
-
       {choosing && (
         <Sheet title="¿Qué querés agregar?" onClose={() => setChoosing(false)}>
           <div className="space-y-2">
@@ -287,7 +285,7 @@ export default function FixedExpensesPage() {
       {cardDraft && <CardItemSheet key={(cardDraft.item?.id ?? "new") + month} draft={cardDraft} cards={cards} month={month} onSave={cardsData.saveItem} onRemove={cardsData.removeItem} onNewCard={() => { setCardDraft(null); setNewCard(true); }} onClose={() => setCardDraft(null)} />}
       {newCard && <NewCardSheet onSave={async (input) => { const created = await cardsData.addCard(input); if (created) setTimeout(() => setCardDraft({ card: created }), 0); return created; }} onClose={() => setNewCard(false)} />}
       {paying?.kind === "fijo" && <PaySheet title={paying.row.item.name} month={month} suggested={paying.row.amount} onConfirm={(amount, add) => fixed.pay(paying.row, amount, add)} onClose={() => setPaying(null)} />}
-      {paying?.kind === "tarjeta" && <PaySheet title={"tarjeta " + paying.card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={paying.amount} onConfirm={(amount, add) => cardsData.payCard(paying.card, month, amount, add)} onClose={() => setPaying(null)} />}
+      {paying?.kind === "tarjeta" && <PaySheet provider={paying.card.provider} title={"tarjeta " + paying.card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={paying.amount} onConfirm={(amount, add) => cardsData.payCard(paying.card, month, amount, add)} onClose={() => setPaying(null)} />}
     </div>
   );
 }

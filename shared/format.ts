@@ -36,6 +36,9 @@ export const shortMonth = (month: string) => new Intl.DateTimeFormat("es-AR", { 
 
 export const dayLabel = (date: string) => capitalize(new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")));
 
+// "Hoy", "Ayer" o "20 dic": para las listas cortas.
+export const diaCorto = (date: string) => (date === todayISO() ? "Hoy" : date === daysAgoISO(1) ? "Ayer" : Number(date.slice(8, 10)) + " " + shortMonth(date.slice(0, 7)));
+
 export const timeLabel = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -49,6 +52,12 @@ export const parseAmount = (text: string) => {
   cleaned = cleaned.replace(/\./g, "").replace(",", ".");
   const value = Number(cleaned);
   return Number.isFinite(value) ? value : NaN;
+};
+
+// Mientras se escribe un monto en pesos: "800000" → "800.000".
+export const conPuntos = (text: string) => {
+  const digits = text.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11);
+  return digits.replace(/\B(?=(\d{3})+$)/g, ".");
 };
 
 // "21/10/2026" (como se escribe acá) a partir de "2026-10-21"

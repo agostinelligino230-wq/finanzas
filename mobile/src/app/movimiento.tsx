@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { notaDelPago } from "../../../shared/compras-tarjeta";
 import { dayLabel, money, parseAmount, timeLabel, usd } from "../../../shared/format";
 import { findCategory, type Category } from "../../../shared/categorias";
 import { findPayee, payeeKey } from "../../../shared/destinatarios";
@@ -188,6 +189,7 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         <Text style={{ fontSize: 32, fontWeight: "700", color: incoming ? colors.income : colors.text, fontVariant: ["tabular-nums"], textDecorationLine: item.excluded ? "line-through" : "none" }}>{incoming ? "+" : "−"}{money(item.amount)}</Text>
         {item.currency === "USD" && item.original !== null ? <T variant="small">{usd(item.original)} a {money(item.rate ?? 0)}</T> : null}
         <T style={{ textAlign: "center", fontWeight: "600" }}>{item.counterpartyName ? (incoming ? "Recibiste de " : "Enviaste a ") + who : who}</T>
+        {notaDelPago(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelPago(item)}. Acá se suma solo la diferencia.</T> : null}
         {item.excluded ? <T variant="small">No es un gasto: no suma</T> : null}
       </View>
 

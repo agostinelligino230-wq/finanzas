@@ -34,6 +34,14 @@ export function diaDeCobro(month: string, cobro: Cobro) {
 // lo que cobra el 28/10 es su mes de noviembre. El resto, el mismo mes en que cobra.
 const adelantado = (cobro: Cobro) => cobro.ultimoHabil || (cobro.dia ?? 1) >= 20;
 
+// En qué mes de calendario cae el día «day» del mes «month» de la persona. Si cobra el 5, su diciembre va del 5/12 al 4/1:
+// lo que vence el 10 es del 10/12, y lo que vence el 3 es del 3/1. Cada mes tiene un solo vencimiento y no se saltea ninguno.
+export function calendarMonthOf(month: string, day: number, cobro?: Cobro | null) {
+  if (!tieneDia(cobro)) return month;
+  const start = adelantado(cobro) ? shiftMonth(month, -1) : month;
+  return day >= (cobro.ultimoHabil ? 31 : cobro.dia ?? 1) ? start : shiftMonth(start, 1);
+}
+
 // Primer y último día (inclusive) del mes «month» de la persona.
 export function cycleRange(month: string, cobro?: Cobro | null) {
   if (!tieneDia(cobro)) return { from: month + "-01", to: month + "-" + String(lastDay(month)).padStart(2, "0") };

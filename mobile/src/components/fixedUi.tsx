@@ -60,8 +60,8 @@ export function PaidCheck({ paid, label, onPress }: { paid: boolean; label: stri
   const colors = useColors();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: paid }} accessibilityLabel={label} hitSlop={6} onPress={onPress}
-      style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: paid ? colors.income : colors.border, backgroundColor: paid ? colors.income : "transparent", opacity: pressed ? 0.7 : 1 })}>
-      {paid ? <Icon name="Check" size={18} color="#ffffff" /> : null}
+      style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: paid ? colors.accent : colors.border, backgroundColor: paid ? colors.accent : "transparent", opacity: pressed ? 0.7 : 1 })}>
+      {paid ? <Icon name="Check" size={18} strokeWidth={3} color={colors.accentText} /> : null}
     </Pressable>
   );
 }

@@ -1,12 +1,42 @@
-import { useMemo, useState } from "react";
-import { Lightbulb, ShieldCheck } from "lucide-react";
-import { BUDGET_GUIDE } from "../../shared/ahorro";
+import { Lightbulb } from "lucide-react";
+import { Barra, Card, ErrorBox } from "./ui";
+import { useAsistente } from "../lib/asistente";
+import { money } from "../lib/format";
 
-const recommendations = BUDGET_GUIDE;
-const money = (value: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(value);
-
+// La guía de presupuesto con tus números: sale sola de tus ingresos y de lo que gastaste. Si hay un plan de ahorro, se ajusta a él.
 export default function SuggestionsPage() {
-  const [income, setIncome] = useState(200000); const [country, setCountry] = useState("Argentina");
-  const values = useMemo(() => recommendations.map((item) => ({ ...item, amount: income * item.percentage / 100 })), [income]);
-  return <div className="mx-auto max-w-6xl space-y-8"><section><p className="text-sm font-medium text-[var(--primary-text)]">Orientación</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Sugerencias para tu presupuesto</h1><p className="mt-2 max-w-3xl text-base leading-7 text-[var(--muted)]">Usá estos porcentajes como punto de partida, no como una regla. La realidad cambia según tu ciudad, ingresos, familia y deudas.</p></section><section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6"><div className="grid gap-4 md:grid-cols-2"><label><span className="mb-1.5 block text-sm font-medium">Ingreso mensual estimado</span><input value={income} onChange={(event) => setIncome(Math.max(0, Number(event.target.value)))} type="number" min="0" className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-lg" /></label><label><span className="mb-1.5 block text-sm font-medium">País de referencia</span><select value={country} onChange={(event) => setCountry(event.target.value)} className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base"><option>Argentina</option><option>Brasil</option><option>Chile</option><option>Uruguay</option><option>Otro país</option></select></label></div><div className="mt-4 flex items-start gap-3 rounded-xl bg-[var(--primary-soft)] p-4 text-sm leading-6 text-[var(--primary-text)]"><ShieldCheck className="mt-0.5 shrink-0" size={19} /><p>Para {country}, mostramos una referencia general en la moneda configurada. No reemplaza asesoramiento financiero ni contempla automáticamente inflación, alquileres locales o impuestos individuales.</p></div></section><section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{values.map((item) => <article key={item.key} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: item.color }} /><h2 className="text-base font-semibold">{item.label}</h2></div><span className="text-sm font-semibold" style={{ color: item.color }}>{item.percentage}%</span></div><p className="mt-4 text-2xl font-bold tabular-nums">{money(item.amount)}</p><p className="mt-2 text-sm leading-6 text-[var(--muted)]">{item.note}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className="h-full rounded-full" style={{ width: `${item.percentage * 3.33}%`, backgroundColor: item.color }} /></div></article>)}</section><section className="rounded-2xl border border-[var(--border)] bg-[var(--primary-soft)] p-5"><div className="flex items-start gap-3"><Lightbulb className="mt-0.5 shrink-0 text-[var(--primary-text)]" size={20} /><div><h2 className="text-lg font-semibold">Cómo interpretar la guía</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">La base es una adaptación sencilla de presupuestos por porcentajes: priorizar necesidades, limitar deudas, reservar ahorro y dejar espacio para gastos personales. En Argentina conviene revisar estos números con frecuencia por inflación y actualizar el ingreso de referencia.</p></div></div></section></div>;
+  const { analisis, loaded, error } = useAsistente();
+  if (!loaded && !error) return <p className="mx-auto max-w-3xl py-16 text-center text-[var(--muted)]">Mirando tus movimientos…</p>;
+  const { guia, consejos, ingresoBase, ingresoEstimado } = analisis;
+  const conPlan = analisis.metas.find((item) => item.goal.plan && !item.completa && item.goal.plan.from <= analisis.month);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-3">
+      <ErrorBox message={error} />
+      {ingresoBase === 0 && <Card><p>Todavía no sé cuál es tu ingreso mensual. Indicalo en el Asistente y comparo tus gastos con la guía.</p></Card>}
+      {consejos.length > 0 && (
+        <Card>
+          <h2 className="flex items-center gap-2 font-semibold"><Lightbulb size={18} className="text-[var(--primary-text)]" />Lo que más te conviene mirar</h2>
+          <ul className="mt-2 space-y-2 text-[15px]">{consejos.map((texto) => <li key={texto} className="flex gap-2"><span aria-hidden>•</span><span>{texto}</span></li>)}</ul>
+        </Card>
+      )}
+      <Card>
+        <p className="text-sm text-[var(--muted)]">{ingresoBase > 0 && <>De {money(ingresoBase)}{ingresoEstimado ? " de ingreso mensual" : " que entraron este mes"}. </>}{conPlan ? "Ajusté la guía a tu plan de «" + conPlan.goal.name + "»." : "La guía es un punto de partida, no una regla."}</p>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {guia.map((fila) => {
+            const usado = fila.gastado + fila.porPagar;
+            const pasado = fila.key !== "ahorro" && fila.ideal !== null && usado > fila.ideal;
+            return (
+              <div key={fila.key} className="py-3">
+                <p className="flex items-baseline justify-between gap-3"><span className="font-semibold">{fila.label}</span><span className="shrink-0 text-sm tabular-nums"><strong style={{ color: pasado ? "var(--expense)" : undefined }}>{money(usado)}</strong>{fila.ideal !== null && <span className="text-[var(--muted)]"> de {money(fila.ideal)}</span>}</span></p>
+                {fila.ideal !== null && <div className="mt-2"><Barra parte={(usado / fila.ideal) * 100} color={pasado ? "var(--expense)" : fila.color} /></div>}
+                <p className="mt-1.5 text-xs text-[var(--muted)]">{fila.parte !== null && <>{Math.round(fila.parte)} % · la guía dice {fila.percentage} %</>}{fila.porPagar > 0 && " · incluye " + money(fila.porPagar) + " por pagar"}</p>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <p className="px-2 text-xs text-[var(--muted)]">No es asesoramiento financiero.</p>
+    </div>
+  );
 }

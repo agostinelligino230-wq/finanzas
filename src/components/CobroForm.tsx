@@ -7,7 +7,8 @@ const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 const choiceOf = (cobro: Cobro | null): Choice => (!cobro ? "dia" : cobro.ultimoHabil ? "ultimo" : cobro.dia ? "dia" : "ninguno");
 
 // Pregunta el día de cobro: al entrar por primera vez y cuando se quiere cambiar (en Conectar cuentas).
-export default function CobroForm({ userId, current, onSaved }: { userId: string; current: Cobro | null; onSaved: (cobro: Cobro) => void }) {
+// ingreso: en la bienvenida, lo que dijo que le entra por mes (se guarda junto).
+export default function CobroForm({ userId, current, ingreso, onSaved }: { userId: string; current: Cobro | null; ingreso?: number | null; onSaved: (cobro: Cobro) => void }) {
   const [choice, setChoice] = useState<Choice>(choiceOf(current));
   const [day, setDay] = useState(current?.dia ?? 1);
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,10 @@ export default function CobroForm({ userId, current, onSaved }: { userId: string
   const save = async () => {
     if (!supabase) return;
     setBusy(true);
-    const { error: saveError } = await supabase.from("user_settings").upsert({ user_id: userId, ...cobroToRow(cobro), updated_at: new Date().toISOString() });
+    const ajustes = { user_id: userId, ...cobroToRow(cobro), updated_at: new Date().toISOString() };
+    let { error: saveError } = await supabase.from("user_settings").upsert(ingreso ? { ...ajustes, monthly_income: ingreso } : ajustes);
+    // Si la base todavía no tiene la migración 018, el día de cobro se guarda igual.
+    if (saveError && ingreso) ({ error: saveError } = await supabase.from("user_settings").upsert(ajustes));
     setBusy(false);
     if (saveError) { setError("No se pudo guardar. Probá de nuevo."); return; }
     setError("");
@@ -54,9 +58,9 @@ export default function CobroForm({ userId, current, onSaved }: { userId: string
       <p className="text-sm text-[var(--muted)]">
         {preview ? "Tu mes de ahora va " + preview + ". Si el día cae sábado o domingo, tomamos el viernes anterior." : "Vas a ver cada mes del 1 al último día, como en el calendario."}
       </p>
-      {!current && <p className="text-sm text-[var(--muted)]">Después, en «Conectar cuentas», conectá tu Gmail: traemos tus movimientos de los últimos 60 días, así tu mes arranca completo desde el día de cobro.</p>}
+      {!current && <p className="text-sm text-[var(--muted)]">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos de los últimos 60 días.</p>}
       {error && <p role="alert" className="rounded-xl bg-[var(--expense-soft)] px-3 py-2 text-sm text-[var(--expense)]">{error}</p>}
-      <button type="button" onClick={save} disabled={busy} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--primary)] text-base font-semibold text-white hover:bg-[var(--primary-strong)] disabled:opacity-60">{busy ? "Guardando…" : "Guardar"}</button>
+      <button type="button" onClick={save} disabled={busy} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] disabled:opacity-60">{busy ? "Guardando…" : current ? "Guardar" : "Seguir"}</button>
     </div>
   );
 }

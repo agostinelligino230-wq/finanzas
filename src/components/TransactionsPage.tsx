@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
-import { Download, Search, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Search, Upload, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
-import { CategoryIcon, Card, ErrorBox, MonthPicker, Tabs } from "./ui";
+import { Card, ErrorBox } from "./ui";
 import MovementDetail from "./MovementDetail";
-import { ProviderIcon } from "./sheets";
+import MovementRow from "./MovementRow";
 import { findCategory, useCategories, type Category } from "../lib/categories";
-import { dayLabel, money, timeLabel, usd } from "../lib/format";
+import { money, monthLabel, shiftMonth, timeLabel } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
-import { counts, hasDetail, useMovements, type Movement } from "../lib/movements";
-import { findPayee, usePayees } from "../lib/payees";
-import { findProvider } from "../lib/providers";
-import { Origin, RereadButton, ReviewCard } from "./ReviewCard";
+import { counts, useMovements, type Movement } from "../lib/movements";
+import { usePayees } from "../lib/payees";
+import { ReviewCard } from "./ReviewCard";
 
 type Filter = "todos" | "gasto" | "ingreso";
+const FILTROS: { value: Filter; label: string }[] = [{ value: "todos", label: "Todos" }, { value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }];
+const A_LA_VISTA = 8; // Cuántos se ven sin tocar «Ver todos».
 
 const csvCell = (value: string | number) => {
   const text = String(value);
@@ -37,6 +38,7 @@ function downloadCsv(rows: Movement[], categories: Category[], fileName: string)
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Dos bloques: lo que hay que revisar y la lista del mes.
 export default function TransactionsPage() {
   const { user, cobro } = useAuth();
   const data = useMovements(user.id);
@@ -47,7 +49,9 @@ export default function TransactionsPage() {
   const { categories } = useCategories(user.id);
   const [month, setMonth] = useState(() => currentCycle(cobro));
   const [filter, setFilter] = useState<Filter>("todos");
+  const [buscando, setBuscando] = useState(false);
   const [query, setQuery] = useState("");
+  const [todos, setTodos] = useState(false);
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -60,62 +64,54 @@ export default function TransactionsPage() {
     });
   }, [listed, month, filter, query, categories, cobro]);
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, Movement[]>();
-    visible.forEach((item) => map.set(item.date, [...(map.get(item.date) ?? []), item]));
-    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [visible]);
-
-  const income = visible.filter((item) => counts(item) && item.type === "ingreso").reduce((sum, item) => sum + item.amount, 0);
-  const expense = visible.filter((item) => counts(item) && item.type === "gasto").reduce((sum, item) => sum + item.amount, 0);
+  const total = visible.filter(counts).reduce((sum, item) => sum + item.amount, 0);
+  const texto = query.trim();
+  const lista = todos || texto ? visible : visible.slice(0, A_LA_VISTA);
+  const detalle = cycleText(month, cobro);
+  const irA = (offset: number) => { setMonth(shiftMonth(month, offset)); setTodos(false); };
+  const cerrarBusqueda = () => { setBuscando(false); setQuery(""); };
+  const redondo = "toca flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)]";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
       <ErrorBox message={error} />
       <ReviewCard items={toReview} onConfirm={confirm} onRemove={remove} onReread={reread} onOpen={(item) => setDetail(item.id)} />
-      <MonthPicker month={month} detail={cycleText(month, cobro)} onChange={setMonth} />
-      <Tabs value={filter} onChange={setFilter} options={[{ value: "todos", label: "Todos" }, { value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }]} />
-      <div className="flex gap-2">
-        <label className="flex h-12 flex-1 items-center gap-2 rounded-2xl bg-[var(--surface)] px-4">
-          <Search size={18} className="text-[var(--muted)]" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por categoría o detalle" className="w-full bg-transparent text-base outline-none" />
-        </label>
-        <Link to="/importar" className="flex h-12 items-center gap-2 rounded-2xl bg-[var(--surface)] px-4 font-semibold" title="Importar el archivo de movimientos de tu banco o billetera"><Upload size={18} /><span className="hidden sm:inline">Importar</span></Link>
-        <button type="button" onClick={() => downloadCsv(visible, categories, "movimientos-" + month + ".csv")} disabled={visible.length === 0} className="flex h-12 items-center gap-2 rounded-2xl bg-[var(--surface)] px-4 font-semibold disabled:opacity-50" title="Descargar en Excel / CSV"><Download size={18} /><span className="hidden sm:inline">Descargar</span></button>
-      </div>
 
-      <Card className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-[var(--muted)]">{visible.length} movimientos</span>
-        <span className="flex gap-4 font-semibold tabular-nums"><span className="text-[var(--income)]">+{money(income)}</span><span className="text-[var(--expense)]">−{money(expense)}</span></span>
-      </Card>
+      <section className="space-y-2 pt-2">
+        <div className="flex items-center pl-1">
+          <h2 className="min-w-0 flex-1"><span className="block truncate text-xl font-bold tracking-tight">{monthLabel(month)}</span>{detalle && <span className="block text-xs text-[var(--muted)]">{detalle}</span>}</h2>
+          <button type="button" className={redondo} onClick={() => irA(-1)} aria-label="Mes anterior"><ChevronLeft size={20} /></button>
+          <button type="button" className={redondo} onClick={() => irA(1)} aria-label="Mes siguiente"><ChevronRight size={20} /></button>
+          <button type="button" className={redondo} onClick={() => (buscando ? cerrarBusqueda() : setBuscando(true))} aria-label={buscando ? "Cerrar la búsqueda" : "Buscar un movimiento"}>{buscando ? <X size={19} /> : <Search size={19} />}</button>
+        </div>
+        {buscando && (
+          <label className="aparecen flex h-12 items-center gap-2 tarjeta rounded-2xl px-4">
+            <Search size={18} className="text-[var(--muted)]" />
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar un movimiento" aria-label="Buscar por categoría, detalle, nota o lugar" className="w-full bg-transparent text-base outline-none" />
+          </label>
+        )}
+        <div className="flex items-center gap-1">
+          {FILTROS.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); setTodos(false); }} className={"toca min-h-11 rounded-full px-4 text-sm font-semibold " + (filter === value ? "bg-[var(--surface-2)]" : "text-[var(--muted)] hover:text-[var(--text)]")}>{label}</button>)}
+          {filter !== "todos" && <span className="min-w-0 flex-1 truncate pr-1 text-right font-bold tabular-nums" style={{ color: filter === "ingreso" ? "var(--income)" : undefined }}>{money(total)}</span>}
+        </div>
 
-      {byDay.length === 0 ? (
-        <Card className="py-10 text-center text-[var(--muted)]">No hay movimientos para mostrar.</Card>
-      ) : byDay.map(([day, items]) => (
-        <section key={day}>
-          <h2 className="mb-2 px-2 text-sm font-semibold text-[var(--muted)]">{dayLabel(day)}</h2>
-          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-3xl bg-[var(--surface)]">
-            {items.map((item) => {
-              const category = findCategory(categories, item.type, item.category);
-              const payee = findPayee(payees.payees, item);
-              const provider = item.category === "transferencias" ? findProvider(item.source) : null;
-              return (
-                <div key={item.id} className={"flex items-center gap-3 p-3 sm:p-4 " + (item.excluded ? "opacity-60" : "")}>
-                  <button type="button" onClick={() => setDetail(item.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={"Ver el detalle de " + (item.description || category.name)}>
-                    {payee?.icon ? <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? category.color }} /> : provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} /> : <CategoryIcon category={category} />}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold"><span style={{ color: category.color }}>{category.name}</span>{hasDetail(item, category.name) && <span> ({item.description})</span>}</span>
-                      <span className="block text-xs text-[var(--muted)]">{timeLabel(item.createdAt)} hs{item.excluded && " · no es un gasto"}{item.place.name && " · " + item.place.name}{item.type === "gasto" && !item.paid && " · pendiente de pago"}{item.currency === "USD" && item.original !== null && <> · {usd(item.original)} a {money(item.rate ?? 0)}</>}<Origin item={item} /></span>
-                    </span>
-                    <span className={"shrink-0 font-bold tabular-nums " + (item.excluded ? "line-through" : "")} style={{ color: item.type === "ingreso" ? "var(--income)" : "var(--text)" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</span>
-                  </button>
-                  <RereadButton item={item} onReread={reread} />
-                </div>
-              );
-            })}
+        {lista.length === 0 ? (
+          <Card className="py-10 text-center">
+            <p className="font-semibold">{texto ? "Nada coincide con «" + texto + "»" : filter === "gasto" ? "No hay gastos en este mes" : filter === "ingreso" ? "No hay ingresos en este mes" : "No hay movimientos en este mes"}</p>
+            {texto && <button type="button" onClick={cerrarBusqueda} className="mt-2 min-h-11 text-sm font-semibold text-[var(--primary-text)]">Borrar la búsqueda</button>}
+          </Card>
+        ) : (
+          <div className="tarjeta rounded-3xl px-4 py-1">
+            <div className="divide-y divide-[var(--border)]">{lista.map((item) => <MovementRow key={item.id} item={item} categories={categories} payees={payees.payees} onOpen={() => setDetail(item.id)} simple />)}</div>
+            {!texto && visible.length > A_LA_VISTA && <button type="button" onClick={() => setTodos(!todos)} className="min-h-12 w-full border-t border-[var(--border)] text-sm font-semibold text-[var(--primary-text)]">{todos ? "Ver menos" : "Ver los " + visible.length + (filter === "gasto" ? " gastos" : filter === "ingreso" ? " ingresos" : " movimientos")}</button>}
           </div>
-        </section>
-      ))}
+        )}
+      </section>
+
+      <div className="flex justify-center gap-2 text-sm font-semibold text-[var(--muted)]">
+        <Link to="/importar" className="toca flex min-h-11 items-center gap-2 rounded-full px-4 hover:text-[var(--text)]" title="Importar el archivo de movimientos de tu banco o billetera"><Upload size={16} />Importar</Link>
+        <button type="button" onClick={() => downloadCsv(visible, categories, "movimientos-" + month + ".csv")} disabled={visible.length === 0} className="toca flex min-h-11 items-center gap-2 rounded-full px-4 hover:text-[var(--text)] disabled:opacity-50" title="Descargar en Excel / CSV"><Download size={16} />Descargar</button>
+      </div>
       {open && <MovementDetail key={open.id} item={open} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
     </div>
   );

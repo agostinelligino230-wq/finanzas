@@ -53,6 +53,13 @@ jobs:
           else
             npm install --ignore-scripts
           fi
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      # El motor del asistente que usa el servidor se genera desde shared/: tiene que estar al día.
+      - name: Motor al día
+        run: npm run motor && git diff --exit-code -- supabase/functions/_shared/motor.js
       - name: Build
         run: npm run build
       - name: Upload dist

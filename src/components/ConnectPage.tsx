@@ -5,19 +5,22 @@ import { AUTO_PROVIDERS, KIND_LABELS, PROVIDERS, type Provider } from "../lib/pr
 import { useCards } from "../lib/cards";
 import { isInstant, useGmail } from "../lib/gmail";
 import { useAuth } from "./AuthGate";
-import { Card, ErrorBox, sheetLabel as label } from "./ui";
+import { Card, ErrorBox, sheetLabel as label, Hero } from "./ui";
 import { NewCardSheet, ProviderIcon } from "./sheets";
 import StatementSources from "./StatementSources";
 import MercadoPagoCard from "./MercadoPagoCard";
 import CobroForm from "./CobroForm";
 import LocationSettings from "./LocationSettings";
 import { cobroText, currentCycle, cycleText } from "../../shared/cobro";
+import { OTRA_CUENTA, VENCIDO } from "../../shared/conexion";
 import { rereadText } from "../../shared/movimientos";
 
 const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Tu Gmail quedó conectado y ya trajimos tus últimos movimientos. Abajo te preguntamos si analizamos los resúmenes de tus tarjetas.", ok: true },
   cancelado: { text: "No se conectó: cancelaste en la pantalla de Google.", ok: false },
   "sin-permiso": { text: "Falta un permiso: en la pantalla de Google tildá “Ver tus mensajes de correo electrónico” y probá de nuevo.", ok: false },
+  "otra-cuenta": { text: OTRA_CUENTA, ok: false },
+  vencido: { text: VENCIDO, ok: false },
   error: { text: "Algo falló al conectar. Probá de nuevo.", ok: false },
 };
 
@@ -32,13 +35,17 @@ export default function ConnectPage() {
   const [adding, setAdding] = useState<Provider | null>(null);
   const [added, setAdded] = useState("");
 
-  // Mensaje al volver de Google (…/conectar?gmail=ok).
+  // Vuelta de Google (…/conectar?gmail=confirmar#codigo=…): se confirma sola y se muestra cómo salió.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const status = params.get("gmail");
     if (!status) return;
-    setNotice(RETURN_MESSAGES[status] ?? RETURN_MESSAGES.error);
+    const codigo = new URLSearchParams(window.location.hash.slice(1)).get("codigo");
     window.history.replaceState(null, "", window.location.pathname);
+    if (status !== "confirmar") { setNotice(RETURN_MESSAGES[status] ?? RETURN_MESSAGES.error); return; }
+    setNotice({ text: "Conectando tu Gmail y trayendo tus últimos movimientos…", ok: true });
+    gmail.confirm(codigo).then((result) => setNotice(RETURN_MESSAGES[result] ?? RETURN_MESSAGES.error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const link = gmail.link;
@@ -60,15 +67,15 @@ export default function ConnectPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
       <ErrorBox message={gmail.error || cardsData.error} />
-      {notice && <p role="status" className={"rounded-2xl px-4 py-3 text-sm font-medium " + (notice.ok ? "bg-[var(--surface)] text-[var(--income)]" : "bg-[var(--expense-soft)] text-[var(--expense)]")}>{notice.text}</p>}
+      {notice && <p role="status" className={"rounded-2xl px-4 py-3 text-sm font-medium " + (notice.ok ? "bg-[var(--income-soft)] text-[var(--income)]" : "bg-[var(--expense-soft)] text-[var(--expense)]")}>{notice.text}</p>}
 
-      <section className="rounded-[28px] bg-[var(--hero)] p-5 text-[var(--hero-text)]">
+      <Hero>
         <p className="flex items-center gap-2 text-sm opacity-80"><Mail size={16} />Bancos, billeteras y tarjetas</p>
         <p className="mt-1 text-2xl font-bold">Conectá tus cuentas</p>
         <p className="mt-2 text-sm opacity-80">Conectá tu Gmail y los avisos de tus cuentas se cargan solos, apenas llegan. Las demás las agregás como tarjeta.</p>
-      </section>
+      </Hero>
 
       <Card className="space-y-3">
         {editingCobro ? <CobroForm userId={user.id} current={cobro} onSaved={(value) => { setCobro(value); setEditingCobro(false); }} /> : (

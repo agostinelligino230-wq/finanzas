@@ -1,4 +1,5 @@
 // Gastos fijos: tipos y cálculos que comparten la web y la app del celular.
+import { calendarMonthOf, type Cobro } from "./cobro";
 import { shiftMonth } from "./format";
 import type { CardStatement } from "./tarjetas";
 
@@ -78,10 +79,12 @@ export function mergeAmountChanges(list: AmountChange[], fixedId: string, saved:
 }
 
 // Si el mes no tiene ese día (31 en noviembre), vence el último día del mes.
-export function dueDateIn(month: string, dueDay: number) {
-  const [year, number] = month.split("-").map(Number);
+// Con día de cobro, «month» es el mes de la persona: el vencimiento puede caer en el mes de calendario de al lado.
+export function dueDateIn(month: string, dueDay: number, cobro?: Cobro | null) {
+  const calendar = calendarMonthOf(month, dueDay, cobro);
+  const [year, number] = calendar.split("-").map(Number);
   const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return month + "-" + String(Math.min(dueDay, last)).padStart(2, "0");
+  return calendar + "-" + String(Math.min(dueDay, last)).padStart(2, "0");
 }
 
 // Pagado con tarjeta: si ese mes ya llegó el resumen, el gasto está adentro del total del resumen y no se suma otra vez.
@@ -90,10 +93,11 @@ export const insideStatement = (row: FixedRowView, statements: CardStatement[], 
 export const countedFixedRows = (rows: FixedRowView[], statements: CardStatement[], month: string) => rows.filter((row) => !insideStatement(row, statements, month));
 
 // Lo que hay que mostrar como aviso en Inicio: sin pagar y dentro de los días de aviso elegidos.
-export function upcomingReminders(rows: FixedRowView[], month: string, today: string) {
+// «rows» y «month» son del mismo mes de la persona (así «pagado» es el de ese vencimiento y no el de otro).
+export function upcomingReminders(rows: FixedRowView[], month: string, today: string, cobro?: Cobro | null) {
   return rows.flatMap((row) => {
     if (row.paid || row.item.reminderDays === null) return [];
-    const due = dueDateIn(month, row.item.dueDay);
+    const due = dueDateIn(month, row.item.dueDay, cobro);
     const days = Math.round((Date.parse(due) - Date.parse(today)) / 86400000);
     return days >= 0 && days <= row.item.reminderDays ? [{ row, due, days }] : [];
   }).sort((a, b) => a.days - b.days);

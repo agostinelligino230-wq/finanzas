@@ -4,6 +4,7 @@ import { Sheet, Tabs, sheetField as field, sheetLabel as label } from "./ui";
 import { COLORS, ICONS } from "../lib/categories";
 import { money, monthLabel, parseAmount, shiftMonth } from "../lib/format";
 import { installmentNumber, type CardItem, type CardItemKind, type CreditCard } from "../lib/cards";
+import { COMPRA_POR_COMPRA } from "../../shared/compras-tarjeta";
 import { KIND_LABELS, PROVIDERS, initials, logoUrl, resolveProvider, type Provider } from "../lib/providers";
 
 // Ícono del banco o billetera: se carga desde su web oficial. Mientras carga (o si no hay), se ven las iniciales.
@@ -26,7 +27,8 @@ export function ProviderIcon({ name, color, size = 40, provider }: { name: strin
 }
 
 // Confirmación al marcar algo como pagado: se puede ajustar el monto y elegir si se suma a los gastos.
-export function PaySheet({ title, detail, month, suggested, onConfirm, onClose }: { title: string; detail?: string; month: string; suggested: number; onConfirm: (amount: number, addToExpenses: boolean) => Promise<boolean>; onClose: () => void }) {
+// provider: el de la tarjeta. Si avisa cada compra por mail, el pago suma solo la diferencia (shared/compras-tarjeta.ts).
+export function PaySheet({ title, detail, provider, month, suggested, onConfirm, onClose }: { title: string; detail?: string; provider?: string | null; month: string; suggested: number; onConfirm: (amount: number, addToExpenses: boolean) => Promise<boolean>; onClose: () => void }) {
   const [amount, setAmount] = useState(String(Math.round(suggested * 100) / 100).replace(".", ","));
   const [add, setAdd] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,7 @@ export function PaySheet({ title, detail, month, suggested, onConfirm, onClose }
       <label className="block"><span className={label}>Cuánto pagaste</span><input autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" className={field + " text-lg font-semibold tabular-nums"} /></label>
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--surface-2)] p-4">
         <input type="checkbox" checked={add} onChange={(event) => setAdd(event.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--primary)]" />
-        <span><span className="block font-semibold">Sumarlo a mis gastos de {monthLabel(month).toLowerCase()}</span><span className="text-sm text-[var(--muted)]">Así se descuenta de tu disponible en Inicio. Destildalo si ya lo cargaste (por ejemplo, si te aparece como transferencia).</span></span>
+        <span><span className="block font-semibold">Sumarlo a mis gastos de {monthLabel(month).toLowerCase()}</span><span className="text-sm text-[var(--muted)]">Así se descuenta de tu disponible en Inicio. {provider && COMPRA_POR_COMPRA.includes(provider) && "Las compras que ya entraron por mail no se suman otra vez: solo la diferencia. "}Destildalo si ya lo cargaste (por ejemplo, si te aparece como transferencia).</span></span>
       </label>
       {error && <p role="alert" className="mt-4 text-sm text-[var(--expense)]">{error}</p>}
       <button type="button" disabled={busy} onClick={confirm} className="mt-5 w-full rounded-2xl bg-[var(--accent)] py-3.5 text-base font-bold text-[var(--accent-text)] disabled:opacity-60">{busy ? "Guardando…" : "Marcar como pagado"}</button>

@@ -18,6 +18,8 @@ export type Movement = {
   note: string | null; photoPath: string | null; place: Place; opRef: string | null;
   counterpartyName: string | null; counterpartyRef: string | null; // Con quién fue y su CBU, CVU o alias, si el aviso lo trae.
   excluded: boolean; // «No es un gasto» (pase entre cuentas propias): se ve, pero no suma.
+  pagoDe: { cardId: string; month: string } | null; // Es el pago del resumen de una tarjeta.
+  yaSumado: number; // De ese pago, lo que ya había entrado compra por compra: «amount» es solo la diferencia (ver shared/compras-tarjeta.ts).
 };
 export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null };
 export type MovementRow = {
@@ -31,8 +33,23 @@ export type MovementRow = {
 // Cada movimiento trae de qué vías llegó (notificación, mail o las dos) y quién leyó cada aviso.
 export const MOVEMENT_COLUMNS = "*, incoming_notices(channel, parser)";
 
+// Supabase corta cada pedido en 1000 filas sin avisar: se piden de a 1000 hasta traer todas (si no, el saldo acumulado queda mal).
+export const PAGE_SIZE = 1000;
+export async function loadAllRows<T, E>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: E | null }>): Promise<{ data: T[]; error: E | null }> {
+  const all: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) return { data: [], error };
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) return { data: all, error: null };
+  }
+}
+
 const numberOrNull = (value: number | string | null | undefined) => (value === null || value === undefined || value === "" ? null : Number(value));
 const TRUSTS: Trust[] = ["manual", "legacy", "verified", "doubtful"];
+// «tarjeta:<id>:2026-12» → de qué tarjeta y mes es el pago (lo arma cardExternalId en obligaciones.ts).
+const pagoDe = (externalId?: string | null) => { const data = (externalId ?? "").match(/^tarjeta:(.+):(\d{4}-\d{2})$/); return data ? { cardId: data[1], month: data[2] } : null; };
 
 export const fromRow = (row: MovementRow): Movement => ({
   id: row.id, description: row.description, amount: Number(row.amount), category: row.category, date: row.movement_date, createdAt: row.created_at, type: row.movement_type, paid: row.paid,
@@ -41,7 +58,7 @@ export const fromRow = (row: MovementRow): Movement => ({
   channels: [...new Set((row.incoming_notices ?? []).map((notice) => notice.channel))].filter((channel): channel is Channel => channel === "mail" || channel === "push").sort(),
   readByAI: (row.incoming_notices ?? []).some((notice) => notice.parser === "ai") && !(row.incoming_notices ?? []).some((notice) => notice.parser === "rule"),
   fromMail: (row.incoming_notices ?? []).some((notice) => notice.channel === "mail") || (row.external_id ?? "").startsWith("mail:"),
-  note: row.note ?? null, photoPath: row.photo_path ?? null, opRef: row.op_ref ?? null, counterpartyName: row.counterparty_name ?? null, counterpartyRef: row.counterparty_ref ?? null, excluded: Boolean(row.excluded),
+  note: row.note ?? null, photoPath: row.photo_path ?? null, opRef: row.op_ref ?? null, counterpartyName: row.counterparty_name ?? null, counterpartyRef: row.counterparty_ref ?? null, excluded: Boolean(row.excluded), pagoDe: pagoDe(row.external_id), yaSumado: 0,
   place: { lat: row.lat ?? null, lng: row.lng ?? null, accuracy: row.accuracy_m ?? null, name: row.place_name ?? null, address: row.place_address ?? null, at: row.located_at ?? null },
 });
 

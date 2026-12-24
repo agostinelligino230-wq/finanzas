@@ -2,13 +2,14 @@
 const CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID") ?? "";
 const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/";
+export const GOOGLE_TOKEN_URL = Deno.env.get("GOOGLE_TOKEN_URL") || "https://oauth2.googleapis.com/token"; // Se cambia solo en las pruebas.
 
 export type Mail = { id: string; subject: string; from: string; text: string; date: Date; auth: string[] };
 type Header = { name: string; value: string };
 type Part = { mimeType?: string; body?: { data?: string }; parts?: Part[] };
 
 export async function accessToken(refresh: string) {
-  const data = await fetch("https://oauth2.googleapis.com/token", {
+  const data = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, refresh_token: refresh, grant_type: "refresh_token" }),

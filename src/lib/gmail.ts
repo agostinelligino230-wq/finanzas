@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { confirmarConexion } from "../../shared/conexion";
 
 // Conexión con Gmail: un botón que lleva a Google, el usuario da permiso de solo lectura y vuelve a la app.
 // Desde ahí Gmail avisa al servidor cada vez que llega un mail (al instante) y además se lee todos los días.
@@ -49,6 +50,17 @@ export function useGmail(userId: string) {
     return data as { movimientos?: number; corregidos?: number };
   };
 
+  // Vuelta del permiso: recién acá, con la sesión de quien lo pidió, queda conectado.
+  const confirm = async (codigo: string | null) => {
+    if (!supabase) return "error" as const;
+    const client = supabase;
+    setBusy(true);
+    const result = await confirmarConexion(codigo, (body) => client.functions.invoke("gmail", { body }));
+    await load();
+    setBusy(false);
+    return result;
+  };
+
   // El servidor corta el aviso al instante, le devuelve el permiso a Google y borra la conexión.
   const disconnect = async () => {
     if (!supabase) return;
@@ -66,5 +78,5 @@ export function useGmail(userId: string) {
     if (saveError) setError("No se pudo guardar qué cuentas leer.");
   };
 
-  return { link, loaded, busy, error, connect, refresh, disconnect, setProviders };
+  return { link, loaded, busy, error, connect, confirm, refresh, disconnect, setProviders };
 }

@@ -1,13 +1,10 @@
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { compactMoney, money, monthLabel, shortMonth } from "../../../shared/format";
-import type { Category } from "../../../shared/categorias";
 import { useColors, type Colors } from "../lib/theme";
-import { CategoryIcon, styles } from "./ui";
 
 export type MonthRow = { month: string; income: number; expense: number; saving: number; result: number };
-export type CategoryShare = { category: Category; value: number; percent: number };
 
 type SeriesKey = "income" | "expense" | "saving";
 export const SERIES: { key: SeriesKey; label: string; color: keyof Colors }[] = [
@@ -120,50 +117,6 @@ export function MonthDetail({ row }: { row: MonthRow }) {
           </View>
         ))}
       </View>
-    </View>
-  );
-}
-
-// Anillo por categoría con 2 px de separación entre segmentos.
-export function CategoryDonut({ rows, total }: { rows: CategoryShare[]; total: number }) {
-  const colors = useColors();
-  const radius = 70;
-  const stroke = 22;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-  const segments = rows.map((row) => {
-    const length = (row.value / (total || 1)) * circumference;
-    const segment = { key: row.category.id, color: row.category.color, dash: Math.max(0, length - 2), offset };
-    offset += length;
-    return segment;
-  });
-  return (
-    <View accessible accessibilityRole="image" accessibilityLabel={"Gastos por categoría, total " + money(total)} style={{ width: 180, height: 180, alignSelf: "center" }}>
-      <Svg width={180} height={180} viewBox="0 0 180 180">
-        <G rotation={-90} origin="90, 90">
-          {segments.map((segment) => <Circle key={segment.key} cx={90} cy={90} r={radius} fill="none" stroke={segment.color} strokeWidth={stroke} strokeDasharray={[segment.dash, circumference]} strokeDashoffset={-segment.offset} />)}
-        </G>
-      </Svg>
-      <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: 12, color: colors.muted }}>Total</Text>
-        <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] }}>{compactMoney(total)}</Text>
-      </View>
-    </View>
-  );
-}
-
-export function CategoryList({ rows }: { rows: CategoryShare[] }) {
-  const colors = useColors();
-  return (
-    <View style={{ gap: 8 }}>
-      {rows.map((row) => (
-        <View key={row.category.id} style={[styles.row, { minHeight: 40 }]}>
-          <CategoryIcon category={row.category} size={32} />
-          <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: "500", color: colors.text }}>{row.category.name}</Text>
-          <Text style={{ width: 44, textAlign: "right", fontSize: 13, color: colors.muted, fontVariant: ["tabular-nums"] }}>{Math.round(row.percent)}%</Text>
-          <Text style={{ minWidth: 96, textAlign: "right", fontSize: 15, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>{money(row.value)}</Text>
-        </View>
-      ))}
     </View>
   );
 }

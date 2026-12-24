@@ -1,7 +1,8 @@
 // Conexión con Gmail (solo lectura) para cargar avisos de Ualá, Mercado Pago, Wallbit, Nación y Macro.
 // GET ?start=…        → manda a la pantalla de Google para elegir la cuenta y dar permiso.
-// GET ?code=…&state=… → vuelve de Google: guarda el permiso, trae los últimos 60 días, pide el aviso al instante y vuelve a la app.
-// POST (con sesión)   → "Actualizar ahora" para ese usuario, buscar resúmenes de tarjeta ({accion:"tarjetas"}),
+// GET ?code=…&state=… → vuelve de Google: deja el permiso pendiente y vuelve a la app (ver _shared/conexion.ts).
+// POST (con sesión)   → {accion:"confirmar", codigo}: guarda el permiso, trae los últimos 60 días y pide el aviso al instante;
+//                        "Actualizar ahora" para ese usuario, buscar resúmenes de tarjeta ({accion:"tarjetas"}),
 //                        analizar el PDF de un resumen ({accion:"analizar", fuente, clave?, recordar?, auto?}),
 //                        volver a leer el mail de un movimiento ({accion:"releer", movimiento}),
 //                        volver a leer todo Gmail, los últimos 60 días ({accion:"releer-todo"})
@@ -11,7 +12,8 @@
 // POST sin sesión ni clave → 401: nadie de afuera puede disparar la lectura de las cuentas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getDocumentProxy } from "npm:unpdf@1.8.1";
-import { accessToken, base64url, fullMail, gmailGet, searchIds, stopWatch, watch, type Mail } from "../_shared/gmail.ts";
+import { confirmarPendiente, dejarPendiente, olvidarPedido, pedidoVigente, tomarPedido, vuelta } from "../_shared/conexion.ts";
+import { GOOGLE_TOKEN_URL, accessToken, base64url, fullMail, gmailGet, searchIds, stopWatch, watch, type Mail } from "../_shared/gmail.ts";
 import { BUSQUEDA, LEIDOS_POR_MAIL } from "../_shared/lectores/mail.ts";
 import { avisoDeMail, cotizacionPorDia, leerAviso, procesarAviso, type Leido } from "../_shared/lectores/procesar.ts";
 import type { Resumen } from "../_shared/lectores/tipos.ts";
@@ -28,21 +30,12 @@ const PDF_KEY = Deno.env.get("PDF_KEY") ?? "";
 // Aviso al instante: topic de Pub/Sub ("projects/<proyecto>/topics/gmail-avisos"). Sin topic o con GMAIL_PUSH=off, solo el cron.
 const GMAIL_TOPIC = Deno.env.get("GMAIL_TOPIC") ?? "";
 const PUSH_ON = (Deno.env.get("GMAIL_PUSH") ?? "on") !== "off";
-const DEFAULT_APP = "https://finanzas-personales-ar.vercel.app";
-const APP_SCHEME = "finanzas://";
 const REDIRECT_URI = SUPABASE_URL + "/functions/v1/gmail";
 const SCOPES = "openid email profile https://www.googleapis.com/auth/gmail.readonly";
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-// Solo se vuelve a la app (dominios propios o la app del celular), nunca a otro sitio.
-const safeReturn = (value: string | null) => (value && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(value)) || (value && /^http:\/\/localhost(:\d+)?$/.test(value)) || value === APP_SCHEME ? value : DEFAULT_APP;
-const returnUrl = (value: string | null, status: string) => {
-  const base = safeReturn(value);
-  return (base === APP_SCHEME ? APP_SCHEME + "conectar" : base + "/conectar") + "?gmail=" + status;
-};
 
 type Link = { user_id: string; email: string | null; name: string | null; refresh_token: string; providers: string[]; last_sync_at: string | null; history_id: string | null };
 type Statement = Resumen;
@@ -57,46 +50,60 @@ Deno.serve(async (req) => {
     return json({ error: "Método no permitido" }, 405);
   } catch (error) {
     console.error(error);
-    return json({ error: String(error) }, 500);
+    return json({ error: "interno" }, 500);
   }
 });
 
 async function start(state: string) {
-  const { data } = await admin.from("gmail_link_states").select("state").eq("state", state).maybeSingle();
-  if (!data || !CLIENT_ID) return Response.redirect(DEFAULT_APP + "/conectar?gmail=error", 302);
+  const pedido = await pedidoVigente(admin, "gmail_link_states", state);
+  if (!pedido || !CLIENT_ID) return Response.redirect(vuelta(pedido?.return_to ?? null, "gmail", "error"), 302);
   const params = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: "code", scope: SCOPES, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
   return Response.redirect("https://accounts.google.com/o/oauth2/v2/auth?" + params.toString(), 302);
 }
 
+type Permiso = { email: string | null; name: string | null; refresh_token: string };
+
 async function callback(url: URL) {
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
-  const { data: saved } = state ? await admin.from("gmail_link_states").select("user_id, return_to").eq("state", state).maybeSingle() : { data: null };
-  const back = (status: string) => Response.redirect(returnUrl(saved?.return_to ?? null, status), 302);
-  if (!saved) return back("error");
-  await admin.from("gmail_link_states").delete().eq("state", state!);
-  if (!code) return back("cancelado");
+  const pedido = await tomarPedido(admin, "gmail_link_states", state);
+  if (!pedido) return Response.redirect(vuelta(null, "gmail", "error"), 302);
+  const back = async (status: string) => {
+    await olvidarPedido(admin, "gmail_link_states", state!);
+    return Response.redirect(vuelta(pedido.return_to, "gmail", status), 302);
+  };
+  if (!code) return await back("cancelado");
 
-  const token = await fetch("https://oauth2.googleapis.com/token", {
+  const token = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET, redirect_uri: REDIRECT_URI, grant_type: "authorization_code" }),
   }).then((response) => response.json());
-  if (!token.refresh_token || !String(token.scope ?? "").includes("gmail.readonly")) return back("sin-permiso");
+  if (!token.refresh_token || !String(token.scope ?? "").includes("gmail.readonly")) return await back("sin-permiso");
 
   const profile = token.id_token ? JSON.parse(new TextDecoder().decode(base64url(token.id_token.split(".")[1]))) : {};
+  // Todavía no se conecta: queda pendiente hasta que la app lo confirme con la sesión de quien empezó.
+  const codigo = await dejarPendiente(admin, "gmail_link_states", state!, { email: profile.email ? String(profile.email).toLowerCase() : null, name: profile.name ?? null, refresh_token: token.refresh_token } satisfies Permiso);
+  if (!codigo) return await back("error");
+  return Response.redirect(vuelta(pedido.return_to, "gmail", "confirmar", codigo), 302);
+}
+
+// La app volvió de Google: si es la misma persona que empezó, se guarda el permiso y se traen los últimos 60 días.
+async function confirmar(userId: string, codigo: unknown) {
+  const result = await confirmarPendiente<Permiso>(admin, "gmail_link_states", userId, codigo);
+  if ("error" in result) return result;
   // Al (re)conectar, el aviso al instante arranca de cero (renewWatch fija el history_id nuevo).
-  const link = { user_id: saved.user_id, email: profile.email ? String(profile.email).toLowerCase() : null, name: profile.name ?? null, refresh_token: token.refresh_token, history_id: null, watch_expires_at: null };
-  const { error } = await admin.from("gmail_links").upsert(link, { onConflict: "user_id" });
-  if (error) return back("error");
-  const { data: row } = await admin.from("gmail_links").select("*").eq("user_id", saved.user_id).single();
-  await syncLink(row as Link, { days: 60 });
-  return back("ok");
+  const { error } = await admin.from("gmail_links").upsert({ user_id: userId, ...result.permiso, history_id: null, watch_expires_at: null }, { onConflict: "user_id" });
+  if (error) { console.error("gmail_links", error.message); return { error: "interno" }; }
+  const { data: row } = await admin.from("gmail_links").select("*").eq("user_id", userId).single();
+  // Ya quedó conectado: si la primera lectura falla, se vuelve a leer sola.
+  try { await syncLink(row as Link, { days: 60 }); } catch (reason) { console.error("primera lectura", reason); }
+  return { ok: true };
 }
 
 async function syncRequest(req: Request) {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const body = await req.json().catch(() => ({})) as { accion?: string; interno?: string; fuente?: string; clave?: string; recordar?: boolean; auto?: boolean; movimiento?: string };
+  const body = await req.json().catch(() => ({})) as { accion?: string; interno?: string; fuente?: string; clave?: string; recordar?: boolean; auto?: boolean; movimiento?: string; codigo?: string };
 
   // Análisis automático de un resumen (lo pide la misma función, una vez por tarjeta).
   if (jwt && sameText(jwt, SERVICE_KEY) && body.interno === "analizar" && body.fuente) {
@@ -109,6 +116,7 @@ async function syncRequest(req: Request) {
 
   const { data: auth } = jwt && !sameText(jwt, SERVICE_KEY) ? await admin.auth.getUser(jwt) : { data: { user: null } };
   if (auth?.user) {
+    if (body.accion === "confirmar") return json(await confirmar(auth.user.id, body.codigo));
     const { data: row } = await admin.from("gmail_links").select("*").eq("user_id", auth.user.id).maybeSingle();
     if (!row) return json({ error: "Gmail no está conectado" }, 404);
     const link = row as Link;

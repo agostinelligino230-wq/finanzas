@@ -1,21 +1,95 @@
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "../lib/supabase";
-import { readCache, writeCache } from "../lib/cache";
-import { useAuth } from "./AuthGate";
-import { Banknote, Laptop, PiggyBank, Plane, Plus, Smartphone, Target, Trash2 } from "lucide-react";
-import { detectGoalIcon as detectIcon, goalFromRow as fromRow, normalizeDigits, type Goal, type GoalRow } from "../../shared/ahorro";
+import { useState } from "react";
+import { Laptop, PiggyBank, Plane, Plus, Smartphone, type LucideIcon } from "lucide-react";
+import { AhorroDelMes } from "./AssistantCard";
+import MetaForm from "./MetaForm";
+import Cara from "./Cara";
+import { Anillo, Card, ErrorBox, Hero, Sheet } from "./ui";
+import { useAsistente } from "../lib/asistente";
+import { money, todayISO } from "../lib/format";
+import type { Goal } from "../../shared/ahorro";
+import { etiquetaDeMeta, mesEnTexto, type EstadoMeta, type Plan } from "../../shared/metas";
 
-const money = (value: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(value);
-const iconFor = (icon: Goal["icon"]) => icon === "phone" ? Smartphone : icon === "laptop" ? Laptop : icon === "trip" ? Plane : PiggyBank;
+const ICONOS: Record<Goal["icon"], LucideIcon> = { phone: Smartphone, laptop: Laptop, trip: Plane, piggy: PiggyBank };
+const TONO = { bien: "bg-[var(--income-soft)] text-[var(--income)]", ojo: "bg-[var(--expense-soft)] text-[var(--expense)]", info: "bg-[var(--primary-soft)] text-[var(--primary-text)]" };
 
+// Tus metas: cuánto hay que ahorrar este mes en total y, de cada una, cuánto cuesta, cuánto hay, cuánto falta y para cuándo es.
 export default function SavingsPage() {
-  const { user } = useAuth(); const [goals, setGoals] = useState<Goal[]>(() => readCache<Goal[]>("savings_goals", user.id) ?? (readCache<GoalRow[]>("raw:savings_goals", user.id) ?? []).map(fromRow)); useEffect(() => { writeCache("savings_goals", user.id, goals); }, [goals, user.id]); const [error, setError] = useState(""); useEffect(() => { if (!supabase) return; let active = true; supabase.from("savings_goals").select("*").order("created_at", { ascending: false }).then(({ data, error: loadError }) => { if (!active) return; if (loadError) setError("No se pudieron cargar las metas."); else setGoals(((data ?? []) as GoalRow[]).map(fromRow)); }); return () => { active = false; }; }, [user.id]); const [name, setName] = useState(""); const [target, setTarget] = useState(""); const [saved, setSaved] = useState(""); const [period, setPeriod] = useState<Goal["period"]>("mensual");
-  const totalTarget = useMemo(() => goals.reduce((sum, goal) => sum + goal.target, 0), [goals]);
-  const totalSaved = useMemo(() => goals.reduce((sum, goal) => sum + goal.saved, 0), [goals]);
-  const addGoal = async () => { const numericTarget = Number(normalizeDigits(target)); const numericSaved = Number(normalizeDigits(saved)) || 0; if (!name.trim() || !(numericTarget > 0) || numericSaved < 0 || !supabase) return; const { data, error: saveError } = await supabase.from("savings_goals").insert({ user_id: user.id, name: name.trim(), target: numericTarget, saved: numericSaved, period, icon: detectIcon(name) }).select().single(); if (saveError || !data) { setError("No se pudo guardar la meta. Probá de nuevo."); return; } setError(""); setGoals((current) => [fromRow(data as GoalRow), ...current]); setName(""); setTarget(""); setSaved(""); setPeriod("mensual"); };
-const saveSaved = async (id: string) => { const goal = goals.find((item) => item.id === id); if (!goal || !supabase) return; const { error: saveError } = await supabase.from("savings_goals").update({ saved: goal.saved }).eq("id", id); if (saveError) setError("No se pudo guardar el monto ahorrado."); };
-const removeGoal = async (id: string) => { if (!supabase) return; const { error: saveError } = await supabase.from("savings_goals").delete().eq("id", id); if (saveError) { setError("No se pudo eliminar la meta."); return; } setGoals((current) => current.filter((item) => item.id !== id)); };
-  const updateSaved = (id: string, value: string) => { const normalized = normalizeDigits(value); const amount = normalized === "" ? 0 : Number(normalized); if (!Number.isFinite(amount) || amount < 0) return; setGoals((current) => current.map((goal) => goal.id === id ? { ...goal, saved: amount } : goal)); };
-  return <div className="mx-auto max-w-6xl space-y-8"><section><p className="text-sm font-medium text-[var(--primary-text)]">Metas de ahorro</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Ahorrar con un objetivo claro</h1><p className="mt-2 max-w-2xl text-base leading-7 text-[var(--muted)]">Registrá lo que destinás a ahorro y distribuí ese monto entre tus metas.</p></section>{error && <p role="alert" className="rounded-2xl border border-[var(--border)] bg-[var(--expense-soft)] px-4 py-3 text-sm text-[var(--expense)]">{error}</p>}<section className="grid gap-4 sm:grid-cols-3"><Summary icon={<Target size={20} />} label="Objetivo total" value={money(totalTarget)} /><Summary icon={<PiggyBank size={20} />} label="Monto ahorrado" value={money(totalSaved)} /><Summary icon={<Banknote size={20} />} label="Metas activas" value={String(goals.length)} /></section><section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6"><div className="mb-5 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)]"><Plus size={20} /></div><div><h2 className="text-lg font-semibold">Nueva meta</h2><p className="text-sm text-[var(--muted)]">El ícono se elige automáticamente según el nombre.</p></div></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><label><span className="mb-1.5 block text-sm font-medium">Objetivo</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej.: iPhone, notebook o viaje" className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base" /></label><label><span className="mb-1.5 block text-sm font-medium">Monto objetivo</span><input value={target} onChange={(event) => setTarget(normalizeDigits(event.target.value))} type="number" min="0" placeholder="$ 0" className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base" /></label><label><span className="mb-1.5 block text-sm font-medium">Ya ahorrado</span><input value={saved} onChange={(event) => setSaved(normalizeDigits(event.target.value))} type="number" min="0" placeholder="$ 0" className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base" /></label><label><span className="mb-1.5 block text-sm font-medium">Plazo</span><select value={period} onChange={(event) => setPeriod(event.target.value as Goal["period"])} className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base"><option value="mensual">Mensual</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></label></div><button type="button" onClick={addGoal} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-base font-semibold text-white transition hover:bg-[var(--primary-strong)]"><Plus size={18} />Crear meta</button></section><section className="space-y-4"><h2 className="text-xl font-semibold">Tus metas</h2>{goals.length === 0 ? <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center"><PiggyBank className="mx-auto text-[var(--muted)]" size={32} /><p className="mt-3 text-base">Todavía no tenés metas creadas.</p><p className="mt-1 text-sm text-[var(--muted)]">Creá la primera desde el formulario superior.</p></div> : <div className="grid gap-4 lg:grid-cols-2">{goals.map((goal) => { const Icon = iconFor(goal.icon); const progress = goal.target > 0 ? Math.min(goal.saved / goal.target * 100, 100) : 0; return <article key={goal.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"><div className="flex items-start gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><Icon size={24} /></div><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><div><h3 className="truncate text-lg font-semibold">{goal.name}</h3><p className="mt-1 text-sm text-[var(--muted)]">Meta {goal.period}</p></div><button type="button" onClick={() => removeGoal(goal.id)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--muted)] transition hover:bg-[#f0dfe0] hover:text-[#9a626d]" aria-label={`Eliminar meta ${goal.name}`}><Trash2 size={18} /></button></div><div className="mt-5 flex items-end justify-between gap-3"><p className="text-base text-[var(--muted)]">Ahorrado <strong className="text-xl tabular-nums">{money(goal.saved)}</strong></p><p className="text-sm text-[var(--muted)]">de {money(goal.target)}</p></div><div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: `${progress}%` }} /></div><div className="mt-3 flex items-center justify-between gap-3"><label className="flex min-w-0 flex-1 items-center gap-2 text-sm"><span className="shrink-0">Actualizar</span><input aria-label={`Monto ahorrado para ${goal.name}`} type="number" min="0" value={goal.saved || ""} onChange={(event) => updateSaved(goal.id, event.target.value)} onBlur={() => saveSaved(goal.id)} className="h-10 min-w-0 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base" /></label><span className="shrink-0 text-sm font-semibold text-[var(--primary)]">{Math.round(progress)}%</span></div></div></div></article>; })}</div>}</section></div>;
+  const { analisis, loaded, error, metas, hoy, agregar } = useAsistente();
+  const [creando, setCreando] = useState(false);
+  const [editando, setEditando] = useState<EstadoMeta | null>(null);
+
+  // Separar es cargar un gasto de Ahorro con el nombre de la meta: se suma solo y baja lo disponible.
+  const separar = (goal: Goal, amount: number) => agregar({ description: "Ahorro " + goal.name, amount, category: "ahorro", date: todayISO(), type: "gasto", paid: true });
+
+  if (!loaded && !error) return <p className="mx-auto max-w-3xl py-16 text-center text-[var(--muted)]">Cargando tus metas…</p>;
+  const lista = [...analisis.metas].sort((a, b) => Number(a.completa) - Number(b.completa) || (a.goal.plan?.due ?? "9999").localeCompare(b.goal.plan?.due ?? "9999"));
+  const ingreso = analisis.ingresoHabitual || analisis.ingresoBase;
+  const otras = (id?: string) => lista.filter((item) => !item.completa && item.goal.id !== id).map((item) => item.goal);
+
+  return (
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
+      <ErrorBox message={error} />
+      {analisis.conPlan && <Hero><AhorroDelMes analisis={analisis} /></Hero>}
+      {metas.sinMeta > 0 && lista.length > 0 && <p className="rounded-2xl bg-[var(--primary-soft)] px-4 py-3 text-sm text-[var(--primary-text)]">Ya completaste tus metas y te sobran {money(metas.sinMeta)} ahorrados.</p>}
+      {lista.length === 0 && (
+        <Card className="py-8 text-center">
+          <Cara size={64} gesto="contento" className="mx-auto" />
+          <p className="mt-3 text-lg font-semibold">¿Para qué querés ahorrar?</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--muted)]">Decime qué querés y para cuándo. Te digo cuánto ahorrar por mes y te ayudo a cumplirlo.</p>
+        </Card>
+      )}
+      {lista.map((estado) => <MetaCard key={estado.goal.id} estado={estado} month={analisis.month} onSeparar={separar} onAceptar={(plan) => metas.aceptarPlan(estado.goal.id, plan)} onEditar={() => setEditando(estado)} />)}
+      <button type="button" onClick={() => setCreando(true)} className="tarjeta toca flex min-h-14 w-full items-center justify-center gap-2 rounded-3xl font-semibold text-[var(--primary-text)]"><Plus size={18} />Nueva meta</button>
+
+      {creando && <Sheet title="Nueva meta" onClose={() => setCreando(false)}><MetaForm hoy={hoy} ingreso={ingreso} otras={otras()} onSave={async (meta) => { const ok = await metas.crear(meta); if (ok) setCreando(false); return ok; }} /></Sheet>}
+      {editando && (
+        <Sheet title="Editar meta" onClose={() => setEditando(null)}>
+          <MetaForm hoy={hoy} ingreso={ingreso} otras={otras(editando.goal.id)} inicial={editando} boton="Guardar"
+            onSave={async ({ saved, ...meta }) => { const ok = await metas.editar(editando.goal.id, { ...meta, ...(saved !== Math.round(editando.goal.saved) ? { saved } : {}) }); if (ok) setEditando(null); return ok; }}
+            onQuitar={async () => { const ok = await metas.quitar(editando.goal.id); if (ok) setEditando(null); return ok; }} />
+        </Sheet>
+      )}
+    </div>
+  );
 }
-function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) { return <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"><div className="flex items-center gap-2 text-[var(--primary)]"><span>{icon}</span><p className="text-sm text-[var(--muted)]">{label}</p></div><p className="mt-2 text-2xl font-bold tabular-nums">{value}</p></div>; }
+
+function MetaCard({ estado, month, onSeparar, onAceptar, onEditar }: { estado: EstadoMeta; month: string; onSeparar: (goal: Goal, amount: number) => Promise<boolean>; onAceptar: (plan: Plan) => Promise<boolean>; onEditar: () => void }) {
+  const { goal, completa, falta, nuevo } = estado;
+  const [busy, setBusy] = useState(false);
+  const Icon = ICONOS[goal.icon];
+  const parte = (goal.saved / goal.target) * 100;
+  const etiqueta = etiquetaDeMeta(estado, month);
+  const run = async (action: () => Promise<boolean>) => { setBusy(true); await action(); setBusy(false); };
+  const boton = "min-h-11 rounded-2xl px-4 text-sm font-semibold disabled:opacity-60 ";
+  return (
+    <Card>
+      <button type="button" onClick={onEditar} aria-label={"Editar la meta " + goal.name} className="flex w-full items-center gap-3.5 text-left">
+        <Anillo parte={parte} size={66}>{completa ? <Cara size={42} gesto="contento" /> : <Icon size={23} className="text-[var(--primary-text)]" />}</Anillo>
+        <span className="min-w-0 flex-1"><span className="block truncate text-lg font-bold">{goal.name}</span><span className="mt-0.5 block text-sm text-[var(--muted)]"><strong className="tabular-nums text-[var(--text)]">{Math.floor(Math.min(100, parte))} %</strong> · {goal.plan ? "para " + mesEnTexto(goal.plan.due) : "tocá para ponerle fecha"}</span><span className={"mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold " + TONO[etiqueta.tono]}>{etiqueta.texto}</span></span>
+      </button>
+      <dl className="mt-4 grid grid-cols-3 gap-2">
+        {[["Cuesta", goal.target], ["Juntaste", goal.saved], ["Falta", Math.max(0, goal.target - goal.saved)]].map(([titulo, monto]) => (
+          <div key={titulo} className="min-w-0"><dt className="text-xs text-[var(--muted)]">{titulo}</dt><dd className="text-sm font-bold tabular-nums">{money(Number(monto))}</dd></div>
+        ))}
+      </dl>
+
+      {completa ? null
+        : !goal.plan ? <button type="button" onClick={onEditar} className={boton + "mt-4 w-full bg-[var(--primary-soft)] text-[var(--primary-text)]"}>Armar un plan</button>
+        : nuevo ? (
+          <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-4">
+            <p className="text-sm">{nuevo.due === goal.plan.due ? <>Para llegar en {mesEnTexto(nuevo.due)}, ahora son <strong>{money(nuevo.monthly)}</strong> por mes.</> : <>Llegó la fecha. Con {money(nuevo.monthly)} por mes llegás en <strong>{mesEnTexto(nuevo.due)}</strong>.</>}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={() => run(() => onAceptar(nuevo))} className={boton + "flex-1 bg-[var(--accent)] text-[var(--accent-text)]"}>Aceptar</button>
+              <button type="button" onClick={onEditar} className={boton + "flex-1 border border-[var(--border)]"}>Cambiarlo</button>
+            </div>
+          </div>
+        ) : month < goal.plan.from ? <p className="mt-3 text-sm text-[var(--muted)]">Arranca en {mesEnTexto(goal.plan.from)}, con {money(goal.plan.monthly)} por mes.</p>
+        : falta > 0 ? (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 pl-4">
+            <p className="min-w-0 flex-1 text-sm text-[var(--muted)]"><span className="block">Este mes ahorrá</span><strong className="block text-lg leading-6 tracking-tight text-[var(--text)]">{money(falta)}</strong>{falta < goal.plan.monthly && <span className="text-xs">de {money(goal.plan.monthly)}</span>}</p>
+            <button type="button" disabled={busy} onClick={() => run(() => onSeparar(goal, falta))} aria-label={"Ya separé " + money(falta) + " para " + goal.name} className={boton + "shrink-0 bg-[var(--accent)] text-[var(--accent-text)]"}>{busy ? "Guardando…" : "Ya los separé"}</button>
+          </div>
+        ) : <p className="mt-3 text-sm text-[var(--muted)]">Lo de este mes ya está. Seguís con {money(goal.plan.monthly)} por mes.</p>}
+    </Card>
+  );
+}
