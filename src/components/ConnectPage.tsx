@@ -130,7 +130,7 @@ export default function ConnectPage() {
               <label key={provider.id} className={"flex items-center gap-3 py-3 " + (link ? "cursor-pointer" : "")}>
                 <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} />
                 <span className="min-w-0 flex-1"><span className="block font-semibold">{provider.name}</span><span className="block text-xs text-[var(--muted)]">{provider.auto}</span></span>
-                {link && <input type="checkbox" checked={providers.includes(provider.id)} onChange={() => toggle(provider.id)} className="h-6 w-6 accent-[var(--primary)]" />}
+                {link && <input type="checkbox" checked={providers.includes(provider.id)} onChange={() => toggle(provider.id)} role="switch" className="interruptor" />}
               </label>
             ))}
           </div>
@@ -168,8 +168,8 @@ export default function ConnectPage() {
                   return (
                     <button key={provider.id} type="button" disabled={done} onClick={() => setAdding(provider)} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] p-2 text-left hover:bg-[var(--surface-2)] disabled:opacity-70">
                       <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={34} />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{provider.name}</span><span className="block text-xs text-[var(--muted)]">{done ? "Agregada" : "Agregar"}</span></span>
-                      {done ? <Check size={16} className="shrink-0 text-[var(--income)]" /> : <Plus size={16} className="shrink-0 text-[var(--muted)]" />}
+                      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">{provider.name}</span><span className="mt-0.5 block text-xs text-[var(--muted)]">{done ? "Agregada" : "Agregar"}</span></span>
+                      {done ? <Check size={16} className="shrink-0 text-[var(--income)]" /> : <Plus size={16} className="hidden shrink-0 text-[var(--muted)] sm:block" />}
                     </button>
                   );
                 })}

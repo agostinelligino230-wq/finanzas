@@ -45,7 +45,7 @@ export default function LocationPrompt({ userId, movements, onSave }: { userId: 
     return (
       <Sheet title="¿Guardamos dónde gastás?" onClose={() => answer("no")}>
         <p className="flex gap-3 text-base"><MapPin size={22} className="shrink-0 text-[var(--primary-text)]" />Guardamos dónde hiciste cada gasto para que sepas qué fue.</p>
-        <p className="mt-2 text-sm text-[var(--muted)]">Solo queda en el movimiento y lo ves vos: no seguimos tus pasos. Lo podés apagar cuando quieras en Conectar.</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">Queda solo en el movimiento y lo ves solamente vos. Lo podés apagar cuando quieras en Conectar.</p>
         <button type="button" onClick={() => answer("ok")} className="mt-5 w-full rounded-2xl bg-[var(--accent)] py-3.5 text-base font-bold text-[var(--accent-text)]">Dale, usar mi ubicación</button>
         <button type="button" onClick={() => answer("no")} className="mt-2 h-11 w-full text-sm font-semibold text-[var(--muted)]">Ahora no</button>
       </Sheet>

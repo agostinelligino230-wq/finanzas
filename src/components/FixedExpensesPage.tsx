@@ -110,7 +110,7 @@ function FixedSheet({ item, month, amountNow, cards, onClose, onCreate, onUpdate
         </div>
       </div>
       <input value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder={currency === "USD" ? "US$ 0" : "$ 0"} aria-label="Monto" className={field + " mt-2 tabular-nums"} />
-      <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={variable} onChange={(event) => setVariable(event.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />Varía todos los meses</label>
+      <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={variable} onChange={(event) => setVariable(event.target.checked)} role="switch" className="interruptor" />Varía todos los meses</label>
       {changedAmount && (
         <div className="mt-3 space-y-2 rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
           <p className="font-semibold">¿Desde cuándo cambia el monto?</p>

@@ -37,7 +37,7 @@ function Ubicacion({ userId }: { userId: string }) {
   return (
     <Card style={{ gap: 8 }}>
       <View style={[styles.row, { minHeight: 48 }]}>
-        <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>Guardar dónde hice cada gasto</T><T variant="small">Solo mientras usás la app. Lo ves únicamente vos.</T></View>
+        <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>Guardar dónde hice cada gasto</T><T variant="small">Queda solo en el movimiento y lo ves solamente vos.</T></View>
         <Switch value={prendida} onValueChange={change} trackColor={{ true: colors.income, false: colors.border }} accessibilityLabel="Guardar dónde hice cada gasto" />
       </View>
       <Button label="Borrar todas las ubicaciones" variant="secondary" onPress={forget} />

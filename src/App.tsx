@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import AuthGate from "./components/AuthGate";
 import ExpensesPage from "./components/ExpensesPage";
@@ -29,6 +29,7 @@ export default function App() {
           <Route path="conectar-uala" element={<ConnectPage />} />
           <Route path="ahorro" element={<SavingsPage />} />
           <Route path="sugerencias" element={<SuggestionsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

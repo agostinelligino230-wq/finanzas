@@ -178,7 +178,7 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
         {mas && kind === "gasto" && (
           <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 py-3">
             <span><span className="block font-semibold">Ya lo pagué</span><span className="text-sm text-[var(--muted)]">Si no, queda como pendiente de pago.</span></span>
-            <input type="checkbox" checked={paid} onChange={(event) => setPaid(event.target.checked)} className="h-6 w-6 accent-[var(--primary)]" />
+            <input type="checkbox" checked={paid} onChange={(event) => setPaid(event.target.checked)} role="switch" className="interruptor" />
           </label>
         )}
 

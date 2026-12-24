@@ -33,6 +33,7 @@
   --chart-income: #0e9a6b;
   --chart-expense: #6a48e0;
   --chart-saving: #b87a00;
+  --switch: #12a06f;
   --barra: #ffffff;
   --tinte-mezcla: black;
   --tinte-parte: 78%;
@@ -66,6 +67,7 @@
   --chart-income: #17a877;
   --chart-expense: #8b6cf5;
   --chart-saving: #c98a10;
+  --switch: #1fb584;
   --barra: #141627;
   --tinte-mezcla: white;
   --tinte-parte: 62%;
@@ -99,6 +101,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Prender y apagar: el mismo interruptor que en la app del celular. Es una casilla común, con otro dibujo. */
+.interruptor { appearance: none; position: relative; flex-shrink: 0; width: 46px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); cursor: pointer; transition: background .2s; }
+.interruptor::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s; }
+.interruptor:checked { background: var(--switch); }
+.interruptor:checked::before { transform: translateX(18px); }
+.interruptor:disabled { opacity: .6; cursor: default; }
 input::placeholder { color: var(--muted); opacity: .8; }
 select option { background: var(--surface); color: var(--text); }
 

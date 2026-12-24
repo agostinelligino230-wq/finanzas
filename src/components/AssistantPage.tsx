@@ -80,7 +80,7 @@ export default function AssistantPage() {
           <label className="flex min-h-16 cursor-pointer items-center gap-3 py-3">
             <BellRing size={20} className="shrink-0 text-[var(--primary-text)]" />
             <span className="min-w-0 flex-1"><span className="block font-semibold">Avisarme en el celular</span><span className="block text-sm text-[var(--muted)]">Si gastás de más, si entra algo extra y para cumplir tu meta. Uno por día como mucho, en la app.</span></span>
-            <input type="checkbox" checked={limits.ajustes.avisos} onChange={(event) => limits.ajustar({ avisos: event.target.checked })} className="h-6 w-6 shrink-0 accent-[var(--primary)]" />
+            <input type="checkbox" checked={limits.ajustes.avisos} onChange={(event) => limits.ajustar({ avisos: event.target.checked })} role="switch" className="interruptor" />
           </label>
         </Card>
       )}
