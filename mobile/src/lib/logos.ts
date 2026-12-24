@@ -23,7 +23,6 @@ export const LOGOS: Record<string, ImageSourcePropType> = {
   entrerios: require("../../../shared/logos/entrerios.webp"),
   galicia: require("../../../shared/logos/galicia.webp"),
   hipotecario: require("../../../shared/logos/hipotecario.webp"),
-  hsbc: require("../../../shared/logos/hsbc.webp"),
   icbc: require("../../../shared/logos/icbc.webp"),
   lemon: require("../../../shared/logos/lemon.webp"),
   macro: require("../../../shared/logos/macro.webp"),
