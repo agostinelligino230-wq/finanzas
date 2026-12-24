@@ -1,27 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MOVEMENT_COLUMNS, counts, fromRow, isListed, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../../shared/movimientos";
+import { MOVEMENT_COLUMNS, counts, fromRow, isListed, loadAllRows, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../../shared/movimientos";
+import { descontarCompras } from "../../../shared/compras-tarjeta";
+import { cardFromRow, type CardRow, type CreditCard } from "../../../shared/tarjetas";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
 
 // Memoria entre pestañas: cada pantalla abre con lo último que se cargó y se actualiza sola.
 const cache = new Map<string, Movement[]>();
+const tarjetas = new Map<string, CreditCard[]>();
+const VACIO: Movement[] = [];
+const SIN_TARJETAS: CreditCard[] = [];
 const listeners = new Set<() => void>();
 const publish = (userId: string, list: Movement[]) => { cache.set(userId, list); listeners.forEach((listener) => listener()); };
 
 async function loadRows() {
   if (!supabase) return { data: [] as MovementRow[], error: null };
-  const query = (columns: string) => supabase!.from("movements").select(columns).order("movement_date", { ascending: false }).order("created_at", { ascending: false });
+  const query = (columns: string) => loadAllRows<MovementRow, { message: string }>((from, to) => supabase!.from("movements").select(columns).order("movement_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to));
   const first = await query(MOVEMENT_COLUMNS);
-  if (!first.error) return { data: (first.data ?? []) as unknown as MovementRow[], error: null };
-  const plain = await query("*"); // Base sin el registro de avisos: se cargan igual, sin las vías.
-  return { data: (plain.data ?? []) as unknown as MovementRow[], error: plain.error };
+  return first.error ? query("*") : first; // Base sin el registro de avisos: se cargan igual, sin las vías.
 }
 
 export function useMovements(userId: string) {
   const [, setTick] = useState(0);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const all = cache.get(userId) ?? [];
+  const crudos = cache.get(userId) ?? VACIO;
+  const cards = tarjetas.get(userId) ?? SIN_TARJETAS;
+  // El pago del resumen de Naranja X suma solo lo que no había entrado compra por compra.
+  const all = useMemo(() => descontarCompras(crudos, cards), [crudos, cards]);
   const loaded = cache.has(userId);
   const set = (update: (current: Movement[]) => Movement[]) => publish(userId, update(cache.get(userId) ?? []));
 
@@ -33,8 +39,9 @@ export function useMovements(userId: string) {
 
   const reload = useCallback(async () => {
     setRefreshing(true);
-    const { data, error: loadError } = await loadRows();
+    const [{ data, error: loadError }, credit] = await Promise.all([loadRows(), supabase ? supabase.from("credit_cards").select("*") : null]);
     setRefreshing(false);
+    if (credit && !credit.error) tarjetas.set(userId, ((credit.data ?? []) as CardRow[]).map(cardFromRow));
     if (loadError) { setError("No se pudieron cargar los movimientos. Revisá tu conexión."); return; }
     setError("");
     publish(userId, data.map(fromRow));

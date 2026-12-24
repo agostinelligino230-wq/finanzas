@@ -29,8 +29,8 @@ export default function LocationSettings({ userId }: { userId: string }) {
     <Card className="space-y-3">
       <label className="flex cursor-pointer items-center gap-3">
         <MapPin size={20} className="shrink-0 text-[var(--primary-text)]" />
-        <span className="min-w-0 flex-1"><span className="block font-semibold">Guardar dónde hice cada gasto</span><span className="block text-sm text-[var(--muted)]">Queda solo en el movimiento y lo ves vos. No seguimos tus pasos.</span></span>
-        <input type="checkbox" checked={location.enabled} disabled={busy} onChange={toggle} className="h-6 w-6 shrink-0 accent-[var(--primary)]" />
+        <span className="min-w-0 flex-1"><span className="block font-semibold">Guardar dónde hice cada gasto</span><span className="block text-sm text-[var(--muted)]">Queda solo en el movimiento y lo ves solamente vos.</span></span>
+        <input type="checkbox" checked={location.enabled} disabled={busy} onChange={toggle} role="switch" className="interruptor" />
       </label>
       <button type="button" disabled={busy} onClick={forget} className="text-sm font-semibold text-[var(--expense)] disabled:opacity-60">Borrar todas las ubicaciones</button>
       {notice && <p role="status" className="text-sm text-[var(--muted)]">{notice}</p>}

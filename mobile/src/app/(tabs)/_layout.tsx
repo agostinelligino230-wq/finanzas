@@ -2,7 +2,9 @@ import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { useCobro } from "../../lib/cobro";
 import { Tabs } from "expo-router/js-tabs";
-import { Icon } from "../../components/Icon";
+import { BarraInferior } from "../../components/BarraInferior";
+import { GESTO } from "../../components/Cara";
+import { useAsistente } from "../../lib/asistente";
 import { useAuth } from "../../lib/auth";
 import { useColors } from "../../lib/theme";
 
@@ -14,21 +16,20 @@ export default function TabsLayout() {
   // Antes de entrar se carga el día de cobro (las pestañas arman «tu mes» con él); si nunca lo eligió, se le pregunta.
   if (cobro === undefined) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}><ActivityIndicator color={colors.primary} /></View>;
   if (cobro === null) return <Redirect href="/cobro" />;
+  return <Pestanas userId={session.user.id} />;
+}
+
+function Pestanas({ userId }: { userId: string }) {
+  const colors = useColors();
+  const { analisis, loaded } = useAsistente(userId);
+  const avisos = loaded ? analisis.alertas.filter((alerta) => alerta.tono === "mal" || alerta.tono === "ojo").length : 0;
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primaryText,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: "Inicio", tabBarIcon: ({ color }) => <Icon name="House" color={String(color)} /> }} />
-      <Tabs.Screen name="movimientos" options={{ title: "Movimientos", tabBarIcon: ({ color }) => <Icon name="ListOrdered" color={String(color)} /> }} />
-      <Tabs.Screen name="graficos" options={{ title: "Gráficos", tabBarIcon: ({ color }) => <Icon name="ChartColumn" color={String(color)} /> }} />
-      <Tabs.Screen name="cuentas" options={{ title: "Cuentas", tabBarIcon: ({ color }) => <Icon name="Landmark" color={String(color)} /> }} />
-      <Tabs.Screen name="mas" options={{ title: "Más", tabBarIcon: ({ color }) => <Icon name="Ellipsis" color={String(color)} /> }} />
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <BarraInferior {...props} avisos={avisos} gesto={loaded ? GESTO[analisis.estado] : "tranquilo"} />}>
+      <Tabs.Screen name="index" options={{ title: "Inicio" }} />
+      <Tabs.Screen name="movimientos" options={{ title: "Movimientos" }} />
+      <Tabs.Screen name="asistente" options={{ title: "Asistente" }} />
+      <Tabs.Screen name="cuentas" options={{ title: "Cuentas" }} />
+      <Tabs.Screen name="mas" options={{ title: "Más" }} />
     </Tabs>
   );
 }

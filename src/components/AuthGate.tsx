@@ -4,7 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
 import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
-import CobroForm from "./CobroForm";
+import Bienvenida from "./Bienvenida";
 
 // cobro: el día de cobro de la persona (SIN_DIA = mes de calendario). setCobro: después de cambiarlo.
 type AuthValue = { user: User; signOut: () => Promise<void>; cobro: Cobro; setCobro: (cobro: Cobro) => void };
@@ -19,9 +19,9 @@ export function useAuth() {
 function applyTheme() {
   try {
     const stored = localStorage.getItem("finanzas-theme");
-    document.documentElement.dataset.theme = (stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    document.documentElement.dataset.theme = stored === "light" ? "light" : "dark";
   } catch {
-    document.documentElement.dataset.theme = "light";
+    document.documentElement.dataset.theme = "dark";
   }
 }
 
@@ -41,15 +41,15 @@ function explain(error: { message?: string; status?: number } | null | undefined
 
 const cleanEmail = (value: string) => value.trim().toLowerCase();
 const inputClass = "h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base";
-const primaryButton = "inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--primary)] text-base font-semibold text-white hover:bg-[var(--primary-strong)] disabled:opacity-60";
+const primaryButton = "inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] disabled:opacity-60";
 const secondaryButton = "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-base font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-60";
-const linkButton = "text-sm font-medium text-[var(--primary)] hover:text-[var(--primary-text)]";
+const linkButton = "text-sm font-medium text-[var(--primary-text)]";
 
 function Screen({ children }: { children: ReactNode }) {
   useEffect(applyTheme, []);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-4 text-[var(--text)]">
-      <div className="w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
+    <div className="flex min-h-screen items-center justify-center p-4 text-[var(--text)]">
+      <div className="tarjeta w-full max-w-sm rounded-[28px] p-6">
         <div className="mb-6 flex items-center gap-3">
           <img src="/icon.svg" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
           <div><p className="font-semibold">Finanzas Personales</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
@@ -74,7 +74,7 @@ function Feedback({ error, message }: { error: string; message: string }) {
   return (
     <>
       {error && <p role="alert" className="rounded-xl bg-[var(--expense-soft)] px-3 py-2 text-sm text-[var(--expense)]">{error}</p>}
-      {message && <p className="rounded-xl bg-[#dbe9df] px-3 py-2 text-sm text-[#2f5d3f]">{message}</p>}
+      {message && <p className="rounded-xl bg-[var(--income-soft)] px-3 py-2 text-sm text-[var(--income)]">{message}</p>}
     </>
   );
 }
@@ -233,7 +233,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (session && recovery) return <NewPasswordForm onDone={() => setRecovery(false)} />;
   if (!session) return <LoginForm />;
   if (cobro === undefined) return <Screen><p className="text-base">Cargando…</p></Screen>;
-  if (cobro === null) return <Screen><CobroForm userId={session.user.id} current={null} onSaved={setCobro} /></Screen>;
+  if (cobro === null) return <Screen><Bienvenida userId={session.user.id} onDone={setCobro} /></Screen>;
 
   const signOut = async () => {
     clearCache();

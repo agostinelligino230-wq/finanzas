@@ -1,32 +1,121 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { monthLabel, shiftMonth } from "../../../shared/format";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import { conPuntos, money, monthLabel, shiftMonth } from "../../../shared/format";
 import type { Category } from "../../../shared/categorias";
-import { radius, useColors } from "../lib/theme";
+import { useContador, useViaje } from "../lib/movimiento";
+import { radius, useColors, useTinte } from "../lib/theme";
+import { Aparece, Crece, Fondo, useIdSvg } from "./Fondo";
 import { Icon, type IconName } from "./Icon";
 
 export function Screen({ children, title, refreshing, onRefresh, footer, edges = ["top"] }: { children: ReactNode; title?: string; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; edges?: ("top" | "bottom")[] }) {
   const colors = useColors();
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Fondo />
       <ScrollView
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
       >
-        {title ? <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
-        {children}
+        <Aparece style={styles.lista}>
+          {title ? <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
+          {children}
+        </Aparece>
       </ScrollView>
       {footer}
     </SafeAreaView>
   );
 }
 
+// El título de una pantalla que se abre desde otra, con la flecha para volver.
+export function Encabezado({ title, onBack }: { title: string; onBack: () => void }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.row, { gap: 4, marginLeft: -8 }]}>
+      <IconButton icon="ChevronLeft" label="Volver" onPress={onBack} color={colors.text} />
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: colors.text, flex: 1 }]}>{title}</Text>
+    </View>
+  );
+}
+
+// Una sección que arranca cerrada: a la vista queda solo lo importante y el resto está a un toque.
+export function Desplegable({ icon, title, detail, color, children }: { icon: IconName; title: string; detail?: string; color?: string; children: ReactNode }) {
+  const colors = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card style={{ paddingVertical: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.row, { minHeight: 48 }]}>
+        <Icon name={icon} size={20} color={color ?? colors.primaryText} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T style={{ fontWeight: "600" }}>{title}</T>
+          {detail ? <T variant="small" style={{ fontSize: 13 }}>{detail}</T> : null}
+        </View>
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={18} color={colors.muted} />
+      </Pressable>
+      {open ? <View style={{ paddingTop: 4, paddingBottom: 8 }}>{children}</View> : null}
+    </Card>
+  );
+}
+
+// Un renglón que lleva a otra pantalla (o abre algo), para armar listas cortas dentro de una tarjeta.
+export function Renglon({ icon, title, detail, color, onPress, first, right }: { icon: IconName; title: string; detail?: string; color?: string; onPress?: () => void; first?: boolean; right?: ReactNode }) {
+  const colors = useColors();
+  return (
+    <Pressable disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} onPress={onPress}
+      style={({ pressed }) => [styles.row, { minHeight: 64, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={20} color={color ?? colors.primaryText} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T style={{ fontWeight: "600" }}>{title}</T>
+        {detail ? <T variant="small" style={{ fontSize: 13, lineHeight: 18 }}>{detail}</T> : null}
+      </View>
+      {right ?? (onPress ? <Icon name="ChevronRight" size={18} color={colors.muted} /> : null)}
+    </Pressable>
+  );
+}
+
+// fondo y alto: para la que va sobre el cuadro principal.
+export function Barra({ parte, color, fondo, alto = 8 }: { parte: number; color: string; fondo?: string; alto?: number }) {
+  const colors = useColors();
+  const ancho = Math.max(0, Math.min(100, parte));
+  return (
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(ancho) }} style={{ height: alto, borderRadius: radius.pill, overflow: "hidden", backgroundColor: fondo ?? colors.surface2 }}>
+      <Crece eje="x" style={{ height: "100%", width: `${ancho}%`, borderRadius: radius.pill, backgroundColor: color }} />
+    </View>
+  );
+}
+
+// Un monto que llega contando. A los lectores de pantalla les llega directo el valor.
+export function Numero({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
+  const colors = useColors();
+  const shown = useContador(value);
+  return <Text accessibilityLabel={money(value)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[{ color: colors.text, fontWeight: "700", fontVariant: ["tabular-nums"] }, style]}>{money(shown)}</Text>;
+}
+
+// Un porcentaje en anillo, del morado al verde.
+export function Anillo({ parte, size = 72, children }: { parte: number; size?: number; children?: ReactNode }) {
+  const colors = useColors();
+  const id = useIdSvg();
+  const valor = Math.max(0, Math.min(100, parte));
+  const [largo] = useViaje([valor], String(valor), 900);
+  const vuelta = 2 * Math.PI * 30;
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} viewBox="0 0 72 72" style={[StyleSheet.absoluteFill, { transform: [{ rotate: "-90deg" }] }]}>
+        <Defs><LinearGradient id={id} x1="0" y1="0" x2="72" y2="72" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#7a5cf0" /><Stop offset="1" stopColor="#2fdc9c" /></LinearGradient></Defs>
+        <Circle cx="36" cy="36" r="30" fill="none" stroke={colors.surface2} strokeWidth={8} />
+        {largo > 0 ? <Circle cx="36" cy="36" r="30" fill="none" stroke={`url(#${id})`} strokeWidth={8} strokeLinecap="round" strokeDasharray={[(largo / 100) * vuelta, vuelta]} /> : null}
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
-  return <View style={[{ backgroundColor: colors.surface, borderRadius: radius.card, padding: 16 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: colors.tarjeta, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 16 }, style]}>{children}</View>;
 }
 
 export function T({ children, variant = "body", color, style, numberOfLines }: { children: ReactNode; variant?: "title" | "subtitle" | "body" | "small" | "label"; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
@@ -39,11 +128,11 @@ export function T({ children, variant = "body", color, style, numberOfLines }: {
 export function Button({ label, onPress, variant = "primary", icon, disabled, busy, accessibilityLabel, style }: { label: string; onPress: () => void; variant?: "primary" | "secondary" | "soft" | "ghost" | "danger"; icon?: IconName; disabled?: boolean; busy?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const palette = {
-    primary: { bg: colors.primary, fg: "#ffffff", border: colors.primary },
-    secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
-    soft: { bg: colors.primarySoft, fg: colors.primaryText, border: colors.primarySoft },
+    primary: { bg: colors.accent, fg: colors.accentText, border: colors.accent },
+    secondary: { bg: colors.tarjeta, fg: colors.text, border: colors.border },
+    soft: { bg: colors.primarySoft, fg: colors.primaryText, border: "transparent" },
     ghost: { bg: "transparent", fg: colors.primaryText, border: "transparent" },
-    danger: { bg: colors.expenseSoft, fg: colors.expense, border: colors.expenseSoft },
+    danger: { bg: colors.expenseSoft, fg: colors.expense, border: "transparent" },
   }[variant];
   return (
     <Pressable
@@ -69,10 +158,11 @@ export function IconButton({ icon, onPress, label, color, background, size = 40 
   );
 }
 
-export function Segmented<V extends string>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (value: V) => void }) {
+// suave: para adentro de una tarjeta.
+export function Segmented<V extends string>({ value, options, onChange, suave = false }: { value: V; options: { value: V; label: string }[]; onChange: (value: V) => void; suave?: boolean }) {
   const colors = useColors();
   return (
-    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: colors.surface }]}>
+    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: suave ? colors.surface2 : colors.tarjeta, borderColor: suave ? "transparent" : colors.border }]}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -89,7 +179,7 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
 export function MonthPicker({ month, onChange, detail }: { month: string; onChange: (month: string) => void; detail?: string }) {
   const colors = useColors();
   return (
-    <View style={[styles.monthPicker, { backgroundColor: colors.surface }]}>
+    <View style={[styles.monthPicker, { backgroundColor: colors.tarjeta, borderColor: colors.border }]}>
       <IconButton icon="ChevronLeft" label="Mes anterior" onPress={() => onChange(shiftMonth(month, -1))} />
       <View style={{ alignItems: "center" }}>
         <Text style={[styles.subtitle, { color: colors.text }]}>{monthLabel(month)}</Text>
@@ -131,15 +221,35 @@ export function Loading({ label }: { label: string }) {
 export function Notice({ message, ok = true }: { message: string; ok?: boolean }) {
   const colors = useColors();
   if (!message) return null;
-  return <Text accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: ok ? colors.surface : colors.expenseSoft, color: ok ? colors.income : colors.expense }]}>{message}</Text>;
+  return <Text accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: ok ? colors.incomeSoft : colors.expenseSoft, color: ok ? colors.income : colors.expense }]}>{message}</Text>;
 }
 
 export function CategoryIcon({ category, size = 40 }: { category: Pick<Category, "icon" | "color">; size?: number }) {
+  const { fondo, trazo } = useTinte()(category.color);
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: category.color, alignItems: "center", justifyContent: "center" }}>
-      <Icon name={category.icon} size={Math.round(size * 0.48)} color="#ffffff" />
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: fondo, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={category.icon} size={Math.round(size * 0.5)} strokeWidth={2.1} color={trazo} />
     </View>
   );
+}
+
+// El título de una tarjeta con el enlace a la pantalla que tiene todo.
+export function TituloConEnlace({ title, enlace, onPress }: { title: string; enlace: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.row, { justifyContent: "space-between", marginTop: -8 }]}>
+      <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: "700", color: colors.text }}>{title}</Text>
+      <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+        <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primaryText }}>{enlace}</Text><Icon name="ChevronRight" size={16} color={colors.primaryText} />
+      </Pressable>
+    </View>
+  );
+}
+
+// La categoría en palabras, con su color de fondo.
+export function Etiqueta({ category }: { category: Pick<Category, "name" | "color"> }) {
+  const { fondo, trazo } = useTinte()(category.color);
+  return <View style={{ maxWidth: 112, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2, backgroundColor: fondo }}><Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "600", color: trazo }}>{category.name}</Text></View>;
 }
 
 export function Field(props: TextInputProps & { label?: string }) {
@@ -153,19 +263,25 @@ export function Field(props: TextInputProps & { label?: string }) {
   );
 }
 
+// Un monto en pesos: pone los puntos mientras se escribe.
+export function Monto({ value, onChange, label, titulo, autoFocus }: { value: string; onChange: (value: string) => void; label: string; titulo?: string; autoFocus?: boolean }) {
+  return <Field label={titulo} autoFocus={autoFocus} value={value} onChangeText={(text) => onChange(conPuntos(text))} keyboardType="number-pad" placeholder="$ 0" accessibilityLabel={label} style={{ fontSize: 18, fontWeight: "600" }} />;
+}
+
 export const styles = StyleSheet.create({
   screen: { padding: 16, paddingBottom: 120, gap: 12 },
-  title: { fontSize: 24, fontWeight: "700" },
+  lista: { gap: 12 },
+  title: { fontSize: 24, fontWeight: "700", letterSpacing: -0.4 },
   subtitle: { fontSize: 16, fontWeight: "600" },
   body: { fontSize: 15 },
   small: { fontSize: 12 },
   label: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
   button: { minHeight: 48, borderRadius: radius.field, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1 },
   buttonText: { fontSize: 15, fontWeight: "600" },
-  segmented: { flexDirection: "row", borderRadius: radius.field, padding: 4 },
-  segment: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  segmentText: { fontSize: 13, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
-  monthPicker: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.field, padding: 4 },
+  segmented: { flexDirection: "row", borderRadius: radius.field, borderWidth: 1, padding: 3 },
+  segment: { flex: 1, minWidth: 48, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  segmentText: { fontSize: 14, fontWeight: "600" },
+  monthPicker: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.field, borderWidth: 1, padding: 3 },
   notice: { borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 12, fontSize: 14, overflow: "hidden" },
   field: { minHeight: 48, borderRadius: radius.field, borderWidth: 1, paddingHorizontal: 16, fontSize: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },

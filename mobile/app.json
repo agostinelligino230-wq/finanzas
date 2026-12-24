@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#f4f2f7",
+    "backgroundColor": "#0a0b14",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ar.finanzaspersonales.app",
@@ -42,7 +42,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Para adjuntar la foto del ticket a un movimiento.",
+          "photosPermission": "Para elegir tu foto de perfil y adjuntar la foto del ticket a un movimiento.",
           "cameraPermission": "Para sacarle una foto al ticket de un gasto.",
           "microphonePermission": false
         }
@@ -51,7 +51,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#5b3fa0"
+          "color": "#7452e8"
         }
       ],
       [
@@ -59,9 +59,9 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
-          "backgroundColor": "#f4f2f7",
+          "backgroundColor": "#0a0b14",
           "dark": {
-            "backgroundColor": "#111013"
+            "backgroundColor": "#0a0b14"
           }
         }
       ]

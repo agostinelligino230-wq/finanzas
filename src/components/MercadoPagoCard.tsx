@@ -5,6 +5,7 @@ import { PROVIDERS } from "../lib/providers";
 import { money } from "../lib/format";
 import { Card, ErrorBox } from "./ui";
 import { ProviderIcon } from "./sheets";
+import { OTRA_CUENTA, VENCIDO } from "../../shared/conexion";
 
 // Mercado Pago por API (versión de prueba): conecta la cuenta con el permiso oficial de Mercado Pago y muestra,
 // movimiento por movimiento, qué coincide con lo que ya entra por mail o aviso del celular y qué falta.
@@ -13,6 +14,8 @@ const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Mercado Pago quedó conectado y ya trajimos tus movimientos de los últimos 60 días. Abajo ves cuáles coinciden con lo que entra por mail.", ok: true },
   cancelado: { text: "No se conectó: cancelaste en la pantalla de Mercado Pago.", ok: false },
   "sin-configurar": { text: "La conexión con Mercado Pago todavía no está configurada en el servidor. Avisale a Tomás.", ok: false },
+  "otra-cuenta": { text: OTRA_CUENTA, ok: false },
+  vencido: { text: VENCIDO, ok: false },
   error: { text: "Algo falló al conectar Mercado Pago. Probá de nuevo.", ok: false },
 };
 
@@ -54,15 +57,19 @@ export default function MercadoPagoCard({ userId }: { userId: string }) {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  // Mensaje al volver de Mercado Pago (…/conectar?mp=ok).
+  // Vuelta de Mercado Pago (…/conectar?mp=confirmar#codigo=…): se confirma sola y se muestra cómo salió.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const status = params.get("mp");
     if (!status) return;
-    setNotice(RETURN_MESSAGES[status] ?? RETURN_MESSAGES.error);
+    const codigo = new URLSearchParams(window.location.hash.slice(1)).get("codigo");
     params.delete("mp");
     const rest = params.toString();
     window.history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : ""));
+    if (status !== "confirmar") { setNotice(RETURN_MESSAGES[status] ?? RETURN_MESSAGES.error); return; }
+    setNotice({ text: "Conectando Mercado Pago y trayendo tus movimientos…", ok: true });
+    mp.confirm(codigo).then((result) => setNotice(RETURN_MESSAGES[result] ?? RETURN_MESSAGES.error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!mp.loaded || !mp.available) return null;

@@ -3,10 +3,11 @@ import { Camera, Check, ExternalLink, MapPin, Pencil, Scissors, Trash2, Undo2, X
 import IconColorPicker from "./IconColorPicker";
 import { CategoryIcon, sheetField as field, sheetLabel as label } from "./ui";
 import { ProviderIcon } from "./sheets";
+import { RereadButton } from "./ReviewCard";
 import { COLORS, findCategory, type Category } from "../lib/categories";
 import { dayLabel, money, parseAmount, timeLabel, usd } from "../lib/format";
 import { currentPosition, nearbyPlaces, type Point } from "../lib/location";
-import { photoUrl, readFrom, type useMovements, type Movement } from "../lib/movements";
+import { notaDelPago, photoUrl, readFrom, type useMovements, type Movement } from "../lib/movements";
 import { findPayee, payeeKey, type usePayees } from "../lib/payees";
 import { findProvider } from "../lib/providers";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../shared/mapa";
@@ -76,7 +77,7 @@ function PlaceBlock({ item, savedPlace, onSave }: { item: Movement; savedPlace: 
           {!busy && places.length === 0 && point && <p className="text-sm text-[var(--muted)]">No encontramos comercios cerca: escribilo vos.</p>}
           <div className="flex gap-2">
             <input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Ej.: Kiosco Pepe" aria-label="Nombre del lugar" className={field + " bg-[var(--surface)]"} />
-            <button type="button" disabled={busy || !custom.trim()} onClick={() => choose(custom, address)} className="h-12 shrink-0 rounded-2xl bg-[var(--primary)] px-4 font-semibold text-white disabled:opacity-60">Guardar</button>
+            <button type="button" disabled={busy || !custom.trim()} onClick={() => choose(custom, address)} className="h-12 shrink-0 rounded-2xl bg-[var(--accent)] px-4 font-semibold text-[var(--accent-text)] disabled:opacity-60">Guardar</button>
           </div>
           {error && <p role="alert" className="text-sm text-[var(--expense)]">{error}</p>}
           <button type="button" onClick={() => setPicking(false)} className="text-sm font-semibold text-[var(--muted)]">Cancelar</button>
@@ -175,6 +176,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           <p className="mt-3 text-3xl font-bold tabular-nums" style={{ color: item.type === "ingreso" ? "var(--income)" : undefined }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</p>
           {item.currency === "USD" && item.original !== null && <p className="text-sm text-[var(--muted)]">{usd(item.original)} a {money(item.rate ?? 0)}</p>}
           <p className="mt-1 font-semibold">{heading}</p>
+          {notaDelPago(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelPago(item)}. Acá se suma solo la diferencia.</p>}
           {item.excluded && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">No es un gasto: no suma</p>}
         </div>
 
@@ -183,7 +185,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
             <p className="font-semibold">Confirmá este movimiento</p>
             <p className="text-sm text-[var(--muted)]">Llegó sin un aviso verificado y no suma hasta que lo confirmes.</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => data.confirm(item)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-2xl bg-[var(--primary)] font-semibold text-white"><Check size={16} />Sí, es mío</button>
+              <button type="button" onClick={() => data.confirm(item)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)]"><Check size={16} />Sí, es mío</button>
               <button type="button" onClick={() => { if (window.confirm("¿Borrar este movimiento?")) { data.remove(item); onClose(); } }} className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] font-semibold">No, borrar</button>
             </div>
           </div>
@@ -194,7 +196,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           {(person || item.counterpartyRef) && <Row title={item.type === "gasto" ? "Destino" : "De quién"}>{person}{person && item.counterpartyRef && <br />}{item.counterpartyRef}</Row>}
           {provider && <Row title="Origen">{provider.name}</Row>}
           {item.opRef && <Row title="Operación">{item.opRef}</Row>}
-          <Row title="Se leyó de">{readFrom(item)}</Row>
+          <Row title="Se leyó de"><span className="flex items-center justify-end gap-1">{readFrom(item)}{item.fromMail && <span className="-my-3 -mr-3"><RereadButton item={item} onReread={data.reread} /></span>}</span></Row>
         </div>
 
         {payeeKey(item) && (
@@ -204,7 +206,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
                 <IconColorPicker icon={icon} color={color} onIcon={setIcon} onColor={setColor} />
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setStyling(false)} className="h-11 flex-1 rounded-2xl border border-[var(--border)] font-semibold">Cancelar</button>
-                  <button type="button" onClick={async () => { if (await payees.save(item, { icon, color })) setStyling(false); else setError("No se pudo guardar el ícono."); }} className="h-11 flex-1 rounded-2xl bg-[var(--primary)] font-semibold text-white">Guardar</button>
+                  <button type="button" onClick={async () => { if (await payees.save(item, { icon, color })) setStyling(false); else setError("No se pudo guardar el ícono."); }} className="h-11 flex-1 rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)]">Guardar</button>
                 </div>
               </div>
             )}
@@ -227,7 +229,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
               <input value={splitAmount} onChange={(event) => setSplitAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="Cuánto va a la otra categoría" aria-label="Monto a separar" className={field + " bg-[var(--surface)] tabular-nums"} />
               <select value={splitCategory} onChange={(event) => setSplitCategory(event.target.value)} aria-label="Otra categoría" className={field + " bg-[var(--surface)]"}><option value="">Elegí la categoría</option>{options.filter((entry) => entry.id !== item.category).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
               {splitValue > 0 && splitValue < item.amount && <p className="text-sm text-[var(--muted)]">Quedan {money(item.amount - splitValue)} en {category.name}.</p>}
-              <button type="button" disabled={saving} onClick={split} className="h-11 w-full rounded-2xl bg-[var(--primary)] font-semibold text-white disabled:opacity-60">Dividir</button>
+              <button type="button" disabled={saving} onClick={split} className="h-11 w-full rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)] disabled:opacity-60">Dividir</button>
             </div>
           </Block>
         )}

@@ -34,10 +34,16 @@ export function useCobro(userId: string | undefined) {
 // Para las pantallas de adentro (ya pasaron por el layout de las pestañas, que lo cargó).
 export const useMiCobro = (userId: string) => useCobro(userId) ?? SIN_DIA;
 
-export async function saveCobro(userId: string, cobro: Cobro): Promise<string | null> {
+// ingreso: en la bienvenida, lo que dijo que le entra por mes. entrar: false deja la app esperando (falta el paso de la meta).
+export async function saveCobro(userId: string, cobro: Cobro, { ingreso = null, entrar = true }: { ingreso?: number | null; entrar?: boolean } = {}): Promise<string | null> {
   if (!supabase) return "Falta configurar Supabase.";
-  const { error } = await supabase.from("user_settings").upsert({ user_id: userId, ...cobroToRow(cobro), updated_at: new Date().toISOString() });
+  const ajustes: Record<string, unknown> = { user_id: userId, ...cobroToRow(cobro), updated_at: new Date().toISOString() };
+  let { error } = await supabase.from("user_settings").upsert(ingreso ? { ...ajustes, monthly_income: ingreso } : ajustes);
+  // Si la base todavía no tiene la migración 018, el día de cobro se guarda igual.
+  if (error && ingreso) ({ error } = await supabase.from("user_settings").upsert(ajustes));
   if (error) return "No se pudo guardar. Probá de nuevo.";
-  store.set(userId, () => ({ valor: cobro }));
+  if (entrar) entrarCon(userId, cobro);
   return null;
 }
+
+export const entrarCon = (userId: string, cobro: Cobro) => store.set(userId, () => ({ valor: cobro }));

@@ -70,7 +70,7 @@ function NewCard({ userId }: { userId: string }) {
                   <Pressable key={provider.id} accessibilityRole="button" accessibilityLabel={provider.name} onPress={() => choose(provider)}
                     style={({ pressed }) => [styles.row, { width: "48.5%", gap: 8, minHeight: 52, padding: 8, borderRadius: radius.field, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surface2 : colors.surface }]}>
                     <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={34} />
-                    <Text numberOfLines={1} style={{ flex: 1, color: colors.text, fontWeight: "600", fontSize: 14 }}>{provider.name}</Text>
+                    <Text numberOfLines={2} style={{ flex: 1, color: colors.text, fontWeight: "600", fontSize: 14 }}>{provider.name}</Text>
                   </Pressable>
                 ))}
               </View>

@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AbrirAviso } from "../components/AbrirAviso";
 import { Toaster } from "../components/Toast";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { useListaDeApps } from "../lib/notificaciones";
@@ -34,7 +35,10 @@ function Root() {
         <Stack.Screen name="movimiento" options={{ presentation: "modal" }} />
         <Stack.Screen name="tarjeta" options={{ presentation: "modal" }} />
         <Stack.Screen name="cuota" options={{ presentation: "modal" }} />
+        <Stack.Screen name="categoria" options={{ presentation: "modal" }} />
+        <Stack.Screen name="perfil" />
         <Stack.Screen name="fijos" />
+        <Stack.Screen name="graficos" />
         <Stack.Screen name="ahorro" />
         <Stack.Screen name="sugerencias" />
         <Stack.Screen name="login" />
@@ -43,6 +47,7 @@ function Root() {
         <Stack.Screen name="cobro" />
         <Stack.Screen name="auth" />
       </Stack>
+      <AbrirAviso />
       <Toaster />
     </>
   );

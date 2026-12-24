@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { toast } from "../components/Toast";
+import { confirmarConexion, type ConnectResult } from "../../../shared/conexion";
 import { supabase, SUPABASE_URL } from "./supabase";
 
 // Conexión con Gmail desde el celular: el mismo botón que la web. Google vuelve a la app (finanzas://conectar).
 export type GmailLink = { email: string | null; name: string | null; providers: string[]; last_sync_at: string | null; last_result: { movimientos?: number; error?: string } | null; watch_expires_at?: string | null };
-export type ConnectResult = "ok" | "cancelado" | "sin-permiso" | "error";
+export type { ConnectResult };
 
 export const isInstant = (link: GmailLink | null) => Boolean(link?.watch_expires_at && new Date(link.watch_expires_at).getTime() > Date.now());
 
@@ -38,10 +39,23 @@ export function useGmail(userId: string) {
     const { data, error: startError } = await supabase.rpc("start_gmail_link", { p_return_to: APP_RETURN });
     if (startError || !data) { setBusy(false); setError("No se pudo empezar la conexión. Probá de nuevo."); return null; }
     const result = await WebBrowser.openAuthSessionAsync(SUPABASE_URL + "/functions/v1/gmail?start=" + encodeURIComponent(String(data)), APP_RETURN + "conectar");
+    if (result.type !== "success") { setBusy(false); await load(); return "cancelado"; }
+    const vuelta = new URL(result.url).searchParams;
+    if (vuelta.get("gmail") === "confirmar") return await confirm(vuelta.get("codigo"));
     setBusy(false);
     await load();
-    if (result.type !== "success") return "cancelado";
-    return (new URL(result.url).searchParams.get("gmail") as ConnectResult | null) ?? "error";
+    return (vuelta.get("gmail") as ConnectResult | null) ?? "error";
+  };
+
+  // Vuelta del permiso: recién acá, con la sesión de quien lo pidió, queda conectado.
+  const confirm = async (codigo: string | null | undefined): Promise<ConnectResult> => {
+    if (!supabase) return "error";
+    const client = supabase;
+    setBusy(true);
+    const result = await confirmarConexion(codigo, (body) => client.functions.invoke("gmail", { body }));
+    await load();
+    setBusy(false);
+    return result;
   };
 
   // todo: «Volver a leer todo Gmail» (los últimos 60 días, con los lectores de hoy).
@@ -73,5 +87,5 @@ export function useGmail(userId: string) {
     if (saveError) { setLink(link); toast("No se pudo guardar qué cuentas leer. Revisá tu conexión."); }
   };
 
-  return { link, loaded, busy, error, connect, refresh, disconnect, setProviders, reload: load };
+  return { link, loaded, busy, error, connect, confirm, refresh, disconnect, setProviders, reload: load };
 }

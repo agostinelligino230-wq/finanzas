@@ -49,7 +49,7 @@ export default function StatementSources({ userId, onlyPending = false }: { user
       <ErrorBox message={data.error} />
 
       {pending.length > 1 && (
-        <button type="button" disabled={all || data.busy !== null} onClick={analyzeAll} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={all || data.busy !== null} onClick={analyzeAll} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)] disabled:opacity-60">
           {all ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}{all ? "Analizando…" : "Sí, analizar las " + pending.length + " tarjetas"}
         </button>
       )}
@@ -102,18 +102,18 @@ function SourceRow({ source, busy, disabled, onAnalyze, onAuto, onDismiss }: {
           <p className="flex items-start gap-2 text-sm"><KeyRound size={16} className="mt-0.5 shrink-0 text-[var(--primary-text)]" />{source.status === "clave-incorrecta" ? "Esa clave no abrió el PDF. Probá de nuevo." : "Tu banco protege el resumen con una clave. Casi siempre es tu número de documento, sin puntos."}</p>
           <div className="flex gap-2">
             <input value={clave} onChange={(event) => setClave(event.target.value)} type="password" inputMode="numeric" autoComplete="off" placeholder="Clave del PDF" className="h-11 min-w-0 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base outline-none focus:border-[var(--primary)]" />
-            <button type="submit" disabled={disabled || !clave.trim()} className="h-11 shrink-0 rounded-2xl bg-[var(--primary)] px-4 font-semibold text-white disabled:opacity-60">Abrir</button>
+            <button type="submit" disabled={disabled || !clave.trim()} className="h-11 shrink-0 rounded-2xl bg-[var(--accent)] px-4 font-semibold text-[var(--accent-text)] disabled:opacity-60">Abrir</button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={recordar} onChange={(event) => setRecordar(event.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />Recordarla para leer solos los próximos resúmenes</label>
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={recordar} onChange={(event) => setRecordar(event.target.checked)} role="switch" className="interruptor" />Recordarla para leer solos los próximos resúmenes</label>
         </form>
       ) : pending && !source.auto ? (
         <div className="space-y-2">
           <p className="text-sm">{fail ?? (source.analyzed_message_id ? "Llegó un resumen nuevo. ¿Querés que lo analicemos?" : "¿Querés que analicemos tu último resumen?")}</p>
           <div className="flex gap-2">
-            <button type="button" disabled={disabled} onClick={() => onAnalyze({ auto })} className="h-11 flex-1 rounded-2xl bg-[var(--primary)] font-semibold text-white disabled:opacity-60">{fail ? "Probar de nuevo" : "Sí, analizar"}</button>
+            <button type="button" disabled={disabled} onClick={() => onAnalyze({ auto })} className="h-11 flex-1 rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)] disabled:opacity-60">{fail ? "Probar de nuevo" : "Sí, analizar"}</button>
             <button type="button" disabled={disabled} onClick={() => onDismiss(true)} className="h-11 rounded-2xl border border-[var(--border)] px-4 font-semibold text-[var(--muted)] disabled:opacity-60">Ahora no</button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />Analizar solos los próximos resúmenes de esta tarjeta</label>
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} role="switch" className="interruptor" />Analizar solos los próximos resúmenes de esta tarjeta</label>
         </div>
       ) : pending && source.auto ? (
         <div className="flex items-center justify-between gap-2 text-sm">
@@ -142,7 +142,7 @@ function SourceRow({ source, busy, disabled, onAnalyze, onAuto, onDismiss }: {
       )}
 
       {!busy && !pending && !source.dismissed && source.result && (
-        <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={source.auto} onChange={(event) => onAuto(event.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />Analizar solos los próximos resúmenes{source.password_saved && " (la clave del PDF quedó guardada)"}</label>
+        <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={source.auto} onChange={(event) => onAuto(event.target.checked)} role="switch" className="interruptor" />Analizar solos los próximos resúmenes{source.password_saved && " (la clave del PDF quedó guardada)"}</label>
       )}
     </div>
   );

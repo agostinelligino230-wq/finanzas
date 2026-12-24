@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, CreditCard as CardIcon, Mail, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
-import { Card, ErrorBox, MonthPicker } from "./ui";
+import { Card, ErrorBox, MonthPicker, Hero, Numero } from "./ui";
 import { CardItemSheet, NewCardSheet, PaySheet, ProviderIcon, type ItemDraft } from "./sheets";
 import { money, monthLabel, usd } from "../lib/format";
 import { currentCycle } from "../../shared/cobro";
@@ -20,14 +20,14 @@ export default function CardsPage() {
   useEffect(() => { setDraft(null); setPaying(null); }, [month]);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="aparecen mx-auto max-w-3xl space-y-3">
       <ErrorBox message={error} />
       <MonthPicker month={month} onChange={setMonth} />
-      <section className="rounded-[28px] bg-[var(--hero)] p-5 text-[var(--hero-text)]">
+      <Hero>
         <p className="text-sm opacity-80">A pagar con tarjetas en {monthLabel(month).toLowerCase()}</p>
-        <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{money(total)}</p>
+        <p className="mt-1 text-4xl font-bold tracking-tight"><Numero value={total} /></p>
         <p className="mt-3 text-xs opacity-75">Cada mes muestra lo que pagás ese mes (el resumen que vence en ese mes). También aparece en <Link to="/gastos-fijos" className="underline">Fijos y tarjetas</Link> y en lo que falta pagar de Inicio.</p>
-      </section>
+      </Hero>
 
       {cards.length === 0 && (
         <Card className="py-10 text-center">
@@ -115,7 +115,7 @@ export default function CardsPage() {
             {summary.payment ? (
               <button type="button" onClick={() => { if (window.confirm("¿Desmarcar el pago de " + card.name + "? También se quita de tus gastos del mes.")) unpayCard(card, month); }} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--surface-2)] font-semibold text-[var(--income)]"><Check size={18} />Pagaste {money(summary.payment.amount)}</button>
             ) : summary.total > 0 && (
-              <button type="button" onClick={() => setPaying(card)} className="h-11 w-full rounded-2xl bg-[var(--primary)] font-semibold text-white">Marcar el resumen como pagado</button>
+              <button type="button" onClick={() => setPaying(card)} className="h-11 w-full rounded-2xl bg-[var(--accent)] font-semibold text-[var(--accent-text)]">Marcar el resumen como pagado</button>
             )}
 
             <div className="flex gap-2">
@@ -130,7 +130,7 @@ export default function CardsPage() {
 
       {newCard && <NewCardSheet onSave={addCard} onClose={() => setNewCard(false)} />}
       {draft && <CardItemSheet key={(draft.item?.id ?? "new") + month} draft={draft} cards={cards} month={month} onSave={saveItem} onRemove={removeItem} onNewCard={() => { setDraft(null); setNewCard(true); }} onClose={() => setDraft(null)} />}
-      {paying && <PaySheet title={paying.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={cardMonthSummary(items, statements, paying.id, month, payments).total} onConfirm={(amount, add) => payCard(paying, month, amount, add)} onClose={() => setPaying(null)} />}
+      {paying && <PaySheet provider={paying.provider} title={paying.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={cardMonthSummary(items, statements, paying.id, month, payments).total} onConfirm={(amount, add) => payCard(paying, month, amount, add)} onClose={() => setPaying(null)} />}
     </div>
   );
 }

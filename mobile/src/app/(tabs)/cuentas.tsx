@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Switch, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { OTRA_CUENTA, VENCIDO } from "../../../../shared/conexion";
 import { rereadText } from "../../../../shared/movimientos";
 import { AUTO_PROVIDERS } from "../../../../shared/providers";
 import { useAuth } from "../../lib/auth";
@@ -9,6 +10,7 @@ import { isInstant, useGmail, type ConnectResult } from "../../lib/gmail";
 import { disponible as lectorDisponible, useLector } from "../../lib/notificaciones";
 import { useColors } from "../../lib/theme";
 import { Icon } from "../../components/Icon";
+import { Cabecera } from "../../components/Perfil";
 import { StatementSources } from "../../components/statements";
 import { toast } from "../../components/Toast";
 import { Button, Card, ErrorBox, Loading, Notice, Screen, T, styles } from "../../components/ui";
@@ -17,6 +19,9 @@ const RESULTS: Record<ConnectResult, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Tu Gmail quedó conectado y ya trajimos tus últimos movimientos.", ok: true },
   cancelado: { text: "No se conectó: cancelaste en la pantalla de Google.", ok: false },
   "sin-permiso": { text: "Falta un permiso: en la pantalla de Google tildá «Ver tus mensajes de correo electrónico» y probá de nuevo.", ok: false },
+  "otra-cuenta": { text: OTRA_CUENTA, ok: false },
+  vencido: { text: VENCIDO, ok: false },
+  "sin-configurar": { text: "Algo falló al conectar. Probá de nuevo.", ok: false },
   error: { text: "Algo falló al conectar. Probá de nuevo.", ok: false },
 };
 
@@ -25,7 +30,7 @@ export default function Accounts() {
   const userId = session!.user.id;
   const colors = useColors();
   const gmail = useGmail(userId);
-  const params = useLocalSearchParams<{ gmail?: string }>();
+  const params = useLocalSearchParams<{ gmail?: string; codigo?: string }>();
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const avisos = useAvisos();
   const [avisosBusy, setAvisosBusy] = useState(false);
@@ -34,9 +39,11 @@ export default function Accounts() {
   // Vuelta de Google como enlace a la app (finanzas://conectar?gmail=…).
   useEffect(() => {
     if (!params.gmail) return;
-    setNotice(RESULTS[params.gmail as ConnectResult] ?? RESULTS.error);
+    const { gmail: status, codigo } = params;
+    router.setParams({ gmail: undefined, codigo: undefined });
+    if (status === "confirmar") { gmail.confirm(codigo).then((result) => setNotice(RESULTS[result])); return; }
+    setNotice(RESULTS[status as ConnectResult] ?? RESULTS.error);
     gmail.reload();
-    router.setParams({ gmail: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.gmail]);
 
@@ -73,9 +80,22 @@ export default function Accounts() {
   ]);
 
   return (
-    <Screen title="Cuentas" refreshing={false} onRefresh={gmail.reload}>
+    <Screen refreshing={false} onRefresh={gmail.reload}>
+      <Cabecera title="Cuentas" />
       <ErrorBox message={gmail.error} onRetry={gmail.reload} />
       {notice ? <Notice message={notice.text} ok={notice.ok} /> : null}
+
+      {/* En Android esto va primero: con el celular leyendo los avisos de los bancos, todo entra solo. */}
+      {lectorDisponible ? (
+        <Card style={{ gap: 10 }}>
+          <View style={styles.row}>
+            <Icon name="BellRing" size={20} color={lectorActivo ? colors.income : colors.muted} />
+            <T variant="subtitle" style={{ flex: 1 }}>Notificaciones de tus bancos</T>
+          </View>
+          <T variant="small">{lectorActivo ? (lector.estado.escuchando ? "Activadas: cada aviso de tus bancos entra al instante." : "Activadas, esperando que Android conecte el lector.") : "Con las notificaciones activadas, lo que te avisa la app de tu banco se carga solo, en segundos."}</T>
+          <Button label={lectorActivo ? "Ver estado" : "Activar"} variant={lectorActivo ? "secondary" : "primary"} onPress={() => router.push("/notificaciones")} />
+        </Card>
+      ) : null}
 
       {!gmail.loaded ? (gmail.error ? null : <Loading label="Buscando tu conexión con Gmail…" />) : <Card style={{ gap: 12 }}>
         {link ? (
@@ -123,17 +143,7 @@ export default function Accounts() {
         </View>
         {link ? <Button label="Desconectar Gmail" variant="ghost" onPress={disconnect} disabled={gmail.busy} /> : null}
       </Card>}
-
-      {lectorDisponible ? (
-        <Card style={{ gap: 10 }}>
-          <View style={styles.row}>
-            <Icon name="BellRing" size={20} color={lectorActivo ? colors.income : colors.muted} />
-            <T variant="subtitle" style={{ flex: 1 }}>Notificaciones de tus bancos</T>
-          </View>
-          <T variant="small">{lectorActivo ? (lector.estado.escuchando ? "Activadas: cada aviso de tus bancos entra al instante." : "Activadas, esperando que Android conecte el lector.") : "Con las notificaciones activadas, lo que te avisa la app de tu banco se carga solo, en segundos."}</T>
-          <Button label={lectorActivo ? "Ver estado" : "Activar"} variant={lectorActivo ? "secondary" : "primary"} onPress={() => router.push("/notificaciones")} />
-        </Card>
-      ) : Platform.OS === "ios" ? (
+      {Platform.OS === "ios" ? (
         <Card style={{ gap: 8 }}>
           <T variant="subtitle">Avisos por mail de tus bancos</T>
           <T variant="small">En iPhone la app no puede leer las notificaciones de otras apps. Para que todo entre solo: conectá tu Gmail acá arriba y, en la app de cada banco, prendé los avisos por mail de compras, transferencias y plata recibida.</T>

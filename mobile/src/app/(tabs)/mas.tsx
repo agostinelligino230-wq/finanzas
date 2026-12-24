@@ -1,4 +1,4 @@
-import { Alert, Pressable, Switch, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
 import { router, type Href } from "expo-router";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
@@ -8,15 +8,17 @@ import { pedirPermiso, tienePermiso, useUbicacion } from "../../lib/ubicacion";
 import { WEB_URL } from "../../lib/supabase";
 import { useColors } from "../../lib/theme";
 import { Icon } from "../../components/Icon";
+import { Cabecera } from "../../components/Perfil";
 import { toast } from "../../components/Toast";
 import { confirmAction } from "../../components/fixedUi";
 import { Button, Card, Screen, T, styles } from "../../components/ui";
 
 // Las secciones de la web que no tienen pestaña propia.
 const LINKS: { href: Href; icon: string; title: string; detail: string }[] = [
-  { href: "/fijos", icon: "CalendarClock", title: "Fijos y tarjetas", detail: "Lo que pagás todos los meses, cuotas y resúmenes" },
-  { href: "/ahorro", icon: "PiggyBank", title: "Ahorro", detail: "Tus metas y cuánto llevás juntado" },
-  { href: "/sugerencias", icon: "Lightbulb", title: "Sugerencias", detail: "Una guía para repartir tu ingreso" },
+  { href: "/perfil", icon: "UserRound", title: "Tu perfil", detail: "Tu foto, tu nombre y cómo se ve" },
+  { href: "/fijos", icon: "CalendarClock", title: "Fijos y tarjetas", detail: "Lo que pagás todos los meses" },
+  { href: "/ahorro", icon: "Target", title: "Metas", detail: "Para qué ahorrás y cuánto separar por mes" },
+  { href: "/graficos", icon: "ChartColumn", title: "Gráficos", detail: "Mes a mes y en qué se fue la plata" },
   { href: "/cobro", icon: "Banknote", title: "Día de cobro", detail: "Desde qué día cuenta «tu mes»" },
 ];
 
@@ -35,7 +37,7 @@ function Ubicacion({ userId }: { userId: string }) {
   return (
     <Card style={{ gap: 8 }}>
       <View style={[styles.row, { minHeight: 48 }]}>
-        <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>Guardar dónde hice cada gasto</T><T variant="small">Solo mientras usás la app. Lo ves únicamente vos.</T></View>
+        <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>Guardar dónde hice cada gasto</T><T variant="small">Queda solo en el movimiento y lo ves solamente vos.</T></View>
         <Switch value={prendida} onValueChange={change} trackColor={{ true: colors.income, false: colors.border }} accessibilityLabel="Guardar dónde hice cada gasto" />
       </View>
       <Button label="Borrar todas las ubicaciones" variant="secondary" onPress={forget} />
@@ -44,14 +46,11 @@ function Ubicacion({ userId }: { userId: string }) {
 }
 
 export default function More() {
-  const { session, signOut } = useAuth();
+  const { session } = useAuth();
   const colors = useColors();
-  const leave = () => Alert.alert("¿Cerrar sesión?", undefined, [
-    { text: "Cancelar", style: "cancel" },
-    { text: "Cerrar sesión", style: "destructive", onPress: () => signOut() },
-  ]);
   return (
-    <Screen title="Más">
+    <Screen>
+      <Cabecera title="Más" />
       <Card style={{ paddingVertical: 4 }}>
         {LINKS.map((link, index) => (
           <Pressable key={link.title} accessibilityRole="button" accessibilityLabel={link.title} accessibilityHint={link.detail} onPress={() => router.push(link.href)}
@@ -66,14 +65,7 @@ export default function More() {
         ))}
       </Card>
       {session ? <Ubicacion userId={session.user.id} /> : null}
-      <Card style={{ gap: 4 }}>
-        <T variant="label">Tu cuenta</T>
-        <T>{session?.user.email ?? ""}</T>
-      </Card>
-      <Card style={{ gap: 8 }}>
-        <Button label="Política de privacidad" variant="secondary" onPress={() => WebBrowser.openBrowserAsync(WEB_URL + "/privacidad.html")} />
-        <Button label="Cerrar sesión" icon="LogOut" variant="danger" onPress={leave} />
-      </Card>
+      <Button label="Política de privacidad" variant="secondary" onPress={() => WebBrowser.openBrowserAsync(WEB_URL + "/privacidad.html")} />
       <T variant="small" style={{ textAlign: "center" }}>Finanzas Personales {Constants.expoConfig?.version ?? ""}</T>
     </Screen>
   );

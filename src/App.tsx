@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import AuthGate from "./components/AuthGate";
 import ExpensesPage from "./components/ExpensesPage";
@@ -10,6 +10,7 @@ import FixedExpensesPage from "./components/FixedExpensesPage";
 import CardsPage from "./components/CardsPage";
 import ConnectPage from "./components/ConnectPage";
 import ImportPage from "./components/ImportPage";
+import AssistantPage from "./components/AssistantPage";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<ExpensesPage />} />
+          <Route path="asistente" element={<AssistantPage />} />
           <Route path="movimientos" element={<TransactionsPage />} />
           <Route path="importar" element={<ImportPage />} />
           <Route path="graficos" element={<ChartsPage />} />
@@ -27,6 +29,7 @@ export default function App() {
           <Route path="conectar-uala" element={<ConnectPage />} />
           <Route path="ahorro" element={<SavingsPage />} />
           <Route path="sugerencias" element={<SuggestionsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

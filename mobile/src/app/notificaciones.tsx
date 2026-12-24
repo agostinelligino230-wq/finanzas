@@ -57,8 +57,8 @@ function Notifications() {
   const paso = (numero: number, hecho: boolean, titulo: string, children: ReactNode) => (
     <Card style={{ gap: 10 }}>
       <View style={styles.row}>
-        <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hecho ? colors.income : colors.surface2 }}>
-          {hecho ? <Icon name="Check" size={18} color="#ffffff" /> : <T style={{ fontWeight: "700" }}>{numero}</T>}
+        <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hecho ? colors.accent : colors.surface2 }}>
+          {hecho ? <Icon name="Check" size={18} strokeWidth={3} color={colors.accentText} /> : <T style={{ fontWeight: "700" }}>{numero}</T>}
         </View>
         <T variant="subtitle" style={{ flex: 1 }}>{titulo}</T>
       </View>

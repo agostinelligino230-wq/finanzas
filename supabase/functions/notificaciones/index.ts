@@ -8,6 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { entidadDePaquete, PAQUETES } from "../_shared/lectores/entidades.ts";
 import { cotizacionPorDia, procesarAviso } from "../_shared/lectores/procesar.ts";
 import { enviarPush } from "../_shared/avisos.ts";
+import { cobroFromRow, dueDateIn, shiftMonth } from "../_shared/motor.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -71,24 +72,20 @@ Deno.serve(async (req) => {
 
 type Fijo = { id: string; user_id: string; name: string; due_day: number; reminder_days: number; start_month: string | null; end_month: string | null };
 
-// Si el mes no tiene ese día, vence el último día del mes (igual que en shared/fijos.ts).
-function vencimiento(mes: string, dia: number) {
-  const [year, month] = mes.split("-").map(Number);
-  return mes + "-" + String(Math.min(dia, new Date(Date.UTC(year, month, 0)).getUTCDate())).padStart(2, "0");
-}
-
 async function avisarVencimientos() {
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const mes = hoy.slice(0, 7);
-  // El aviso de un vencimiento del 1 o el 2 puede caer a fin del mes anterior.
-  const [year, month] = mes.split("-").map(Number);
-  const siguiente = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+  // Con día de cobro, el mes de la persona no es el de calendario; y un vencimiento del 1 o el 2 se avisa a fin del mes anterior.
+  const candidatos = [mes, shiftMonth(mes, 1), shiftMonth(mes, -1)];
   const { data, error } = await admin.from("fixed_expenses").select("id, user_id, name, due_day, reminder_days, start_month, end_month").not("reminder_days", "is", null);
   if (error) throw error;
+  const { data: ajustes, error: ajustesError } = await admin.from("user_settings").select("user_id, pay_day, pay_last_business_day").in("user_id", [...new Set((data ?? []).map((fijo) => fijo.user_id))]);
+  if (ajustesError) throw ajustesError;
+  const cobros = new Map((ajustes ?? []).map((row) => [row.user_id, cobroFromRow(row)]));
   let enviados = 0;
   for (const fijo of (data ?? []) as Fijo[]) {
-    const toca = [mes, siguiente].find((candidato) => {
-      const dias = Math.round((Date.parse(vencimiento(candidato, fijo.due_day)) - Date.parse(hoy)) / 86400000);
+    const toca = candidatos.find((candidato) => {
+      const dias = Math.round((Date.parse(dueDateIn(candidato, fijo.due_day, cobros.get(fijo.user_id))) - Date.parse(hoy)) / 86400000);
       return dias === fijo.reminder_days && (!fijo.start_month || fijo.start_month <= candidato) && (!fijo.end_month || candidato <= fijo.end_month);
     });
     if (!toca) continue;

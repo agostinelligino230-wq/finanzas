@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { confirmarConexion } from "../../shared/conexion";
 
 // Mercado Pago por API (versión de prueba): un botón lleva a la pantalla oficial de Mercado Pago, la persona
 // autoriza y la app trae sus movimientos. El permiso queda cifrado en el servidor y nunca es visible en la app.
@@ -56,6 +57,17 @@ export function useMercadoPago(userId: string) {
     return data as MpResult;
   };
 
+  // Vuelta del permiso: recién acá, con la sesión de quien lo pidió, queda conectado.
+  const confirm = async (codigo: string | null) => {
+    if (!supabase) return "error" as const;
+    const client = supabase;
+    setBusy(true);
+    const result = await confirmarConexion(codigo, (body) => client.functions.invoke("mercadopago", { body }));
+    await load();
+    setBusy(false);
+    return result;
+  };
+
   const disconnect = async () => {
     if (!supabase) return;
     setBusy(true);
@@ -65,5 +77,5 @@ export function useMercadoPago(userId: string) {
     setLink(null);
   };
 
-  return { link, available, loaded, busy, error, connect, refresh, disconnect };
+  return { link, available, loaded, busy, error, connect, confirm, refresh, disconnect };
 }

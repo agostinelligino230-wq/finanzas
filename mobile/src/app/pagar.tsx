@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Switch, View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { currentMonthISO, monthLabel, parseAmount } from "../../../shared/format";
+import { COMPRA_POR_COMPRA } from "../../../shared/compras-tarjeta";
 import { cardMonthSummary } from "../../../shared/tarjetas";
 import { useAuth } from "../lib/auth";
 import { useCards } from "../lib/cards";
@@ -34,11 +35,12 @@ function PayCard({ userId, id, month }: { userId: string; id: string; month: str
   const card = cards.find((entry) => entry.id === id);
   if (!card) return <SheetPending title="Pagar" loaded={loaded} missing="No encontramos esta tarjeta." />;
   const suggested = cardMonthSummary(items, statements, card.id, month, payments).total;
-  return <PayForm key={card.id} title={"tarjeta " + card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={suggested} onConfirm={(amount, add) => payCard(card, month, amount, add)} />;
+  return <PayForm key={card.id} provider={card.provider} title={"tarjeta " + card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={suggested} onConfirm={(amount, add) => payCard(card, month, amount, add)} />;
 }
 
 // Confirmación al marcar algo como pagado: se puede ajustar el monto y elegir si se suma a los gastos.
-function PayForm({ title, detail, month, suggested, onConfirm }: { title: string; detail?: string; month: string; suggested: number; onConfirm: (amount: number, addToExpenses: boolean) => Promise<boolean> }) {
+// provider: el de la tarjeta. Si avisa cada compra por mail, el pago suma solo la diferencia (shared/compras-tarjeta.ts).
+function PayForm({ provider, title, detail, month, suggested, onConfirm }: { provider?: string | null; title: string; detail?: string; month: string; suggested: number; onConfirm: (amount: number, addToExpenses: boolean) => Promise<boolean> }) {
   const colors = useColors();
   const [amount, setAmount] = useState(String(Math.round(suggested * 100) / 100).replace(".", ","));
   const [add, setAdd] = useState(true);
@@ -62,7 +64,7 @@ function PayForm({ title, detail, month, suggested, onConfirm }: { title: string
         <View style={[styles.row, { alignItems: "flex-start" }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <T style={{ fontWeight: "600" }}>Sumarlo a mis gastos de {monthLabel(month).toLowerCase()}</T>
-            <T variant="small" style={{ fontSize: 13 }}>Así se descuenta de tu disponible en Inicio. Apagalo si ya lo cargaste (por ejemplo, si te aparece como transferencia).</T>
+            <T variant="small" style={{ fontSize: 13 }}>Así se descuenta de tu disponible en Inicio. {provider && COMPRA_POR_COMPRA.includes(provider) ? "Las compras que ya entraron por mail no se suman otra vez: solo la diferencia. " : ""}Apagalo si ya lo cargaste (por ejemplo, si te aparece como transferencia).</T>
           </View>
           <Switch value={add} onValueChange={setAdd} trackColor={{ true: colors.income, false: colors.border }} accessibilityLabel={"Sumarlo a mis gastos de " + monthLabel(month).toLowerCase()} />
         </View>
