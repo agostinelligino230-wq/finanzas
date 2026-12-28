@@ -119,7 +119,7 @@ export default function ConnectPage() {
             <button type="button" disabled={!gmail.loaded || gmail.busy} onClick={gmail.connect} className="flex h-13 w-full items-center justify-center gap-3 rounded-2xl border border-[var(--border)] bg-white py-3.5 text-base font-semibold text-[#1f1f1f] shadow-sm disabled:opacity-60">
               <Mail size={20} className="text-[#ea4335]" />{gmail.busy ? "Abriendo Google…" : "Conectar con Google"}
             </button>
-            <p className="text-xs text-[var(--muted)]">Como la app es nueva, Google puede mostrarte un aviso: tocá <strong>Configuración avanzada</strong> → <strong>Ir a Finanzas Personales</strong> y después <strong>Continuar</strong>.</p>
+            <p className="text-xs text-[var(--muted)]">Como la app es nueva, Google avisa que todavía no la verificó. Para seguir, tocá el enlace <strong>Ir a … supabase.co</strong> y después <strong>Continuar</strong>. Si no ves el enlace, tocá antes <strong>Configuración avanzada</strong>.</p>
           </>
         )}
 
