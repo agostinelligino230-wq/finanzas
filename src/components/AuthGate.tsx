@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
 import { apagarAvisosAlSalir } from "../lib/avisosWeb";
 import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
-import { despedirEntrada, useEntradaCorta } from "../lib/entrada";
+import { despedirEntrada, useEntradaCorta, useEntradaDeIngreso } from "../lib/entrada";
 import Bienvenida from "./Bienvenida";
 
 // cobro: el día de cobro de la persona (SIN_DIA = mes de calendario). setCobro: después de cambiarlo.
@@ -82,7 +82,7 @@ function Feedback({ error, message }: { error: string; message: string }) {
 }
 
 function LoginForm() {
-  useEntradaCorta();
+  useEntradaDeIngreso();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

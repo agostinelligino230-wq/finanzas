@@ -1,6 +1,6 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { Animated, Easing, View, useAnimatedValue, type StyleProp, type ViewStyle } from "react-native";
-import { quieto } from "../lib/movimiento";
+import { quieto, suave } from "../lib/movimiento";
 import { radius, useColors } from "../lib/theme";
 import { useVista } from "./Seccion";
 
@@ -22,7 +22,7 @@ export function Aparece({ children, demora = 0, style }: { children: ReactNode; 
     animacion.start();
     return () => animacion.stop();
   }, [entrada, demora]);
-  return <Animated.View style={[{ opacity: entrada, transform: [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }, style]}>{children}</Animated.View>;
+  return <Animated.View style={[{ opacity: entrada, transform: [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [suave() ? 0 : 14, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 
 // Una barra que crece desde su base (eje "y") o desde la izquierda (eje "x"). Adentro de una Seccion arranca al llegar a verse; si se va y vuelve, crece en la mitad del tiempo.

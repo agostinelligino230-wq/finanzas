@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, useAnimatedValue, type StyleProp, type Vi
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { BORDE, BORDE_VERDE, CON_PLATA, DURA, FILO, FORMA, GIRO, NUBES, PASOS, PASOS_TE, PISO, REFLEJO, ROSTROS, SIGNO, SIGNO_COLOR, TE, TE_DURA, TINTE, VISTA, ZETA, ZETAS_DURA, acomodar, cuadros, medida, sorbos, suenos, type Cuadro, type Entrada, type Gesto, type Sorbo, type Trazo, type Zeta } from "../../../shared/pris";
 import type { Estado } from "../lib/asistente";
-import { quieto } from "../lib/movimiento";
+import { movimiento, quieto } from "../lib/movimiento";
 import { useFestejo } from "../lib/plata";
 import { useIdSvg } from "./Fondo";
 
@@ -88,7 +88,7 @@ export function Cara({ size = 40, gesto = "tranquilo", festeja = false, style }:
 
   // Cuando se ve en grande, flota apenas. En la barra de abajo queda en su lugar.
   useEffect(() => {
-    if (!grande || quieto()) return;
+    if (!grande || movimiento() !== "completo") return;
     const ir = (toValue: number) => Animated.timing(flota, { toValue, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
     const vaiven = Animated.loop(Animated.sequence([ir(1), ir(0)]));
     vaiven.start();

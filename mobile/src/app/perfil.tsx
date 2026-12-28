@@ -8,6 +8,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { User } from "@supabase/supabase-js";
 import { MAX_NOMBRE } from "../../../shared/perfil";
 import { useAuth } from "../lib/auth";
+import { useMovimiento } from "../lib/movimiento";
 import { achicarFoto, usePerfil } from "../lib/perfil";
 import { WEB_URL } from "../lib/supabase";
 import { elegirTema, useColors, useTema } from "../lib/theme";
@@ -26,6 +27,7 @@ function Perfil({ user }: { user: User }) {
   const { signOut } = useAuth();
   const colors = useColors();
   const tema = useTema();
+  const [animaciones, elegirAnimaciones] = useMovimiento();
   const perfil = usePerfil(user);
   const [escrito, setEscrito] = useState<string | null>(null); // null: todavía no lo tocó.
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,8 @@ function Perfil({ user }: { user: User }) {
       <Card style={{ gap: 10 }}>
         <T variant="label">Cómo se ve</T>
         <Segmented suave value={tema} onChange={elegirTema} options={[{ value: "oscuro", label: "Oscuro" }, { value: "claro", label: "Claro" }]} />
+        <T variant="label" style={{ marginTop: 6 }}>Animaciones</T>
+        <Segmented suave value={animaciones} onChange={elegirAnimaciones} options={[{ value: "completo", label: "Completas" }, { value: "suave", label: "Suaves" }, { value: "sin", label: "Ninguna" }]} />
       </Card>
       <Card style={{ paddingVertical: 4 }}>
         <Renglon first icon="Landmark" title="Conectar cuentas" detail="Para que tus movimientos se carguen solos" onPress={() => router.push("/cuentas")} />

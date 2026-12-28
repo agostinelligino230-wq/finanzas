@@ -181,6 +181,10 @@ select option { background: var(--surface); color: var(--text); }
 @keyframes vuelta { 0%, 82% { transform: none; } 100% { transform: rotate(360deg); } }
 @keyframes gira { to { transform: rotate(360deg); } }
 
-@media (prefers-reduced-motion: reduce) {
+/* Tu perfil → Animaciones (lib/movimiento.ts). suave: sin vaivenes ni deslizamientos y con giros más lentos; lo demás sigue vivo. sin: todo quieto. */
+:root[data-movimiento="suave"] :is(.aparecen > *, .asoma, .hoja, .dona) { animation-name: fondo; }
+:root[data-movimiento="suave"] .cara .colores { animation-duration: 24s; }
+:root[data-movimiento="suave"] .cara[data-grande] { animation: none; }
+:root[data-movimiento="sin"] {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
