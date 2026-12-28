@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import { currentCycle, cycleText, type Cobro } from "../../../shared/cobro";
 import { money, parseAmount } from "../../../shared/format";

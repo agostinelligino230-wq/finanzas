@@ -13,7 +13,7 @@ import PerfilSheet, { Avatar } from "./Perfil";
 const mainItems = [
   { to: "/", label: "Inicio", icon: Home },
   { to: "/movimientos", label: "Movimientos", icon: ListOrdered },
-  { to: "/asistente", label: "Asistente", icon: null },
+  { to: "/asistente", label: "Pris", icon: null },
   { to: "/gastos-fijos", label: "Fijos y tarjetas", icon: CalendarClock },
   { to: "/tarjetas", label: "Tarjetas", icon: CreditCard },
 ];
@@ -67,7 +67,7 @@ export default function Layout() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl" />
-            <div><p className="font-bold">Finanzas Personales</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
+            <div><p className="font-bold">Prismy</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
           </div>
           <button className="rounded-xl p-2 text-[var(--muted)] lg:hidden" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button>
         </div>
@@ -76,7 +76,7 @@ export default function Layout() {
           <hr className="!my-3 border-[var(--border)]" />
           {menuItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={linkClass}><Icon size={19} />{label}</NavLink>)}
         </nav>
-        <button type="button" onClick={() => { setOpen(false); setPerfilAbierto(true); }} className="toca mt-auto flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 text-left text-sm">
+        <button type="button" onClick={() => { setOpen(false); setPerfilAbierto(true); }} className="toca mt-auto flex items-center gap-3 rounded-2xl border border-[var(--border)] p-3 text-left text-sm">
           <Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} />
           <span className="min-w-0"><span className="block truncate font-semibold">{perfil.nombre || "Tu perfil"}</span><span className="block truncate text-[var(--muted)]">{user.email}</span></span>
         </button>
@@ -86,7 +86,7 @@ export default function Layout() {
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 bg-[var(--bg)]/75 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:px-8">
           <button className="toca -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-[var(--muted)] lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menú"><Menu size={22} /></button>
           {active?.to === "/" ? <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{perfil.saludo ? "Hola, " + perfil.saludo : "Hola"}<span className="block text-xs font-medium tracking-normal text-[var(--muted)]">Así viene tu mes</span></h1>
-            : <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{active?.label ?? "Finanzas Personales"}</h1>}
+            : <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{active?.label ?? "Prismy"}</h1>}
           <button type="button" onClick={() => setPerfilAbierto(true)} className="toca flex h-11 w-11 items-center justify-center rounded-full" aria-label="Tu perfil"><Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} /></button>
         </header>
         <main className="px-4 pt-2 pb-6 sm:px-6 lg:px-8">

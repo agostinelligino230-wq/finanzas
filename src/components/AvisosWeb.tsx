@@ -31,7 +31,7 @@ export default function AvisosWeb({ activas, onActivar }: { activas: boolean; on
   };
 
   const detalle = estado === "falta-inicio" ? "Agregá la app a la pantalla de inicio: tocá Compartir y después «Agregar a inicio». Abrila desde ese ícono y prendelas acá."
-    : estado === "bloqueadas" ? "Están bloqueadas. Permitilas en " + (esIphone ? "Ajustes → Notificaciones → Finanzas Personales." : "los permisos de este sitio, en tu navegador.")
+    : estado === "bloqueadas" ? "Están bloqueadas. Permitilas en " + (esIphone ? "Ajustes → Notificaciones → Prismy." : "los permisos de este sitio, en tu navegador.")
     : "Si gastás de más, cuando entra un movimiento por mail y antes de un vencimiento.";
   const texto = <><BellRing size={20} className="shrink-0 text-[var(--primary-text)]" /><span className="min-w-0 flex-1"><span className="block font-semibold">{esCelular ? "Avisarme en el celular" : "Avisarme en esta computadora"}</span><span className="block text-sm text-[var(--muted)]">{detalle}</span></span></>;
   return (

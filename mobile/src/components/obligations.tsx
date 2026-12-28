@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./Texto";
 import { router } from "expo-router";
 import { money, todayISO } from "../../../shared/format";
 import { countedFixedRows, upcomingReminders } from "../../../shared/fijos";

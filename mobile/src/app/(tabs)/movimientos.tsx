@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "../../components/Texto";
 import { money, monthLabel, shiftMonth } from "../../../../shared/format";
 import { currentCycle, cycleText, inCycle } from "../../../../shared/cobro";
 import { findCategory } from "../../../../shared/categorias";

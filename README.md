@@ -1,4 +1,4 @@
-# Finanzas Personales
+# Prismy
 
 App de finanzas personales para Argentina: carga tus movimientos sola (mails y notificaciones de bancos y billeteras), los ordena por mes o de cobro a cobro, y te dice cómo venís.
 

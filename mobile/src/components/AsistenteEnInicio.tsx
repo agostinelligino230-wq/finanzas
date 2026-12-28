@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./Texto";
 import { router, type Href } from "expo-router";
 import { money } from "../../../shared/format";
 import { mesEnTexto } from "../../../shared/metas";
@@ -24,7 +25,7 @@ export function AsistenteEnInicio({ analisis }: { analisis: Analisis }) {
   return (
     <>
       <Card style={{ padding: 14, gap: 12 }}>
-        <Pressable accessibilityRole="button" accessibilityHint="Abre el asistente" onPress={() => router.navigate("/asistente")} style={({ pressed }) => [styles.row, { minHeight: 48, opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable accessibilityRole="button" accessibilityHint="Abre Pris" onPress={() => router.navigate("/asistente")} style={({ pressed }) => [styles.row, { minHeight: 48, opacity: pressed ? 0.7 : 1 }]}>
           <Cara size={44} gesto={GESTO[analisis.estado]} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <T style={{ fontSize: 16, fontWeight: "700" }}>{analisis.titulo}</T>

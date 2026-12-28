@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./Texto";
 import { router } from "expo-router";
 import { radius, useColors } from "../lib/theme";
 import { Icon } from "./Icon";

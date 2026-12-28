@@ -58,7 +58,7 @@ export default function Login() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24, marginBottom: 8 }}>
           <Image source={require("../../assets/icon.png")} style={{ width: 48, height: 48, borderRadius: 12 }} accessibilityIgnoresInvertColors />
           <View>
-            <T variant="subtitle">Finanzas Personales</T>
+            <T variant="subtitle">Prismy</T>
             <T variant="small">tu mes, más claro</T>
           </View>
         </View>

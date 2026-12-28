@@ -10,13 +10,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'],
       manifest: {
-        name: "Finanzas Personales",
-        short_name: "Finanzas Personales",
-        description: "Finanzas Personales",
-        theme_color: '#0a0b14',
-        background_color: '#0a0b14',
+        name: "Prismy",
+        short_name: "Prismy",
+        description: "Prismy",
+        theme_color: '#070b0d',
+        background_color: '#070b0d',
         display: 'standalone',
         start_url: '/',
         scope: '/',
@@ -24,7 +24,7 @@ export default defineConfig({
           { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       // El lector de Excel (xlsx) se baja recién al importar un archivo: no se precarga para todos.

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { currentMonthISO, monthLabel, parseAmount } from "../../../shared/format";
 import { FIXED_KINDS, FIXED_LABELS, PAYMENT_LABELS, PAYMENT_METHODS, REMINDER_OPTIONS, type Fixed, type FixedInput, type FixedKind, type FixedRowView, type PaymentMethod } from "../../../shared/fijos";

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import { money, shiftMonth } from "../../../shared/format";
 import { currentCycle, inCycle } from "../../../shared/cobro";

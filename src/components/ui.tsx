@@ -24,21 +24,12 @@ export function Numero({ value, className, style }: { value: number; className?:
   return <><span aria-hidden className={className} style={style}>{money(shown)}</span><span className="sr-only">{money(value)}</span></>;
 }
 
-// El cuadro principal de cada pantalla, con las ondas atrás.
+// El cuadro principal de cada pantalla.
 export function Hero({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={"hero p-5 sm:p-6 " + className}><Ondas />{children}</section>;
+  return <section className={"hero p-5 sm:p-6 " + className}>{children}</section>;
 }
 
-function Ondas() {
-  return (
-    <div className="ondas" aria-hidden>
-      <svg viewBox="0 0 800 200" preserveAspectRatio="none"><path d="M0 120C100 40 100 40 200 120S300 200 400 120 500 40 600 120 700 200 800 120V200H0z" fill="#2fdc9c" fillOpacity=".2" /></svg>
-      <svg viewBox="0 0 800 200" preserveAspectRatio="none"><path d="M0 150C100 90 100 90 200 150S300 210 400 150 500 90 600 150 700 210 800 150V200H0z" fill="#8b6cf5" fillOpacity=".34" /></svg>
-    </div>
-  );
-}
-
-// Un porcentaje en anillo, del verde al morado.
+// Un porcentaje en anillo.
 export function Anillo({ parte, size = 72, children }: { parte: number; size?: number; children?: ReactNode }) {
   const [largo, setLargo] = useState(0);
   const valor = Math.max(0, Math.min(100, parte));
@@ -46,9 +37,8 @@ export function Anillo({ parte, size = 72, children }: { parte: number; size?: n
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 72 72" className="absolute inset-0 -rotate-90" aria-hidden>
-        <defs><linearGradient id="anillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7a5cf0" /><stop offset="1" stopColor="#2fdc9c" /></linearGradient></defs>
         <circle cx="36" cy="36" r="30" fill="none" stroke="var(--surface-2)" strokeWidth="8" />
-        {valor > 0 && <circle cx="36" cy="36" r="30" fill="none" stroke="url(#anillo)" strokeWidth="8" strokeLinecap="round" pathLength={100} strokeDasharray={largo + " 100"} style={{ transition: "stroke-dasharray .9s cubic-bezier(.2, .8, .2, 1)" }} />}
+        {valor > 0 && <circle cx="36" cy="36" r="30" fill="none" stroke="var(--chart-expense)" strokeWidth="8" strokeLinecap="round" pathLength={100} strokeDasharray={largo + " 100"} style={{ transition: "stroke-dasharray .9s cubic-bezier(.2, .8, .2, 1)" }} />}
       </svg>
       <span className="relative">{children}</span>
     </span>

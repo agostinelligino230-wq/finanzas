@@ -22,7 +22,7 @@ export default function MesAMes({ movements, month, cobro }: { movements: Moveme
   // Con un solo mes no hay nada que comparar.
   if (data.filter((row) => row.entro + row.salio > 0).length < 2) return null;
   const actual = data.find((row) => row.id === elegido) ?? data[data.length - 1];
-  const barra = (value: number, color: string, orden: number) => <span className="crece-y block w-[34%] max-w-4 rounded-t-[4px]" style={{ height: value > 0 ? Math.max(2, (value / max) * 100) + "%" : 0, background: `linear-gradient(to top, color-mix(in srgb, ${color} 62%, transparent), ${color})`, animationDelay: orden * 45 + "ms" }} />;
+  const barra = (value: number, color: string, orden: number) => <span className="crece-y block w-[34%] max-w-4 rounded-t-[4px]" style={{ height: value > 0 ? Math.max(2, (value / max) * 100) + "%" : 0, background: color, animationDelay: orden * 45 + "ms" }} />;
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { currentMonthISO } from "../../../shared/format";
 import { COLORS } from "../../../shared/categorias";

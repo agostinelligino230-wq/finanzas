@@ -73,7 +73,7 @@ const Total = ({ to, titulo, monto, detalle, parte, color }: { to: string; titul
   </Link>
 );
 
-// Cuánto hay que ahorrar este mes en total. Va sobre el cuadro violeta, en el Asistente y en Metas.
+// Cuánto hay que ahorrar este mes en total. Va sobre el cuadro principal, en Pris y en Metas.
 export function AhorroDelMes({ analisis: { ahorrado, faltaAhorrar, conPlan } }: { analisis: Analisis }) {
   const falta = faltaAhorrar > 0;
   return (
@@ -82,7 +82,7 @@ export function AhorroDelMes({ analisis: { ahorrado, faltaAhorrar, conPlan } }: 
       <span className="text-3xl font-bold tracking-tight"><Numero value={falta ? faltaAhorrar : ahorrado} /></span>{falta && ahorrado > 0 && <span className="opacity-80"> más</span>}
       {falta && (
         <>
-          <span className="mt-3 block h-3 overflow-hidden rounded-full bg-white/15"><span className="crece-x block h-full rounded-full bg-[#3fe0a6]" style={{ width: (ahorrado / (ahorrado + faltaAhorrar)) * 100 + "%" }} /></span>
+          <span className="mt-3 block h-3 overflow-hidden rounded-full bg-white/15"><span className="crece-x block h-full rounded-full bg-[#4be0ab]" style={{ width: (ahorrado / (ahorrado + faltaAhorrar)) * 100 + "%" }} /></span>
           <span className="mt-2 block text-sm opacity-90">Separaste <strong className="tabular-nums">{money(ahorrado)}</strong> de {money(ahorrado + faltaAhorrar)}</span>
         </>
       )}

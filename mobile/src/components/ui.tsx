@@ -1,19 +1,19 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
+import { Text, TextInput } from "./Texto";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import { conPuntos, money, monthLabel, shiftMonth } from "../../../shared/format";
 import type { Category } from "../../../shared/categorias";
 import { useContador, useViaje } from "../lib/movimiento";
 import { radius, useColors, useTinte } from "../lib/theme";
-import { Aparece, Crece, Fondo, useIdSvg } from "./Fondo";
+import { Aparece, Crece } from "./Fondo";
 import { Icon, type IconName } from "./Icon";
 
 export function Screen({ children, title, refreshing, onRefresh, footer, edges = ["top"] }: { children: ReactNode; title?: string; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; edges?: ("top" | "bottom")[] }) {
   const colors = useColors();
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Fondo />
       <ScrollView
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
@@ -94,19 +94,17 @@ export function Numero({ value, style }: { value: number; style?: StyleProp<Text
   return <Text accessibilityLabel={money(value)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[{ color: colors.text, fontWeight: "700", fontVariant: ["tabular-nums"] }, style]}>{money(shown)}</Text>;
 }
 
-// Un porcentaje en anillo, del morado al verde.
+// Un porcentaje en anillo.
 export function Anillo({ parte, size = 72, children }: { parte: number; size?: number; children?: ReactNode }) {
   const colors = useColors();
-  const id = useIdSvg();
   const valor = Math.max(0, Math.min(100, parte));
   const [largo] = useViaje([valor], String(valor), 900);
   const vuelta = 2 * Math.PI * 30;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} viewBox="0 0 72 72" style={[StyleSheet.absoluteFill, { transform: [{ rotate: "-90deg" }] }]}>
-        <Defs><LinearGradient id={id} x1="0" y1="0" x2="72" y2="72" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#7a5cf0" /><Stop offset="1" stopColor="#2fdc9c" /></LinearGradient></Defs>
         <Circle cx="36" cy="36" r="30" fill="none" stroke={colors.surface2} strokeWidth={8} />
-        {largo > 0 ? <Circle cx="36" cy="36" r="30" fill="none" stroke={`url(#${id})`} strokeWidth={8} strokeLinecap="round" strokeDasharray={[(largo / 100) * vuelta, vuelta]} /> : null}
+        {largo > 0 ? <Circle cx="36" cy="36" r="30" fill="none" stroke={colors.chartExpense} strokeWidth={8} strokeLinecap="round" strokeDasharray={[(largo / 100) * vuelta, vuelta]} /> : null}
       </Svg>
       {children}
     </View>

@@ -11,10 +11,10 @@ import { Button, Card, ErrorBox, IconButton, Notice, Screen, T, styles } from ".
 // Pasos para que Android no corte el lector con la app cerrada, según la marca (prueba P4).
 function guiaBateria() {
   const marca = String((Platform.constants as { Brand?: string; Manufacturer?: string }).Manufacturer ?? "").toLowerCase();
-  if (marca.includes("samsung")) return "Ajustes → Aplicaciones → Finanzas Personales → Batería → «Sin restricciones».";
-  if (marca.includes("xiaomi") || marca.includes("redmi") || marca.includes("poco")) return "Ajustes → Aplicaciones → Finanzas Personales → Ahorro de batería → «Sin restricciones», y prendé «Inicio automático».";
-  if (marca.includes("motorola")) return "Ajustes → Aplicaciones → Finanzas Personales → Batería → «Sin restricciones».";
-  return "Ajustes → Aplicaciones → Finanzas Personales → Batería → «Sin restricciones» (o «No optimizar»).";
+  if (marca.includes("samsung")) return "Ajustes → Aplicaciones → Prismy → Batería → «Sin restricciones».";
+  if (marca.includes("xiaomi") || marca.includes("redmi") || marca.includes("poco")) return "Ajustes → Aplicaciones → Prismy → Ahorro de batería → «Sin restricciones», y prendé «Inicio automático».";
+  if (marca.includes("motorola")) return "Ajustes → Aplicaciones → Prismy → Batería → «Sin restricciones».";
+  return "Ajustes → Aplicaciones → Prismy → Batería → «Sin restricciones» (o «No optimizar»).";
 }
 
 export default function NotificationsScreen() {
@@ -78,7 +78,7 @@ function Notifications() {
 
       {paso(1, estado.permiso, "Dar acceso a las notificaciones", (
         <>
-          <T variant="small">Se abre Ajustes de Android: prendé «Finanzas Personales» y volvé a la app.</T>
+          <T variant="small">Se abre Ajustes de Android: prendé «Prismy» y volvé a la app.</T>
           {!estado.permiso ? <Button label="Abrir Ajustes" icon="Settings" onPress={() => Lector.abrirAjustes()} /> : <T variant="small" color={colors.income}>Listo, la app tiene acceso.</T>}
         </>
       ))}

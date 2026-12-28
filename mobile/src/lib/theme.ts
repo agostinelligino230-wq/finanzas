@@ -1,23 +1,21 @@
 import "expo-sqlite/localStorage/install";
 import { Appearance, useColorScheme } from "react-native";
 
-// Los mismos colores que la web (src/styles.css): del verde al morado sobre azul noche, claro y oscuro. El ámbar es solo para advertir.
+// Los mismos colores que la web (src/styles.css), lisos y en los dos temas. Verde: ingresos y lo que queda. Violeta: gastos. El ámbar es solo para advertir.
 const light = {
-  bg: "#f2f2fa", surface: "#ffffff", tarjeta: "#ffffff", surface2: "#eeeef7", border: "#e2e2ef", text: "#171a2b", muted: "#5f6680",
+  bg: "#f3f4f0", surface: "#ffffff", tarjeta: "#ffffff", surface2: "#eceee8", border: "#dfe2da", text: "#141816", muted: "#5b6560",
   primary: "#6a48e0", primaryStrong: "#5636c6", primarySoft: "#ebe6fc", primaryText: "#5636c6",
-  heroText: "#ffffff", accent: "#22c98f", accentText: "#03251a", barra: "#ffffff",
-  income: "#0a7d55", incomeSoft: "#dcf5ea", expense: "#c9304c", expenseSoft: "#fbe6ea", warning: "#9a5b00", warningFill: "#d08700",
+  hero: "#141816", heroText: "#ffffff", accent: "#1fc48c", accentText: "#03251a", barra: "#ffffff",
+  income: "#0a7d55", incomeSoft: "#dcf5ea", expense: "#c02a46", expenseSoft: "#fbe6ea", warning: "#9a5b00", warningFill: "#d08700",
   chartIncome: "#0e9a6b", chartExpense: "#6a48e0", chartSaving: "#b87a00",
-  luzMorada: 0.1, luzVerde: 0.1,
 };
 
 const dark: typeof light = {
-  bg: "#0a0b14", surface: "#151726", tarjeta: "rgba(255,255,255,0.055)", surface2: "rgba(255,255,255,0.07)", border: "rgba(255,255,255,0.09)", text: "#f1f3fb", muted: "#9da6c0",
-  primary: "#7452e8", primaryStrong: "#8b6cf5", primarySoft: "rgba(126,94,245,0.22)", primaryText: "#bba9ff",
-  heroText: "#ffffff", accent: "#2fdc9c", accentText: "#03251a", barra: "#141627",
-  income: "#3fe0a6", incomeSoft: "rgba(47,220,156,0.15)", expense: "#ff8396", expenseSoft: "rgba(255,96,122,0.16)", warning: "#ffc24d", warningFill: "#ffc24d",
-  chartIncome: "#17a877", chartExpense: "#8b6cf5", chartSaving: "#c98a10",
-  luzMorada: 0.3, luzVerde: 0.2,
+  bg: "#0b0f0e", surface: "#131918", tarjeta: "#131918", surface2: "#1f2725", border: "#232c2a", text: "#f1f4f0", muted: "#94a19c",
+  primary: "#7a5cf0", primaryStrong: "#8a5bff", primarySoft: "rgba(138,91,255,0.20)", primaryText: "#c3b5ff",
+  hero: "#131918", heroText: "#ffffff", accent: "#35dba0", accentText: "#03251a", barra: "#131918",
+  income: "#4be0ab", incomeSoft: "rgba(53,219,160,0.15)", expense: "#ff8c9b", expenseSoft: "rgba(255,140,155,0.15)", warning: "#ffc24d", warningFill: "#ffc24d",
+  chartIncome: "#35dba0", chartExpense: "#8a5bff", chartSaving: "#ffc24d",
 };
 
 export type Colors = typeof light;

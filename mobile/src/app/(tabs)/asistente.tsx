@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
+import { Text } from "../../components/Texto";
 import { router } from "expo-router";
 import { conPuntos, money, parseAmount } from "../../../../shared/format";
 import type { EstadoMeta } from "../../../../shared/metas";
@@ -46,7 +47,7 @@ export default function AssistantScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Cabecera title="Asistente" />
+      <Cabecera title="Pris" />
       <ErrorBox message={error} onRetry={reload} />
       {!loaded ? (error ? null : <Loading label="Mirando tus movimientos…" />) : (
         <>
@@ -137,7 +138,7 @@ function Resumen({ analisis, onIngreso }: { analisis: Analisis; onIngreso: () =>
   const colors = useColors();
   const { limite, gastado, agendado, queda } = analisis;
   const parte = limite ? Math.min(100, ((gastado + agendado) / limite) * 100) : 0;
-  const barra = analisis.estado === "mucho" ? "#ff8396" : analisis.estado === "atencion" ? "#ffc24d" : "#3fe0a6";
+  const barra = analisis.estado === "mucho" ? "#ff8c9b" : analisis.estado === "atencion" ? "#ffc24d" : "#4be0ab";
   return (
     <Hero style={{ gap: 10 }}>
       <View style={[styles.row, { marginLeft: -4 }]}>

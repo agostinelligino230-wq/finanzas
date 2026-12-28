@@ -29,7 +29,7 @@ export default function BarraInferior({ avisos, gesto }: { avisos: number; gesto
     </div>
   );
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 lg:hidden" style={{ filter: "drop-shadow(0 -8px 22px rgba(10, 8, 40, .22))" }} aria-label="Navegación principal">
+    <nav className="fixed inset-x-0 bottom-0 z-30 lg:hidden" aria-label="Navegación principal">
       <div aria-hidden className="absolute inset-0 flex">
         <span className="-mr-px flex-1 rounded-tl-[26px] border-l border-t border-[var(--border)] bg-[var(--barra)]" />
         <svg viewBox="0 0 116 90" className="-mt-[26px] h-[90px] w-[116px] shrink-0 self-start">
@@ -44,11 +44,11 @@ export default function BarraInferior({ avisos, gesto }: { avisos: number; gesto
         <NavLink to="/asistente" className={({ isActive }) => "toca relative flex h-16 w-[92px] shrink-0 flex-col items-center justify-end pb-[9px] text-[11px] " + (isActive ? "font-semibold text-[var(--text)]" : "font-medium text-[var(--muted)]")}>
           {({ isActive }) => (
             <>
-              <span className="absolute -top-[19px] rounded-full transition-shadow" style={{ boxShadow: isActive ? "0 0 0 3px var(--barra), 0 0 0 5px var(--accent)" : "0 8px 20px -8px rgba(116, 82, 232, .9)" }}>
+              <span className="absolute -top-[19px] rounded-full transition-shadow" style={{ boxShadow: isActive ? "0 0 0 3px var(--barra), 0 0 0 5px var(--accent)" : "none" }}>
                 <Cara size={60} gesto={gesto} className="-m-[5px]" />
                 {avisos > 0 && <span className="absolute -right-1.5 -top-1 rounded-full ring-2 ring-[var(--barra)]"><Avisos count={avisos} /></span>}
               </span>
-              Asistente
+              Pris
             </>
           )}
         </NavLink>

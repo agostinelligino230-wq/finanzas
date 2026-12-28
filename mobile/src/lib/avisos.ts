@@ -24,7 +24,7 @@ export async function activarAvisos(): Promise<string | null> {
   if (!supabase || !avisosDisponibles) return "Los avisos todavía no están configurados en esta versión de la app.";
   if (Platform.OS === "android") await Notifications.setNotificationChannelAsync(CANAL, { name: "Movimientos", importance: Notifications.AndroidImportance.HIGH });
   const permiso = await Notifications.requestPermissionsAsync();
-  if (!permiso.granted) return "El celular no dio permiso. Prendé las notificaciones de Finanzas Personales en Ajustes y probá de nuevo.";
+  if (!permiso.granted) return "El celular no dio permiso. Prendé las notificaciones de Prismy en Ajustes y probá de nuevo.";
   try {
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: PROJECT_ID });
     const { error } = await supabase.rpc("save_push_token", { p_token: token, p_platform: Platform.OS === "ios" ? "ios" : "android" });

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import type { Goal } from "../../../shared/ahorro";
 import { money, todayISO } from "../../../shared/format";

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import type { User } from "@supabase/supabase-js";

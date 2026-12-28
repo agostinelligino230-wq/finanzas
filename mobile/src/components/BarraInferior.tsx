@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { Text } from "./Texto";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import Svg, { Path } from "react-native-svg";
 import { useColors } from "../lib/theme";
@@ -8,7 +9,7 @@ import { Crece } from "./Fondo";
 import { Icon } from "./Icon";
 
 const TABS: Record<string, { label: string; icon: string }> = {
-  index: { label: "Inicio", icon: "House" }, movimientos: { label: "Movim.", icon: "ListOrdered" }, asistente: { label: "Asistente", icon: "" }, cuentas: { label: "Cuentas", icon: "Landmark" }, mas: { label: "Más", icon: "Ellipsis" },
+  index: { label: "Inicio", icon: "House" }, movimientos: { label: "Movim.", icon: "ListOrdered" }, asistente: { label: "Pris", icon: "" }, cuentas: { label: "Cuentas", icon: "Landmark" }, mas: { label: "Más", icon: "Ellipsis" },
 };
 const ALTO = 64;
 const LOMA = 26; // Cuánto sube en el medio, y el redondeo de las puntas.

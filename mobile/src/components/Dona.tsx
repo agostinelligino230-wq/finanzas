@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Texto";
 import Svg, { Circle } from "react-native-svg";
 import { MAX_ARCOS, arcos } from "../../../shared/anillo";
 import { findCategory, type Category } from "../../../shared/categorias";

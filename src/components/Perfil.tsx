@@ -5,11 +5,11 @@ import { ErrorBox, Sheet, Tabs, sheetField as field, sheetLabel as label } from 
 import { achicarFoto, type Perfil } from "../lib/perfil";
 import { MAX_NOMBRE, inicial } from "../../shared/perfil";
 
-// Tu foto; sin foto (o si no carga), tu inicial sobre los colores de la app.
+// Tu foto; sin foto (o si no carga), tu inicial.
 export function Avatar({ foto, texto, size = 40 }: { foto: string | null; texto: string; size?: number }) {
   const [rota, setRota] = useState<string | null>(null);
   return (
-    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ring-2 ring-[var(--border)]" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: "linear-gradient(135deg, #14805f, #6a48e0)" }}>
+    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--surface-2)] font-semibold text-[var(--text)]" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
       {foto && foto !== rota ? <img src={foto} alt="" referrerPolicy="no-referrer" onError={() => setRota(foto)} className="h-full w-full object-cover" /> : inicial(texto)}
     </span>
   );

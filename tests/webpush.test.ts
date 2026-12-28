@@ -77,7 +77,7 @@ test("siempre se muestra algo, aunque el aviso venga vacío o roto", async () =>
   await recibir({ json: () => ({ titulo: "Gastaste $ 1", texto: "Coto", url: "/movimientos" }) });
   await recibir(null);
   await recibir({ json: () => { throw new Error("roto"); } });
-  assert.deepEqual(mostradas.map((item) => item.titulo), ["Gastaste $ 1", "Finanzas Personales", "Finanzas Personales"]);
+  assert.deepEqual(mostradas.map((item) => item.titulo), ["Gastaste $ 1", "Prismy", "Prismy"]);
   assert.equal(mostradas[0].data.url, "/movimientos");
 });
 

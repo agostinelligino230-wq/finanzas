@@ -102,7 +102,7 @@ export default function ExpensesPage() {
             <button type="button" className={flecha} onClick={() => changeMonth(1)} aria-label="Mes siguiente"><ChevronRight size={18} /></button>
           </div>
         </div>
-        {sinDatos ? <span className="cargando mt-3 block h-11 w-52" role="status" aria-label="Cargando tu disponible" /> : <p className="mt-2 text-[42px] font-bold leading-tight tracking-tight"><Numero value={available} style={{ color: available < 0 ? "#ffc2cb" : undefined }} /></p>}
+        {sinDatos ? <span className="cargando mt-3 block h-11 w-52" role="status" aria-label="Cargando tu disponible" /> : <p className="mt-2 text-[42px] font-bold leading-tight tracking-tight"><Numero value={available} style={{ color: available < 0 ? "#ff8c9b" : undefined }} /></p>}
         <p className="mt-1 text-sm opacity-85">{available < 0 ? "Salió más de lo que entró" : "Lo que te queda de este mes"}</p>
         {pending > 0 && <p className="mt-1 text-xs opacity-80">Incluye {money(pending)} que todavía no pagaste</p>}
         {dollarTotal > 0 && <p className="mt-1 text-xs opacity-80">Incluye {usd(dollarTotal)} ≈ {money(dollarPesos)}</p>}

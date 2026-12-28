@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { findCategory } from "../../../shared/categorias";
 import { money, monthLabel } from "../../../shared/format";

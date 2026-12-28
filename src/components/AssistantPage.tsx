@@ -142,7 +142,7 @@ function Resumen({ analisis, onEdit, onIngreso }: { analisis: Analisis; onEdit: 
         <>
           {(queda ?? 0) > 0 ? <p className="mt-3"><span className="block text-sm opacity-80">Este mes podés gastar</span><span className="text-4xl font-bold tracking-tight"><Numero value={queda ?? 0} /></span> <span className="whitespace-nowrap opacity-80">hasta el {cortoDia(analisis.to)}</span></p> : <p className="mt-2 opacity-90">{analisis.detalle}</p>}
           <div className="relative mt-4 h-3 rounded-full bg-white/15" role="img" aria-label={"Gastaste el " + Math.round(parte) + " % del límite del mes. La raya marca lo que tocaría llevar gastado hoy: " + money(esperado ?? 0)}>
-            <div className="crece-x h-full rounded-full" style={{ width: parte + "%", backgroundColor: analisis.estado === "mucho" ? "#ff8396" : analisis.estado === "atencion" ? "#ffc24d" : "#3fe0a6" }} />
+            <div className="crece-x h-full rounded-full" style={{ width: parte + "%", backgroundColor: analisis.estado === "mucho" ? "#ff8c9b" : analisis.estado === "atencion" ? "#ffc24d" : "#4be0ab" }} />
             {marca !== null && <span className="absolute -top-1 h-5 w-0.5 rounded bg-white" style={{ left: marca + "%" }} />}
           </div>
           <div className="mt-2 flex items-center justify-between gap-3 text-sm">

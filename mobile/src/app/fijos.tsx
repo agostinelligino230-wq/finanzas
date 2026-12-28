@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { money, monthLabel, usd } from "../../../shared/format";
@@ -11,7 +12,7 @@ import { useAuth } from "../lib/auth";
 import { useCards } from "../lib/cards";
 import { useFixed } from "../lib/fixed";
 import { radius, useColors } from "../lib/theme";
-import { Fondo, Hero } from "../components/Fondo";
+import { Hero } from "../components/Fondo";
 import { Icon } from "../components/Icon";
 import { ProviderIcon } from "../components/ProviderIcon";
 import { FIXED_ICONS, PaidCheck, close, confirmAction } from "../components/fixedUi";
@@ -58,7 +59,6 @@ function FixedAndCards({ userId }: { userId: string }) {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Fondo />
       <View style={[styles.row, { paddingHorizontal: 8, paddingTop: 4, gap: 4 }]}>
         <IconButton icon="ChevronLeft" label="Volver" color={colors.text} onPress={close} />
         <T variant="title" style={{ flex: 1, fontSize: 20 }} numberOfLines={1}>Fijos y tarjetas</T>

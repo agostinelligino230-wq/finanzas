@@ -18,7 +18,7 @@ export default function Bienvenida({ userId, onDone }: { userId: string; onDone:
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-3"><Cara size={54} gesto="contento" className="-ml-1" /><p className="text-sm text-[var(--muted)]"><strong className="block text-base text-[var(--text)]">¡Hola! Soy tu asistente.</strong>Tres preguntas y arrancamos.</p></div>
+      <div className="mb-4 flex items-center gap-3"><Cara size={54} gesto="contento" className="-ml-1" /><p className="text-sm text-[var(--muted)]"><strong className="block text-base text-[var(--text)]">¡Hola! Soy Pris, tu asistente.</strong>Tres preguntas y arrancamos.</p></div>
       <div className="mb-5 flex gap-1.5" role="img" aria-label={"Paso " + numero + " de 3"}>{[1, 2, 3].map((item) => <span key={item} className={"h-1.5 flex-1 rounded-full " + (item <= numero ? "bg-[var(--accent)]" : "bg-[var(--surface-2)]")} />)}</div>
       {paso === "ingreso" && (
         <form onSubmit={(event) => { event.preventDefault(); if (ingreso > 0) setPaso("cobro"); }} className="space-y-4">

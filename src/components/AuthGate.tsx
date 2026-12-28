@@ -53,7 +53,7 @@ function Screen({ children }: { children: ReactNode }) {
       <div className="tarjeta w-full max-w-sm rounded-[28px] p-6">
         <div className="mb-6 flex items-center gap-3">
           <img src="/icon.svg" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
-          <div><p className="font-semibold">Finanzas Personales</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
+          <div><p className="font-semibold">Prismy</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
         </div>
         {children}
       </div>

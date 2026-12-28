@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Text } from "../../components/Texto";
 import { router } from "expo-router";
 import { monthLabel, money, shiftMonth, usd } from "../../../../shared/format";
 import { currentCycle, cycleText } from "../../../../shared/cobro";
@@ -75,7 +76,7 @@ export default function Home() {
         <View style={{ height: 54, justifyContent: "center", marginTop: 6 }}>
           {waiting ? <View style={{ alignItems: "flex-start" }} accessibilityLabel="Cargando tu disponible"><ActivityIndicator color={colors.heroText} /></View>
             : !known ? <Text accessibilityLabel="Sin datos" style={{ color: colors.heroText, fontSize: 42, fontWeight: "700" }}>—</Text>
-            : <Numero value={totals.available} style={{ color: totals.available < 0 ? "#ffc2cb" : colors.heroText, fontSize: 42, letterSpacing: -1 }} />}
+            : <Numero value={totals.available} style={{ color: totals.available < 0 ? "#ff8c9b" : colors.heroText, fontSize: 42, letterSpacing: -1 }} />}
         </View>
         {known ? <Text style={{ color: colors.heroText, opacity: 0.85, fontSize: 14 }}>{totals.available < 0 ? "Salió más de lo que entró" : "Lo que te queda de este mes"}</Text> : null}
         {known && totals.pending > 0 ? nota("Incluye " + money(totals.pending) + " que todavía no pagaste") : null}

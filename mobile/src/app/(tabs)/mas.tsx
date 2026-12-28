@@ -66,7 +66,7 @@ export default function More() {
       </Card>
       {session ? <Ubicacion userId={session.user.id} /> : null}
       <Button label="Política de privacidad" variant="secondary" onPress={() => WebBrowser.openBrowserAsync(WEB_URL + "/privacidad.html")} />
-      <T variant="small" style={{ textAlign: "center" }}>Finanzas Personales {Constants.expoConfig?.version ?? ""}</T>
+      <T variant="small" style={{ textAlign: "center" }}>Prismy {Constants.expoConfig?.version ?? ""}</T>
     </Screen>
   );
 }

@@ -13,7 +13,7 @@ export default function SuggestionsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <ErrorBox message={error} />
-      {ingresoBase === 0 && <Card><p>Todavía no sé cuál es tu ingreso mensual. Indicalo en el Asistente y comparo tus gastos con la guía.</p></Card>}
+      {ingresoBase === 0 && <Card><p>Todavía no sé cuál es tu ingreso mensual. Contámelo en la pestaña Pris y comparo tus gastos con la guía.</p></Card>}
       {consejos.length > 0 && (
         <Card>
           <h2 className="flex items-center gap-2 font-semibold"><Lightbulb size={18} className="text-[var(--primary-text)]" />Lo que más te conviene mirar</h2>

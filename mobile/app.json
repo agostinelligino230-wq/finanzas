@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Finanzas Personales",
+    "name": "Prismy",
     "slug": "finanzas-personales",
     "scheme": "finanzas",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0a0b14",
+    "backgroundColor": "#070b0d",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ar.finanzaspersonales.app",
@@ -18,7 +18,7 @@
     "android": {
       "package": "ar.finanzaspersonales.app",
       "adaptiveIcon": {
-        "backgroundColor": "#3D8C8A",
+        "backgroundColor": "#070b0d",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -51,7 +51,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#7452e8"
+          "color": "#7a5cf0"
         }
       ],
       [
@@ -59,13 +59,37 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
-          "backgroundColor": "#0a0b14",
+          "backgroundColor": "#070b0d",
           "dark": {
-            "backgroundColor": "#0a0b14"
+            "backgroundColor": "#070b0d"
           }
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Instrument Sans",
+                "fontDefinitions": [
+                  { "path": "./node_modules/@expo-google-fonts/instrument-sans/400Regular/InstrumentSans_400Regular.ttf", "weight": 400 },
+                  { "path": "./node_modules/@expo-google-fonts/instrument-sans/500Medium/InstrumentSans_500Medium.ttf", "weight": 500 },
+                  { "path": "./node_modules/@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf", "weight": 600 }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "./node_modules/@expo-google-fonts/instrument-sans/400Regular/InstrumentSans_400Regular.ttf",
+              "./node_modules/@expo-google-fonts/instrument-sans/500Medium/InstrumentSans_500Medium.ttf",
+              "./node_modules/@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf"
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
