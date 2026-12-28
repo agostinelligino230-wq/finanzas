@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEntradaCorta } from "../lib/entrada";
+import { Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import { currentCycle, cycleText, type Cobro } from "../../../shared/cobro";
 import { money, parseAmount } from "../../../shared/format";
@@ -15,8 +17,9 @@ type Choice = "dia" | "ultimo" | "ninguno";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 const choiceOf = (cobro: Cobro | null | undefined): Choice => (!cobro ? "dia" : cobro.ultimoHabil ? "ultimo" : cobro.dia ? "dia" : "ninguno");
 
-// La primera vez (lo manda el layout de las pestañas) es la bienvenida; después, desde «Más», solo el día de cobro.
+// La primera vez (lo manda el layout de las pestañas) es la bienvenida; después, desde tu perfil, solo el día de cobro.
 export default function CobroScreen() {
+  useEntradaCorta();
   const { session } = useAuth();
   const userId = session?.user.id;
   const current = useCobro(userId);
@@ -113,7 +116,7 @@ function CobroForm({ current, onSave, onDone }: { current: Cobro | null; onSave:
         </Card>
       ) : null}
       <T variant="small">{preview ? "Tu mes de ahora va " + preview + ". Si el día cae sábado o domingo, tomamos el viernes anterior." : "Vas a ver cada mes del 1 al último día, como en el calendario."}</T>
-      {first ? <T variant="small">Después, en Cuentas, conectá tu Gmail y traemos tus movimientos de los últimos 60 días.</T> : null}
+      {first ? <T variant="small">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos de los últimos 60 días.</T> : null}
       {error ? <ErrorBox message={error} /> : null}
       <Button label={first ? "Seguir" : "Guardar"} onPress={save} busy={busy} />
       {first ? null : <Button label="Cancelar" variant="secondary" onPress={() => router.back()} />}

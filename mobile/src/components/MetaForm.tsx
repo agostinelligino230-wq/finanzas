@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
+import { Text } from "./Texto";
 import type { Goal } from "../../../shared/ahorro";
 import { conPuntos, money, parseAmount, shiftMonth } from "../../../shared/format";
 import { IDEAS_DE_META, mesEnTexto, mesQueSigue, opcionesDePlan, textoDelPlan, type EstadoMeta, type Hoy } from "../../../shared/metas";

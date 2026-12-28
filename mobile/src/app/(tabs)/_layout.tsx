@@ -27,9 +27,9 @@ function Pestanas({ userId }: { userId: string }) {
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <BarraInferior {...props} avisos={avisos} gesto={loaded ? GESTO[analisis.estado] : "tranquilo"} />}>
       <Tabs.Screen name="index" options={{ title: "Inicio" }} />
       <Tabs.Screen name="movimientos" options={{ title: "Movimientos" }} />
-      <Tabs.Screen name="asistente" options={{ title: "Asistente" }} />
-      <Tabs.Screen name="cuentas" options={{ title: "Cuentas" }} />
-      <Tabs.Screen name="mas" options={{ title: "Más" }} />
+      <Tabs.Screen name="asistente" options={{ title: "Pris" }} />
+      <Tabs.Screen name="fijos" options={{ title: "Fijos" }} />
+      <Tabs.Screen name="tarjetas" options={{ title: "Tarjetas" }} />
     </Tabs>
   );
 }

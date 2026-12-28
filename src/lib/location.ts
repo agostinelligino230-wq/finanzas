@@ -10,15 +10,21 @@ const consentKey = (userId: string) => "finanzas:ubicacion:" + userId;
 const skippedKey = (userId: string) => "finanzas:ubicacion-omitidos:" + userId;
 const MAX_SKIPPED = 50;
 
-export const readConsent = (userId: string): Consent => { const value = localStorage.getItem(consentKey(userId)); return value === "ok" || value === "no" ? value : null; };
-export const saveConsent = (userId: string, value: "ok" | "no") => localStorage.setItem(consentKey(userId), value);
-export const clearConsent = (userId: string) => localStorage.removeItem(consentKey(userId));
+// Si el navegador bloquea el almacenamiento, se pregunta de nuevo la próxima vez: nunca rompe la pantalla.
+const guardado = {
+  leer: (clave: string) => { try { return localStorage.getItem(clave); } catch { return null; } },
+  poner: (clave: string, valor: string) => { try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ } },
+  sacar: (clave: string) => { try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ } },
+};
+export const readConsent = (userId: string): Consent => { const value = guardado.leer(consentKey(userId)); return value === "ok" || value === "no" ? value : null; };
+export const saveConsent = (userId: string, value: "ok" | "no") => guardado.poner(consentKey(userId), value);
+export const clearConsent = (userId: string) => guardado.sacar(consentKey(userId));
 
 // Los movimientos a los que la persona ya les dijo «No guardar».
 export function readSkipped(userId: string): string[] {
-  try { return JSON.parse(localStorage.getItem(skippedKey(userId)) ?? "[]") as string[]; } catch { return []; }
+  try { return JSON.parse(guardado.leer(skippedKey(userId)) ?? "[]") as string[]; } catch { return []; }
 }
-export const addSkipped = (userId: string, id: string) => localStorage.setItem(skippedKey(userId), JSON.stringify([...readSkipped(userId), id].slice(-MAX_SKIPPED)));
+export const addSkipped = (userId: string, id: string) => guardado.poner(skippedKey(userId), JSON.stringify([...readSkipped(userId), id].slice(-MAX_SKIPPED)));
 
 // null: no se pudo. "denied": la persona dijo que no en el navegador.
 export function currentPosition(): Promise<Point | "denied" | null> {

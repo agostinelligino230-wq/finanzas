@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Smartphone, Target, X } from "lucide-react";
+import { BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { prefetchAll } from "../lib/cache";
 import { useUltimoAnalisis } from "../lib/asistente";
+import { despedirEntrada } from "../lib/entrada";
 import { usePerfil } from "../lib/perfil";
 import BarraInferior, { Avisos } from "./BarraInferior";
 import Cara, { GESTO } from "./Cara";
@@ -13,16 +14,18 @@ import PerfilSheet, { Avatar } from "./Perfil";
 const mainItems = [
   { to: "/", label: "Inicio", icon: Home },
   { to: "/movimientos", label: "Movimientos", icon: ListOrdered },
-  { to: "/asistente", label: "Asistente", icon: null },
+  { to: "/asistente", label: "Pris", icon: null },
   { to: "/gastos-fijos", label: "Fijos y tarjetas", icon: CalendarClock },
   { to: "/tarjetas", label: "Tarjetas", icon: CreditCard },
 ];
 const menuItems = [
   { to: "/ahorro", label: "Metas", icon: Target },
   { to: "/graficos", label: "Gráficos", icon: BarChart3 },
+  { to: "/sugerencias", label: "Guía de presupuesto", icon: Percent },
   { to: "/conectar", label: "Conectar cuentas", icon: Landmark },
+  { to: "/avisos", label: "Notificaciones", icon: Bell },
 ];
-const items = [...mainItems, ...menuItems, { to: "/sugerencias", label: "Guía de presupuesto" }, { to: "/importar", label: "Importar movimientos" }];
+const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }];
 // Aviso para pasar a la app: aparece solo cuando hay enlace de la tienda (en el celular, solo el de su sistema).
 const stores = [
   { label: "Android", url: import.meta.env.VITE_APP_ANDROID_URL as string | undefined, device: /android/i },
@@ -57,6 +60,8 @@ export default function Layout() {
     try { localStorage.setItem("finanzas-theme", dark ? "dark" : "light"); } catch { /* sin almacenamiento */ }
   }, [dark]);
   useEffect(() => { setOpen(false); }, [location.pathname]);
+  // Si se abre en otra sección no hay dibujo donde terminar la entrada.
+  useEffect(() => { if (location.pathname !== "/") despedirEntrada(); }, [location.pathname]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) => "flex min-h-11 items-center gap-3 rounded-2xl px-3 text-base transition " + (isActive ? "bg-[var(--primary-soft)] font-semibold text-[var(--primary-text)]" : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]");
 
@@ -67,7 +72,7 @@ export default function Layout() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl" />
-            <div><p className="font-bold">Finanzas Personales</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
+            <div><p className="font-bold">Prismy</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
           </div>
           <button className="rounded-xl p-2 text-[var(--muted)] lg:hidden" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button>
         </div>
@@ -76,7 +81,7 @@ export default function Layout() {
           <hr className="!my-3 border-[var(--border)]" />
           {menuItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={linkClass}><Icon size={19} />{label}</NavLink>)}
         </nav>
-        <button type="button" onClick={() => { setOpen(false); setPerfilAbierto(true); }} className="toca mt-auto flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 text-left text-sm">
+        <button type="button" onClick={() => { setOpen(false); setPerfilAbierto(true); }} className="toca mt-auto flex items-center gap-3 rounded-2xl border border-[var(--border)] p-3 text-left text-sm">
           <Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} />
           <span className="min-w-0"><span className="block truncate font-semibold">{perfil.nombre || "Tu perfil"}</span><span className="block truncate text-[var(--muted)]">{user.email}</span></span>
         </button>
@@ -85,8 +90,8 @@ export default function Layout() {
       <div className="min-h-screen pb-32 lg:pb-0 lg:pl-72">
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 bg-[var(--bg)]/75 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:px-8">
           <button className="toca -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-[var(--muted)] lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menú"><Menu size={22} /></button>
-          {active?.to === "/" ? <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{perfil.saludo ? "Hola, " + perfil.saludo : "Hola"}<span className="block text-xs font-medium tracking-normal text-[var(--muted)]">Así viene tu mes</span></h1>
-            : <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{active?.label ?? "Finanzas Personales"}</h1>}
+          {active?.to === "/" ? <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{perfil.saludo ? "Hola, " + perfil.saludo : "Hola"}</h1>
+            : <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{active?.label ?? "Prismy"}</h1>}
           <button type="button" onClick={() => setPerfilAbierto(true)} className="toca flex h-11 w-11 items-center justify-center rounded-full" aria-label="Tu perfil"><Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} /></button>
         </header>
         <main className="px-4 pt-2 pb-6 sm:px-6 lg:px-8">

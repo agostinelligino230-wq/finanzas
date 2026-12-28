@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
+import { LETRA, Text } from "./Texto";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { compactMoney, money, monthLabel, shortMonth } from "../../../shared/format";
 import { useColors, type Colors } from "../lib/theme";
@@ -58,7 +59,7 @@ export function MonthlyBars({ data, selected, onSelect }: { data: MonthRow[]; se
       {width > 0 ? (
         <>
           <Svg width={PAD.left} height={H}>
-            {ticks.map((tick) => <SvgText key={tick} x={PAD.left - 6} y={y(tick) + 4} textAnchor="end" fontSize={11} fill={colors.muted}>{compactMoney(tick)}</SvgText>)}
+            {ticks.map((tick) => <SvgText key={tick} x={PAD.left - 6} y={y(tick) + 4} textAnchor="end" fontFamily={LETRA} fontSize={11} fill={colors.muted}>{compactMoney(tick)}</SvgText>)}
           </Svg>
           <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} scrollEnabled={contentW > visible} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
             <View style={{ width: contentW, height: H }}>
@@ -75,7 +76,7 @@ export function MonthlyBars({ data, selected, onSelect }: { data: MonthRow[]; se
                         const height = PAD.top + plotH - y(row[serie.key]);
                         return height > 0 ? <Path key={serie.key} d={barPath(start + serieIndex * (barW + 2), y(row[serie.key]), barW, height)} fill={colors[serie.color]} /> : null;
                       })}
-                      <SvgText x={x0 + groupW / 2} y={H - 8} textAnchor="middle" fontSize={12} fontWeight={active ? "700" : "400"} fill={active ? colors.text : colors.muted}>{shortMonth(row.month)}</SvgText>
+                      <SvgText x={x0 + groupW / 2} y={H - 8} textAnchor="middle" fontFamily={LETRA} fontSize={12} fontWeight={active ? "600" : "400"} fill={active ? colors.text : colors.muted}>{shortMonth(row.month)}</SvgText>
                     </G>
                   );
                 })}
@@ -107,7 +108,7 @@ export function MonthDetail({ row }: { row: MonthRow }) {
     { label: "Te quedó", value: row.result, color: row.result < 0 ? colors.expense : colors.income },
   ];
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.surface2, borderRadius: 16, padding: 12, gap: 8 }}>
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.surface2, borderRadius: 12, padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>{monthLabel(row.month)}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
         {items.map((item) => (

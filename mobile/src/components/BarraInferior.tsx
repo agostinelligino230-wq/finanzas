@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
-import { Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { Text } from "./Texto";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import Svg, { Path } from "react-native-svg";
 import { useColors } from "../lib/theme";
 import { Cara, type Gesto } from "./Cara";
-import { Crece } from "./Fondo";
 import { Icon } from "./Icon";
 
 const TABS: Record<string, { label: string; icon: string }> = {
-  index: { label: "Inicio", icon: "House" }, movimientos: { label: "Movim.", icon: "ListOrdered" }, asistente: { label: "Asistente", icon: "" }, cuentas: { label: "Cuentas", icon: "Landmark" }, mas: { label: "Más", icon: "Ellipsis" },
+  index: { label: "Inicio", icon: "House" }, movimientos: { label: "Movim.", icon: "ListOrdered" }, asistente: { label: "Pris", icon: "" }, fijos: { label: "Fijos", icon: "CalendarClock" }, tarjetas: { label: "Tarjetas", icon: "CreditCard" },
 };
-const ALTO = 64;
-const LOMA = 26; // Cuánto sube en el medio, y el redondeo de las puntas.
-const MEDIO = 92;
+const ALTO = 60;
+const LOMA = 24; // Cuánto sube la pestaña del medio.
+const MEDIO = 94;
 
-// La barra de abajo sube en el medio y ahí vive el asistente; a cada lado, dos secciones. Es parte de la barra: no tapa nada.
+// La barra de abajo tiene una pestaña en el medio y ahí vive Pris; a cada lado, dos secciones. Es parte de la barra: no tapa nada.
 export function BarraInferior({ state, emitter, navigateToTab, insets, avisos, gesto }: BottomTabBarProps & { avisos: number; gesto: Gesto }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
@@ -29,10 +29,10 @@ export function BarraInferior({ state, emitter, navigateToTab, insets, avisos, g
 
   const alto = LOMA + ALTO + insets.bottom;
   const c = width / 2;
-  const borde = `M0 ${LOMA * 2}Q0 ${LOMA} ${LOMA} ${LOMA}H${c - 58}C${c - 34} ${LOMA} ${c - 33} 1 ${c} 1S${c + 34} ${LOMA} ${c + 58} ${LOMA}H${width - LOMA}Q${width} ${LOMA} ${width} ${LOMA * 2}`;
+  const borde = `M0 ${LOMA}H${c - 61}A14 14 0 0 0 ${c - 47} 10V9.5A8 8 0 0 1 ${c - 39} 1.5H${c + 39}A8 8 0 0 1 ${c + 47} 9.5V10A14 14 0 0 0 ${c + 61} ${LOMA}H${width}`;
 
   return (
-    <View pointerEvents="box-none" accessibilityRole="tablist" style={{ height: alto, marginTop: -LOMA * 2 }}>
+    <View pointerEvents="box-none" accessibilityRole="tablist" style={{ height: alto, marginTop: -LOMA }}>
       <Svg pointerEvents="none" width={width} height={alto} style={{ position: "absolute", left: 0, top: 0 }}>
         <Path d={`${borde}V${alto}H0z`} fill={colors.barra} />
         <Path d={borde} fill="none" stroke={colors.border} strokeWidth={1} />
@@ -49,18 +49,13 @@ export function BarraInferior({ state, emitter, navigateToTab, insets, avisos, g
           };
           return (
             <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={(route.name === "movimientos" ? "Movimientos" : tab.label) + (medio && avisos > 0 ? ", " + avisos + (avisos === 1 ? " aviso" : " avisos") : "")} onPress={onPress}
-              style={({ pressed }) => [{ height: medio ? ALTO + LOMA - 7 : ALTO, alignItems: "center", justifyContent: medio ? "flex-end" : "center", gap: 4, opacity: pressed ? 0.7 : 1 }, medio ? { width: MEDIO, paddingBottom: 9 } : { flex: 1 }]}>
+              style={({ pressed }) => [{ height: medio ? ALTO + LOMA - 4 : ALTO, alignItems: "center", justifyContent: "flex-end", gap: medio ? 3 : 5, paddingBottom: 9, opacity: pressed ? 0.7 : 1 }, medio ? { width: MEDIO } : { flex: 1 }]}>
               {medio ? (
-                <View style={{ position: "absolute", top: 0, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: active ? colors.accent : "transparent" }}>
-                  <Cara size={58} gesto={gesto} />
-                  {avisos > 0 ? <View style={{ position: "absolute", right: -6, top: -4, minWidth: 22, height: 22, paddingHorizontal: 4, borderRadius: 11, borderWidth: 2, borderColor: colors.barra, backgroundColor: "#d92c4e", alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: 11, lineHeight: 14, fontWeight: "700" }}>{avisos}</Text></View> : null}
+                <View>
+                  <Cara size={50} gesto={gesto} festeja />
+                  {avisos > 0 ? <View style={{ position: "absolute", right: -8, top: -2, minWidth: 22, height: 22, paddingHorizontal: 4, borderRadius: 11, borderWidth: 2, borderColor: colors.barra, backgroundColor: "#d92c4e", alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: 11, lineHeight: 14, fontWeight: "600" }}>{avisos}</Text></View> : null}
                 </View>
-              ) : (
-                <>
-                  {active ? <Crece eje="x" style={{ position: "absolute", top: 0, width: 32, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: colors.accent }} /> : null}
-                  <Icon name={tab.icon} size={22} strokeWidth={active ? 2.4 : 1.9} color={active ? colors.accent : colors.muted} />
-                </>
-              )}
+              ) : <Icon name={tab.icon} size={23} strokeWidth={active ? 2.3 : 1.9} color={active ? colors.text : colors.muted} />}
               <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 11, fontWeight: active ? "600" : "500", color: active ? colors.text : colors.muted }}>{tab.label}</Text>
             </Pressable>
           );

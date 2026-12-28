@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Banknote, BarChart3, BellRing, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
+import { Banknote, BarChart3, Bell, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import { AhorroDelMes, AlertRow, metaEnCurso, otrasAlertas } from "./AssistantCard";
@@ -75,15 +75,7 @@ export default function AssistantPage() {
         </div>
       </Desplegable>
 
-      {limits.ajustes && (
-        <Card className="!py-1">
-          <label className="flex min-h-16 cursor-pointer items-center gap-3 py-3">
-            <BellRing size={20} className="shrink-0 text-[var(--primary-text)]" />
-            <span className="min-w-0 flex-1"><span className="block font-semibold">Avisarme en el celular</span><span className="block text-sm text-[var(--muted)]">Si gastás de más, si entra algo extra y para cumplir tu meta. Uno por día como mucho, en la app.</span></span>
-            <input type="checkbox" checked={limits.ajustes.avisos} onChange={(event) => limits.ajustar({ avisos: event.target.checked })} role="switch" className="interruptor" />
-          </label>
-        </Card>
-      )}
+      <Link to="/avisos" className="tarjeta toca flex min-h-16 items-center gap-3 rounded-3xl px-4 py-3 sm:px-5"><Bell size={20} className="shrink-0 text-[var(--primary-text)]" /><span className="min-w-0 flex-1"><span className="block font-semibold">Notificaciones</span><span className="block text-sm text-[var(--muted)]">Qué te avisamos y cómo prenderlas</span></span><ChevronRight size={18} className="shrink-0 text-[var(--muted)]" /></Link>
 
       {editing && <LimitSheet key={editing.id} {...editing} onSave={(amount) => limits.guardar([{ category: editing.id, amount }])} onRemove={() => limits.quitar(editing.id)} onClose={() => setEditing(null)} />}
       {ingreso && <IngresoSheet actual={limits.ingreso} onSave={limits.guardarIngreso} onClose={() => setIngreso(false)} />}
@@ -139,7 +131,7 @@ function Resumen({ analisis, onEdit, onIngreso }: { analisis: Analisis; onEdit: 
   const marca = limite && esperado !== null ? Math.min(100, (esperado / limite) * 100) : null;
   return (
     <Hero>
-      <div className="flex items-center gap-3"><Cara size={58} gesto={GESTO[analisis.estado]} className="-ml-1" /><h2 className="text-2xl font-bold leading-7 tracking-tight">{analisis.titulo}</h2></div>
+      <div className="flex items-center gap-3.5"><Cara size={96} gesto={GESTO[analisis.estado]} className="-ml-1.5" /><h2 className="text-[26px] font-semibold leading-[31px] tracking-tight">{analisis.titulo}</h2></div>
       {limite === null ? (
         <>
           <p className="mt-2 opacity-90">{analisis.detalle}</p>
@@ -149,7 +141,7 @@ function Resumen({ analisis, onEdit, onIngreso }: { analisis: Analisis; onEdit: 
         <>
           {(queda ?? 0) > 0 ? <p className="mt-3"><span className="block text-sm opacity-80">Este mes podés gastar</span><span className="text-4xl font-bold tracking-tight"><Numero value={queda ?? 0} /></span> <span className="whitespace-nowrap opacity-80">hasta el {cortoDia(analisis.to)}</span></p> : <p className="mt-2 opacity-90">{analisis.detalle}</p>}
           <div className="relative mt-4 h-3 rounded-full bg-white/15" role="img" aria-label={"Gastaste el " + Math.round(parte) + " % del límite del mes. La raya marca lo que tocaría llevar gastado hoy: " + money(esperado ?? 0)}>
-            <div className="crece-x h-full rounded-full" style={{ width: parte + "%", backgroundColor: analisis.estado === "mucho" ? "#ff8396" : analisis.estado === "atencion" ? "#ffc24d" : "#3fe0a6" }} />
+            <div className="crece-x h-full rounded-full" style={{ width: parte + "%", backgroundColor: analisis.estado === "mucho" ? "#ff8c9b" : analisis.estado === "atencion" ? "#ffc24d" : "#4be0ab" }} />
             {marca !== null && <span className="absolute -top-1 h-5 w-0.5 rounded bg-white" style={{ left: marca + "%" }} />}
           </div>
           <div className="mt-2 flex items-center justify-between gap-3 text-sm">

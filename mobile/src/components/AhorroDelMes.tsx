@@ -1,10 +1,11 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Texto";
 import { money } from "../../../shared/format";
 import type { Analisis } from "../lib/asistente";
 import { useColors } from "../lib/theme";
 import { Barra, Numero } from "./ui";
 
-// Cuánto hay que ahorrar este mes en total. Va sobre el cuadro principal, en el Asistente y en Metas.
+// Cuánto hay que ahorrar este mes en total. Va sobre el cuadro principal, en Pris y en Metas.
 export function AhorroDelMes({ analisis: { ahorrado, faltaAhorrar, conPlan } }: { analisis: Analisis }) {
   const colors = useColors();
   const falta = faltaAhorrar > 0;
@@ -19,7 +20,7 @@ export function AhorroDelMes({ analisis: { ahorrado, faltaAhorrar, conPlan } }: 
       </View>
       {falta ? (
         <>
-          <Barra alto={10} fondo="rgba(255,255,255,0.15)" parte={(ahorrado / (ahorrado + faltaAhorrar)) * 100} color="#3fe0a6" />
+          <Barra alto={10} fondo="rgba(255,255,255,0.15)" parte={(ahorrado / (ahorrado + faltaAhorrar)) * 100} color="#4be0ab" />
           <Text style={{ color: colors.heroText, opacity: 0.9, fontSize: 14, fontVariant: ["tabular-nums"] }}>Separaste {money(ahorrado)} de {money(ahorrado + faltaAhorrar)}</Text>
         </>
       ) : null}

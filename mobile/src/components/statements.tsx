@@ -44,7 +44,7 @@ export function StatementSources({ userId, onlyPending = false }: { userId: stri
   return (
     <Card style={{ gap: 12 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <View style={{ width: 40, height: 40, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft }}><Icon name="Sparkles" size={20} color={colors.primaryText} /></View>
+        <View style={{ width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft }}><Icon name="Sparkles" size={20} color={colors.primaryText} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <T style={{ fontWeight: "600" }}>{onlyPending ? (visible.length === 1 ? "Encontramos el resumen de tu tarjeta en tu Gmail" : "Encontramos los resúmenes de tus tarjetas en tu Gmail") : "Resúmenes de tus tarjetas"}</T>
           <T variant="small" style={{ fontSize: 13 }}>Si nos dejás, leemos el PDF del resumen y cargamos solo lo que gastaste, cuándo vence, cuánto tenés que pagar y las cuotas que te quedan.</T>
@@ -158,7 +158,7 @@ function SourceRow({ source, busy, disabled, onAnalyze, onAuto, onDismiss }: {
           <T variant="small" style={{ fontSize: 14 }}>{result.consumos} {result.consumos === 1 ? "consumo" : "consumos"}{result.cuotas > 0 ? " · " + result.cuotas + (result.cuotas === 1 ? " compra en cuotas" : " compras en cuotas") : ""}{result.cargos > 0 ? " · " + money(result.cargos) + " de impuestos y cargos" : ""}</T>
           {result.pendiente > 0 ? <T style={{ fontSize: 14, fontWeight: "500" }}>Te quedan {money(result.pendiente)} en cuotas por pagar{result.hasta ? " (hasta " + monthLabel(result.hasta).toLowerCase() + ")" : ""}.</T> : null}
           <View style={[styles.row, { flexWrap: "wrap", gap: 16 }]}>
-            <Button label="Ver el detalle en Tarjetas" variant="ghost" onPress={() => router.push("/fijos")} style={{ paddingHorizontal: 0 }} />
+            <Button label="Ver el detalle en Tarjetas" variant="ghost" onPress={() => router.navigate("/tarjetas")} style={{ paddingHorizontal: 0 }} />
             {/* Ya analizado: se puede leer de nuevo el mismo PDF (por ejemplo, después de una mejora del lector). */}
             {!pending ? <Button label="Volver a analizar" icon="RefreshCw" variant="ghost" onPress={() => onAnalyze({})} disabled={disabled} style={{ paddingHorizontal: 0 }} /> : null}
           </View>

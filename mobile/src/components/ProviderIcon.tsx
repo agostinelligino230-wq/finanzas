@@ -1,4 +1,5 @@
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { Text } from "./Texto";
 import { initials, resolveProvider } from "../../../shared/providers";
 import { LOGOS } from "@/lib/logos";
 import { Icon } from "./Icon";

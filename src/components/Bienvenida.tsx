@@ -4,12 +4,14 @@ import CobroForm from "./CobroForm";
 import MetaForm from "./MetaForm";
 import { MontoInput } from "./ui";
 import { crearMeta } from "../lib/metas";
+import { useEntradaCorta } from "../lib/entrada";
 import { money, parseAmount } from "../lib/format";
 import type { Cobro } from "../../shared/cobro";
 import { hoyEn, repartoDe } from "../../shared/metas";
 
 // La primera vez que se entra: cuánto entra por mes, qué día y si hay una meta. Con eso el asistente ya puede ayudar.
 export default function Bienvenida({ userId, onDone }: { userId: string; onDone: (cobro: Cobro) => void }) {
+  useEntradaCorta();
   const [paso, setPaso] = useState<"ingreso" | "cobro" | "meta">("ingreso");
   const [text, setText] = useState("");
   const [cobro, setCobro] = useState<Cobro | null>(null);
@@ -18,7 +20,7 @@ export default function Bienvenida({ userId, onDone }: { userId: string; onDone:
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-3"><Cara size={54} gesto="contento" className="-ml-1" /><p className="text-sm text-[var(--muted)]"><strong className="block text-base text-[var(--text)]">¡Hola! Soy tu asistente.</strong>Tres preguntas y arrancamos.</p></div>
+      <div className="mb-4 flex items-center gap-3"><Cara size={54} gesto="contento" className="-ml-1" /><p className="text-sm text-[var(--muted)]"><strong className="block text-base text-[var(--text)]">¡Hola! Soy Pris, tu asistente.</strong>Tres preguntas y arrancamos.</p></div>
       <div className="mb-5 flex gap-1.5" role="img" aria-label={"Paso " + numero + " de 3"}>{[1, 2, 3].map((item) => <span key={item} className={"h-1.5 flex-1 rounded-full " + (item <= numero ? "bg-[var(--accent)]" : "bg-[var(--surface-2)]")} />)}</div>
       {paso === "ingreso" && (
         <form onSubmit={(event) => { event.preventDefault(); if (ingreso > 0) setPaso("cobro"); }} className="space-y-4">

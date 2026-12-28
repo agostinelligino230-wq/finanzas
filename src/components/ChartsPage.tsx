@@ -86,7 +86,6 @@ export default function ChartsPage() {
         </div>
         <div ref={boxRef} className="relative mt-3">
           <svg key={range} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Ingresos, gastos y ahorro por mes">
-            <defs>{SERIES.map((serie) => <linearGradient key={serie.key} id={"barra-" + serie.key} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={serie.color} /><stop offset="1" stopColor={serie.color} stopOpacity=".6" /></linearGradient>)}</defs>
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth="1" />
@@ -100,7 +99,7 @@ export default function ChartsPage() {
               return (
                 <g key={row.month} onMouseEnter={() => setSelected(row.month)} onClick={() => setSelected(row.month)} style={{ cursor: "pointer" }}>
                   {active && <rect x={x0 + 2} y={PAD.top} width={groupW - 4} height={plotH} rx="8" fill="var(--surface-2)" />}
-                  {SERIES.map((serie, serieIndex) => { const value = row[serie.key as SeriesKey]; return <path key={serie.key} d={barPath(start + serieIndex * (barW + 2), y(value), barW, PAD.top + plotH - y(value))} fill={"url(#barra-" + serie.key + ")"} className="barra-svg" style={{ animationDelay: index * 45 + serieIndex * 40 + "ms" }} />; })}
+                  {SERIES.map((serie, serieIndex) => { const value = row[serie.key as SeriesKey]; return <path key={serie.key} d={barPath(start + serieIndex * (barW + 2), y(value), barW, PAD.top + plotH - y(value))} fill={serie.color} className="barra-svg" style={{ animationDelay: index * 45 + serieIndex * 40 + "ms" }} />; })}
                   <text x={x0 + groupW / 2} y={H - 8} textAnchor="middle" fontSize="12" fontWeight={active ? 700 : 400} fill={active ? "var(--text)" : "var(--muted)"}>{shortMonth(row.month)}</text>
                   <rect x={x0} y={PAD.top} width={groupW} height={plotH + PAD.bottom} fill="transparent" />
                 </g>

@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AbrirAviso } from "../components/AbrirAviso";
+import { Entrada } from "../components/PrismaInicio";
 import { Toaster } from "../components/Toast";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { useListaDeApps } from "../lib/notificaciones";
@@ -14,6 +15,7 @@ export default function RootLayout() {
       <AuthProvider>
         <Root />
       </AuthProvider>
+      <Entrada />
     </SafeAreaProvider>
   );
 }
@@ -37,7 +39,8 @@ function Root() {
         <Stack.Screen name="cuota" options={{ presentation: "modal" }} />
         <Stack.Screen name="categoria" options={{ presentation: "modal" }} />
         <Stack.Screen name="perfil" />
-        <Stack.Screen name="fijos" />
+        <Stack.Screen name="cuentas" />
+        <Stack.Screen name="avisos" />
         <Stack.Screen name="graficos" />
         <Stack.Screen name="ahorro" />
         <Stack.Screen name="sugerencias" />

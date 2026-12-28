@@ -22,3 +22,7 @@ verify_jwt = false
 [functions.asistente]
 # Sesión del usuario (POST) o clave del programador diario (X-Cron-Secret): la función valida cada pedido.
 verify_jwt = false
+
+[functions.avisos-web]
+# Valida la sesión en la función, igual que lugares.
+verify_jwt = false

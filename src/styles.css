@@ -1,32 +1,32 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/instrument-sans/wght.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* Identidad visual: verde y morado sobre un fondo profundo, tarjetas de vidrio y luz suave en las esquinas.
-   Los pares de colores de los gráficos pasan los controles de contraste y daltonismo en los dos temas. */
+/* Tres pesos en toda la app: 400, 500 y 600. Lo que pide «bold» sale en 600. */
+@theme { --font-weight-bold: 600; --radius-xl: 12px; --radius-2xl: 12px; --radius-3xl: 14px; }
+@layer base { b, strong { font-weight: 600; } }
+
+/* Los mismos colores que la app del celular (mobile/src/lib/theme.ts), lisos y en los dos temas.
+   Verde: ingresos y lo que queda. Violeta: gastos. El ámbar es solo para advertir. */
 :root {
   color-scheme: light;
-  --bg: #f2f2fa;
-  --luz-1: rgba(106, 72, 224, .16);
-  --luz-2: rgba(18, 185, 129, .14);
+  --bg: #f3f4f0;
   --surface: #ffffff;
   --card: #ffffff;
-  --surface-2: #eeeef7;
-  --border: #e2e2ef;
-  --brillo: transparent;
-  --sombra: 0 10px 30px -18px rgba(40, 30, 90, .35);
-  --text: #171a2b;
-  --muted: #5f6680;
+  --surface-2: #eceee8;
+  --border: #dfe2da;
+  --text: #141816;
+  --muted: #5b6560;
   --primary: #6a48e0;
   --primary-strong: #5636c6;
   --primary-soft: #ebe6fc;
   --primary-text: #5636c6;
-  --accent: #22c98f;
+  --accent: #1fc48c;
   --accent-text: #03251a;
   --income: #0a7d55;
   --income-soft: #dcf5ea;
-  --expense: #c9304c;
+  --expense: #c02a46;
   --expense-soft: #fbe6ea;
   --warning: #9a5b00;
   --warning-fill: #d08700;
@@ -37,40 +37,38 @@
   --barra: #ffffff;
   --tinte-mezcla: black;
   --tinte-parte: 78%;
+  --hero: #141816;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0b14;
-  --luz-1: rgba(116, 82, 232, .30);
-  --luz-2: rgba(31, 178, 131, .20);
-  --surface: #151726;
-  --card: linear-gradient(155deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .035));
-  --surface-2: rgba(255, 255, 255, .07);
-  --border: rgba(255, 255, 255, .09);
-  --brillo: rgba(255, 255, 255, .07);
-  --sombra: 0 18px 40px -28px rgba(0, 0, 0, .9);
-  --text: #f1f3fb;
-  --muted: #9da6c0;
-  --primary: #7452e8;
-  --primary-strong: #8b6cf5;
-  --primary-soft: rgba(126, 94, 245, .22);
-  --primary-text: #bba9ff;
-  --accent: #2fdc9c;
+  --bg: #0b0f0e;
+  --surface: #131918;
+  --card: #131918;
+  --surface-2: #1f2725;
+  --border: #232c2a;
+  --text: #f1f4f0;
+  --muted: #94a19c;
+  --primary: #7a5cf0;
+  --primary-strong: #8a5bff;
+  --primary-soft: rgba(138, 91, 255, .20);
+  --primary-text: #c3b5ff;
+  --accent: #35dba0;
   --accent-text: #03251a;
-  --income: #3fe0a6;
-  --income-soft: rgba(47, 220, 156, .15);
-  --expense: #ff8396;
-  --expense-soft: rgba(255, 96, 122, .16);
+  --income: #4be0ab;
+  --income-soft: rgba(53, 219, 160, .15);
+  --expense: #ff8c9b;
+  --expense-soft: rgba(255, 140, 155, .15);
   --warning: #ffc24d;
   --warning-fill: #ffc24d;
-  --chart-income: #17a877;
-  --chart-expense: #8b6cf5;
-  --chart-saving: #c98a10;
+  --chart-income: #35dba0;
+  --chart-expense: #8a5bff;
+  --chart-saving: #ffc24d;
   --switch: #1fb584;
-  --barra: #141627;
+  --barra: #131918;
   --tinte-mezcla: white;
   --tinte-parte: 62%;
+  --hero: #131918;
 }
 
 * { box-sizing: border-box; }
@@ -79,23 +77,10 @@ html, body, #root { min-height: 100%; margin: 0; }
 body {
   min-width: 320px;
   color: var(--text);
-  font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-}
-/* La luz de las esquinas queda fija: no se mueve ni se repinta al deslizar. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(70% 45% at 0% 0%, var(--luz-1), transparent 70%),
-    radial-gradient(65% 42% at 100% 34%, var(--luz-2), transparent 70%),
-    radial-gradient(80% 40% at 12% 100%, var(--luz-1), transparent 72%),
-    var(--bg);
 }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
@@ -114,33 +99,15 @@ select option { background: var(--surface); color: var(--text); }
 .tarjeta {
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 var(--brillo), var(--sombra);
 }
 
-/* El cuadro principal de cada pantalla: del verde al morado, con ondas. */
+/* El cuadro principal de cada pantalla: oscuro y liso en los dos temas, con el texto en blanco. */
 .hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 28px;
+  border-radius: 14px;
   color: #fff;
-  background: linear-gradient(125deg, #0d5f4b 0%, #17395c 46%, #4a2fae 100%);
-  border: 1px solid rgba(255, 255, 255, .14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 24px 50px -30px rgba(74, 47, 174, .9);
+  background: var(--hero);
+  border: 1px solid var(--border);
 }
-.ondas {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 72%;
-  z-index: -1;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 8%, #000 70%);
-  mask-image: linear-gradient(to right, transparent 8%, #000 70%);
-}
-.ondas svg { position: absolute; bottom: 0; left: 0; width: 200%; height: 100%; }
-.ondas svg:nth-child(1) { animation: onda 22s linear infinite; }
-.ondas svg:nth-child(2) { animation: onda 15s linear infinite reverse; }
-@keyframes onda { to { transform: translateX(-50%); } }
 
 /* Un color de categoría como ícono: el fondo suave y el trazo legible en los dos temas. */
 .tinte {
@@ -157,13 +124,25 @@ select option { background: var(--surface); color: var(--text); }
 .aparecen > *:nth-child(n + 6) { animation-delay: .25s; }
 @keyframes aparece { from { opacity: 0; transform: translateY(14px); } }
 
+/* El dibujo de Inicio: la letra acompaña el tamaño del dibujo. */
+.prisma-inicio { container-type: inline-size; font-size: clamp(14.5px, 4.36cqw, 19px); }
+.prisma-inicio > p { font-size: clamp(14.5px, 4.36cqw, 19px); }
+.prisma-inicio > p.text-sm { font-size: 14px; }
+.prisma-inicio > p.text-base { font-size: 16px; }
+.asoma { animation: asoma .35s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes asoma { from { opacity: 0; transform: translateY(6px); } }
+
 .hoja { animation: hoja .34s cubic-bezier(.2, .9, .25, 1); }
 .hoja-fondo { animation: fondo .2s ease-out; }
 @keyframes hoja { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fondo { from { opacity: 0; } }
 
-.crece-x { transform-origin: left; animation: crece-x .8s cubic-bezier(.2, .8, .2, 1) backwards; }
-.crece-y { transform-origin: bottom; animation: crece-y .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.crece-x { transform-origin: left; animation: crece-x .7s cubic-bezier(.2, .8, .2, 1) calc(var(--orden, 0) * 45ms) backwards; }
+.crece-y { transform-origin: bottom; animation: crece-y .7s cubic-bezier(.2, .8, .2, 1) calc(var(--orden, 0) * 45ms) backwards; }
+/* En Inicio, las barras crecen al llegar a su sección, y en la mitad del tiempo si se vuelve. */
+[data-vista="no"] .crece-x { animation: none; transform: scaleX(0); }
+[data-vista="no"] .crece-y { animation: none; transform: scaleY(0); }
+[data-vista="vuelve"] :is(.crece-x, .crece-y) { animation-duration: .35s; animation-delay: calc(var(--orden, 0) * 22ms); }
 @keyframes crece-x { from { transform: scaleX(0); } }
 @keyframes crece-y { from { transform: scaleY(0); } }
 
@@ -184,17 +163,22 @@ select option { background: var(--surface); color: var(--text); }
 @keyframes dona { from { transform: rotate(-150deg) scale(.86); opacity: 0; } }
 .barra-svg { transform-box: fill-box; transform-origin: bottom; animation: crece-y .7s cubic-bezier(.2, .8, .2, 1) backwards; }
 
-/* La cara del asistente: parpadea, mira a los costados cuando piensa y se alegra cuando venís bien. */
-.cara .ojos { transform-box: fill-box; transform-origin: center; animation: parpadea 5.2s infinite; }
-.cara .orbita { transform-origin: 32px 32px; opacity: 0; }
+/* Pris: parpadea, mira a los costados cuando piensa y se alegra cuando venís bien. Los colores de adentro dan una vuelta cada tanto y, mientras piensa, seguido. */
+.cara[data-grande] { animation: flota 3.8s ease-in-out infinite; }
+@keyframes flota { 50% { transform: translateY(-4.5%); } }
+.cara g { transform-origin: 0 0; }
+.cara .ojos { animation: parpadea 5.2s infinite; }
+.cara .colores { transform-origin: 180px 300px; animation: vuelta 16s cubic-bezier(.45, 0, .55, 1) infinite; }
 .cara[data-estado="piensa"] .ojos { animation: mira 1.5s ease-in-out infinite; }
-.cara[data-estado="piensa"] .orbita { opacity: 1; animation: gira 1.1s linear infinite; }
-.cara[data-estado="atento"] .ojos { animation: atiende 3.4s ease-in-out infinite; }
-.cara[data-estado="contento"] .ojos { animation: salta 3.8s ease-in-out infinite; }
+.cara[data-estado="piensa"] .colores { animation: gira 1.4s linear infinite; }
+.cara[data-te] .ojos, .cara[data-estado="duerme"] .ojos { animation: none; }
+.cara[data-te] .colores { animation-duration: 8s; }
+.cara[data-estado="atento"] .ojos { animation-duration: 3.4s; }
+.cara[data-estado="contento"] .ojos { animation: salta 5.2s ease-in-out infinite; }
 @keyframes parpadea { 0%, 43%, 47%, 94%, 98%, 100% { transform: scaleY(1); } 45%, 96% { transform: scaleY(.08); } }
-@keyframes mira { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
-@keyframes atiende { 0%, 55%, 100% { transform: none; } 62%, 74% { transform: translateY(-2.5px) scaleY(1.12); } 68% { transform: translateY(-1px); } }
-@keyframes salta { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-3px); } 86% { transform: translateY(1px); } }
+@keyframes mira { 0%, 100% { transform: translateX(-14px); } 50% { transform: translateX(14px); } }
+@keyframes salta { 0%, 90%, 100% { transform: none; } 94% { transform: translateY(-12px); } }
+@keyframes vuelta { 0%, 82% { transform: none; } 100% { transform: rotate(360deg); } }
 @keyframes gira { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {

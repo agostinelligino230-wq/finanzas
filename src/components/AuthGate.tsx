@@ -3,7 +3,9 @@ import type { Session, User } from "@supabase/supabase-js";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
+import { apagarAvisosAlSalir } from "../lib/avisosWeb";
 import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
+import { despedirEntrada, useEntradaCorta } from "../lib/entrada";
 import Bienvenida from "./Bienvenida";
 
 // cobro: el día de cobro de la persona (SIN_DIA = mes de calendario). setCobro: después de cambiarlo.
@@ -52,7 +54,7 @@ function Screen({ children }: { children: ReactNode }) {
       <div className="tarjeta w-full max-w-sm rounded-[28px] p-6">
         <div className="mb-6 flex items-center gap-3">
           <img src="/icon.svg" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
-          <div><p className="font-semibold">Finanzas Personales</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
+          <div><p className="font-semibold">Prismy</p><p className="text-sm text-[var(--muted)]">tu mes, más claro</p></div>
         </div>
         {children}
       </div>
@@ -80,6 +82,7 @@ function Feedback({ error, message }: { error: string; message: string }) {
 }
 
 function LoginForm() {
+  useEntradaCorta();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -157,6 +160,7 @@ function LoginForm() {
 }
 
 function NewPasswordForm({ onDone }: { onDone: () => void }) {
+  useEntradaCorta();
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
@@ -200,6 +204,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) {
+      despedirEntrada();
       setLoading(false);
       return;
     }
@@ -237,6 +242,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     clearCache();
+    await apagarAvisosAlSalir();
     await supabase?.auth.signOut();
   };
 

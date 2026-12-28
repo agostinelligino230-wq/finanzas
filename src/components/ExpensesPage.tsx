@@ -1,30 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import AddMovementSheet from "./AddMovementSheet";
-import { Barra, CategoryIcon, Card, Desplegable, ErrorBox, Hero, Numero, Sheet, Tabs } from "./ui";
+import { ErrorBox, Numero, Sheet } from "./ui";
 import { findCategory, useCategories } from "../lib/categories";
 import { dayLabel, monthLabel, money, shiftMonth, timeLabel, todayISO, usd } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
 import { compararConElAnterior } from "../../shared/comparar";
+import { repartir } from "../../shared/prisma";
+import { cuandoVence } from "../../shared/vence";
 import { yaSumadoDelResumen } from "../../shared/compras-tarjeta";
 import { cardMonthSummary, useCards, type CreditCard } from "../lib/cards";
 import StatementSources from "./StatementSources";
-import { countedFixedRows, upcomingReminders, useFixed, type FixedRowView } from "../lib/fixed";
+import { countedFixedRows, useFixed, type FixedRowView } from "../lib/fixed";
 import { PaySheet, ProviderIcon } from "./sheets";
 import { hasDetail, notaDelPago, useMovements, type MovementType } from "../lib/movements";
 import { usePayees } from "../lib/payees";
+import { useAvisoDePlata } from "../lib/plata";
 import { Origin, ReviewCard } from "./ReviewCard";
 import LocationPrompt from "./LocationPrompt";
 import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
 import MesAMes from "./MesAMes";
 import CargaSola from "./CargaSola";
-import AssistantCard from "./AssistantCard";
+import CategoriasDelMes from "./CategoriasDelMes";
+import Seccion, { TituloSeccion, VerMas } from "./Seccion";
+import { MetaEnInicio, PrisEnInicio } from "./AssistantCard";
+import { PrismaInicio } from "./PrismaInicio";
+import { despedirEntrada, useFase } from "../lib/entrada";
 import { analizar, publicarAnalisis, useInflacion, useLimites } from "../lib/asistente";
 import { useMetas } from "../lib/metas";
 
+const PENDIENTES = 4; // Cuántos pagos se ven antes de «Ver todos».
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
 
 export default function ExpensesPage() {
@@ -49,15 +57,17 @@ export default function ExpensesPage() {
   const available = income - expense;
   const cambio = useMemo(() => compararConElAnterior(movements, month, cobro), [movements, month, cobro]);
   const sinDatos = !loaded && all.length === 0; // La primera carga: nunca $ 0 antes de saberlo.
+  const fase = useFase();
+  const [todosLosPagos, setTodosLosPagos] = useState(false);
+  useEffect(() => { if (error && !loaded) despedirEntrada(); }, [error, loaded]);
   const ultimos = useMemo(() => [...monthItems].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, ULTIMOS), [monthItems]);
   // Lo que falta pagar del mes: gastos fijos y tarjetas sin marcar como pagados.
   const pendingFixed = countedFixedRows(fixed.rows, cardsData.statements, month).filter((row) => !row.paid && row.amount > 0);
-  // Los avisos de vencimiento se ven solo en el mes actual.
-  const reminders = month === currentCycle(cobro) ? upcomingReminders(fixed.rows, month, todayISO(), cobro) : [];
   const pendingCards = cardsData.cards.map((card) => ({ card, summary: cardMonthSummary(cardsData.items, cardsData.statements, card.id, month, cardsData.payments) })).filter((entry) => !entry.summary.payment && entry.summary.total > 0);
   const pendingTotal = pendingFixed.reduce((sum, row) => sum + row.amount, 0) + pendingCards.reduce((sum, entry) => sum + entry.summary.total, 0);
   // El asistente habla del mes en curso, no de los que ya cerraron.
   const { limites, ingreso: ingresoDeclarado } = useLimites(user.id);
+  useAvisoDePlata(user.id, movements, loaded, { cobro, ingreso: ingresoDeclarado });
   const { metas } = useMetas(user.id, all, cobro);
   const inflacion = useInflacion();
   const { cards, items: cardItems, statements, payments } = cardsData;
@@ -85,93 +95,94 @@ export default function ExpensesPage() {
       .sort((a, b) => b.total - a.total);
   }, [tabItems, categories, tab]);
 
+  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
+  const partes = useMemo(() => {
+    if (sinDatos) return null;
+    const map = new Map<string, number>();
+    monthItems.forEach((item) => { if (item.type === "gasto") map.set(item.category, (map.get(item.category) ?? 0) + item.amount); });
+    return repartir([...map.entries()].map(([id, total]) => ({ id, nombre: findCategory(categories, "gasto", id).name, total })), income);
+  }, [sinDatos, monthItems, categories, income]);
+
   const abierto = groups.find((group) => group.category.id === open);
-  const proximo = reminders[0];
+  const nombreDelMes = (id: string) => monthLabel(id).replace(/ de \d+$/, "").toLowerCase();
+  // El mes en curso se compara hasta hoy; uno cerrado, entero.
+  const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (month === currentCycle(cobro) ? " a esta altura" : "");
+  const enRojo = !sinDatos && available < 0;
+  const pagos = [
+    ...pendingFixed.map((row) => ({ id: row.item.id, icono: null, titulo: row.item.name, detalle: cuandoVence(month, row.item.dueDay, todayISO(), cobro) + (row.usd !== null ? " · " + usd(row.usd) : ""), monto: row.amount, pagar: () => setPaying({ kind: "fijo", row }) })),
+    ...pendingCards.map(({ card, summary }) => ({ id: card.id, icono: <ProviderIcon name={card.name} color={card.color} provider={card.provider} size={28} />, titulo: "Tarjeta " + card.name, detalle: card.dueDay ? cuandoVence(month, card.dueDay, todayISO(), cobro) : "", monto: summary.total, pagar: () => setPaying({ kind: "tarjeta", card, amount: summary.total }) })),
+  ];
   const changeMonth = (offset: number) => { setMonth(shiftMonth(month, offset)); setOpen(null); };
-  const flecha = "toca flex h-10 w-9 items-center justify-center rounded-full opacity-85 hover:bg-white/10";
-  const pagar = "min-h-10 rounded-full bg-[var(--primary-soft)] px-4 text-sm font-semibold text-[var(--primary-text)]";
+  const flecha = "toca flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-2)]";
 
   return (
-    <div className="aparecen mx-auto max-w-3xl space-y-3">
-      <Hero>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium opacity-85">Disponible</p>
-          <div className="-mr-1.5 flex items-center rounded-full bg-white/12 text-center ring-1 ring-white/10">
-            <button type="button" className={flecha} onClick={() => changeMonth(-1)} aria-label="Mes anterior"><ChevronLeft size={18} /></button>
-            <p className="text-[13px] font-semibold leading-tight">{monthLabel(month).replace(" de ", " ")}{cycleText(month, cobro) && <span className="block text-[11px] font-normal opacity-80">{cycleText(month, cobro)}</span>}</p>
-            <button type="button" className={flecha} onClick={() => changeMonth(1)} aria-label="Mes siguiente"><ChevronRight size={18} /></button>
+    <div className="inicio mx-auto max-w-[540px] px-1 pb-4 sm:px-0 xl:max-w-5xl">
+      <div className="xl:grid xl:grid-cols-2 xl:gap-x-16">
+        <div className="min-w-0">
+          <div className="-mt-2 flex items-center justify-center gap-1">
+            <button type="button" className={flecha} onClick={() => changeMonth(-1)} aria-label="Mes anterior"><ChevronLeft size={20} /></button>
+            <p className="min-w-[158px] text-center font-medium leading-6" aria-live="polite">{monthLabel(month)}{cycleText(month, cobro) && <span className="block text-xs font-normal leading-4 text-[var(--muted)]">{cycleText(month, cobro)}</span>}</p>
+            <button type="button" className={flecha} onClick={() => changeMonth(1)} aria-label="Mes siguiente"><ChevronRight size={20} /></button>
           </div>
-        </div>
-        {sinDatos ? <span className="cargando mt-3 block h-11 w-52" role="status" aria-label="Cargando tu disponible" /> : <p className="mt-2 text-[42px] font-bold leading-tight tracking-tight"><Numero value={available} style={{ color: available < 0 ? "#ffc2cb" : undefined }} /></p>}
-        <p className="mt-1 text-sm opacity-85">{available < 0 ? "Salió más de lo que entró" : "Lo que te queda de este mes"}</p>
-        {pending > 0 && <p className="mt-1 text-xs opacity-80">Incluye {money(pending)} que todavía no pagaste</p>}
-        {dollarTotal > 0 && <p className="mt-1 text-xs opacity-80">Incluye {usd(dollarTotal)} ≈ {money(dollarPesos)}</p>}
-      </Hero>
+          <div className="-mx-5 sm:-ml-6 sm:mr-0 sm:w-[468px]"><PrismaInicio partes={partes} entro={income} /></div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Flujo tipo="ingreso" monto={income} cambio={cambio.ingresos} contra={cambio.contra} cargando={sinDatos} onCargar={() => setAdding("ingreso")} />
-        <Flujo tipo="gasto" monto={expense} cambio={cambio.gastos} contra={cambio.contra} cargando={sinDatos} onCargar={() => setAdding("gasto")} />
+          <p className="mt-5 font-medium leading-6">{enRojo ? "Salió más de lo que entró" : "Te queda de este mes"}</p>
+          {sinDatos ? <span className="cargando mt-1 block h-14 w-60" role="status" aria-label="Cargando lo que te queda" />
+            : <p className="whitespace-nowrap font-semibold leading-[61px] tracking-[-0.035em]" style={{ fontSize: "min(58px, calc((100vw - 40px) / " + (money(available).length * 0.56).toFixed(2) + "))" }}><Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? "var(--expense)" : undefined }} /></p>}
+          {pending > 0 && <p className="text-sm text-[var(--muted)]">Incluye {money(pending)} que todavía no pagaste</p>}
+          {dollarTotal > 0 && <p className="text-sm text-[var(--muted)]">Tus ingresos incluyen {usd(dollarTotal)} ≈ {money(dollarPesos)}</p>}
+
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <Flujo titulo="Ingresos" color="var(--income)" monto={income} cambio={cambio.ingresos} contra={contra} cargando={sinDatos} />
+            <Flujo titulo="Gastos" color="var(--primary-text)" monto={expense} cambio={cambio.gastos} contra={contra} cargando={sinDatos} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            {(["ingreso", "gasto"] as const).map((tipo) => (
+              <button key={tipo} type="button" onClick={() => setAdding(tipo)} aria-label={tipo === "ingreso" ? "Cargar un ingreso" : "Cargar un gasto"} className="toca flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl font-semibold" style={tipo === "ingreso" ? { background: "var(--accent)", color: "var(--accent-text)" } : { background: "var(--primary)", color: "#fff" }}><Plus size={20} strokeWidth={2.4} />{tipo === "ingreso" ? "Ingreso" : "Gasto"}</button>
+            ))}
+          </div>
+          {error && <div className="mt-4"><ErrorBox message={error} /></div>}
+          <div className="mt-6 empty:hidden"><CargaSola userId={user.id} /></div>
+        </div>
+
+        <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">
+          {analisis && <PrisEnInicio analisis={analisis} />}
+          {analisis && <MetaEnInicio analisis={analisis} />}
+          <div className="space-y-3 empty:hidden">
+            <ReviewCard cerrada items={toReview} onConfirm={confirm} onRemove={remove} onReread={reread} onOpen={(item) => setDetail(item.id)} />
+            <StatementSources userId={user.id} onlyPending />
+          </div>
+          {pendingTotal > 0 && (
+            <Seccion>
+              <TituloSeccion title="Te falta pagar"><span className="text-[22px] font-semibold leading-7 tabular-nums tracking-[-0.02em]"><Numero value={pendingTotal} /></span></TituloSeccion>
+              <ul className="mt-2.5 border-y border-[var(--border)]">
+                {(todosLosPagos ? pagos : pagos.slice(0, PENDIENTES)).map((pago) => (
+                  <li key={pago.id} className="flex min-h-[60px] items-center gap-3 border-b border-[var(--border)] py-2 last:border-0">
+                    {pago.icono}
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{pago.titulo}</span>{pago.detalle && <span className="block truncate text-sm leading-[18px] text-[var(--muted)]">{pago.detalle}</span>}</span>
+                    <span className="font-medium tabular-nums">{money(pago.monto)}</span>
+                    <button type="button" onClick={pago.pagar} aria-label={"Pagar " + pago.titulo} className="toca -my-1.5 flex min-h-11 items-center"><span className="flex h-8 items-center rounded-lg bg-[var(--primary-soft)] px-3 text-[13px] font-semibold text-[var(--primary-text)]">Pagar</span></button>
+                  </li>
+                ))}
+              </ul>
+              {pagos.length > PENDIENTES && <button type="button" onClick={() => setTodosLosPagos(!todosLosPagos)} className={VerMas}>{todosLosPagos ? "Ver menos" : "Ver todos (" + pagos.length + ")"}</button>}
+              <p className="mt-3 text-sm text-[var(--muted)]">Si pagás todo, te quedan <strong className="tabular-nums" style={{ color: available - pendingTotal + yaDescontado < 0 ? "var(--expense)" : "var(--text)" }}>{money(available - pendingTotal + yaDescontado)}</strong>{yaDescontado > 0 && <span className="block">{money(yaDescontado)} de la tarjeta ya se descontaron, compra por compra.</span>}</p>
+            </Seccion>
+          )}
+        </div>
       </div>
 
-      <ErrorBox message={error} />
-
-      <CargaSola userId={user.id} />
-
-      {analisis && <AssistantCard analisis={analisis} />}
-
-      <ReviewCard cerrada items={toReview} onConfirm={confirm} onRemove={remove} onReread={reread} onOpen={(item) => setDetail(item.id)} />
-
-      <StatementSources userId={user.id} onlyPending />
-
-      {pendingTotal > 0 && (
-        <Desplegable icon={<CalendarClock size={20} className="shrink-0 text-[var(--primary-text)]" />} title={"Te falta pagar " + money(pendingTotal)} detail={proximo ? proximo.row.item.name + " vence " + (proximo.days === 0 ? "hoy" : proximo.days === 1 ? "mañana" : "en " + proximo.days + " días") : undefined}>
-          <div className="divide-y divide-[var(--border)]">
-            {pendingFixed.map((row) => (
-              <div key={row.item.id} className="flex items-center gap-3 py-2">
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.item.name}</span><span className="block text-xs text-[var(--muted)]">Vence el {row.item.dueDay}{row.usd !== null && " · " + usd(row.usd)}</span></span>
-                <span className="text-sm font-semibold tabular-nums">{money(row.amount)}</span>
-                <button type="button" onClick={() => setPaying({ kind: "fijo", row })} className={pagar}>Pagar</button>
-              </div>
-            ))}
-            {pendingCards.map(({ card, summary }) => (
-              <div key={card.id} className="flex items-center gap-3 py-2">
-                <ProviderIcon name={card.name} color={card.color} provider={card.provider} size={28} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">Tarjeta {card.name}</span>{card.dueDay && <span className="block text-xs text-[var(--muted)]">Vence el {card.dueDay}</span>}</span>
-                <span className="text-sm font-semibold tabular-nums">{money(summary.total)}</span>
-                <button type="button" onClick={() => setPaying({ kind: "tarjeta", card, amount: summary.total })} className={pagar}>Pagar</button>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 text-sm">Si pagás todo, te quedan <strong className="tabular-nums" style={{ color: available - pendingTotal + yaDescontado < 0 ? "var(--expense)" : undefined }}>{money(available - pendingTotal + yaDescontado)}</strong>.{yaDescontado > 0 && <span className="block text-xs text-[var(--muted)]">{money(yaDescontado)} de la tarjeta ya se descontaron, compra por compra.</span>}</p>
-        </Desplegable>
-      )}
-
-      <MesAMes movements={movements} month={month} cobro={cobro} />
-
-      <Card>
-        <Tabs suave value={tab} onChange={(value) => { setTab(value); setOpen(null); }} options={[{ value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }]} />
-        {groups.length === 0 ? <p className="py-8 text-center text-[var(--muted)]">{tab === "gasto" ? "Todavía no hay gastos este mes." : "Todavía no hay ingresos este mes."}</p> : (
-          <div key={tab} className="aparecen sin-barra -mx-4 mt-3 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 sm:-mx-5 sm:scroll-px-5 sm:px-5">
-            {groups.map(({ category, total }) => (
-              <button key={category.id} type="button" onClick={() => setOpen(category.id)} aria-label={category.name + ", " + money(total) + ". Ver los movimientos"} className="toca w-[118px] shrink-0 snap-start rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-left">
-                <CategoryIcon category={category} size={36} />
-                <span className="mt-2.5 block truncate text-[13px] text-[var(--muted)]">{category.name}</span>
-                <span className="mb-2 block truncate font-bold tabular-nums">{money(total)}</span>
-                <Barra parte={(total / tabTotal) * 100} color={category.color} />
-              </button>
-            ))}
-          </div>
-        )}
-      </Card>
+      <div className="mt-9 grid gap-9 empty:hidden xl:mt-14 xl:grid-cols-2 xl:gap-x-16">
+        <MesAMes movements={movements} month={month} cobro={cobro} />
+        <CategoriasDelMes grupos={groups} tab={tab} onTab={(value) => { setTab(value); setOpen(null); }} onOpen={setOpen} mes={nombreDelMes(month)} />
+      </div>
 
       {ultimos.length > 0 && (
-        <Card className="!pb-1">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-bold">Últimos movimientos</h2>
-            <Link to="/movimientos" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-[var(--primary-text)]">Ver todos<ChevronRight size={16} /></Link>
-          </div>
-          <div className="divide-y divide-[var(--border)]">{ultimos.map((item) => <MovementRow key={item.id} item={item} categories={categories} payees={payees.payees} onOpen={() => setDetail(item.id)} />)}</div>
-        </Card>
+        <Seccion className="mt-9 xl:mt-14">
+          <TituloSeccion title="Últimos movimientos" />
+          <div className="mt-2.5 divide-y divide-[var(--border)] border-t border-[var(--border)]">{ultimos.map((item) => <MovementRow key={item.id} item={item} categories={categories} payees={payees.payees} onOpen={() => setDetail(item.id)} />)}</div>
+          <Link to="/movimientos" className={VerMas}>Ver todos los movimientos</Link>
+        </Seccion>
       )}
 
       {abierto && (
@@ -196,26 +207,19 @@ export default function ExpensesPage() {
       {paying?.kind === "fijo" && <PaySheet title={paying.row.item.name} month={month} suggested={paying.row.amount} onConfirm={async (amount, addToExpenses) => { const ok = await fixed.pay(paying.row, amount, addToExpenses); if (ok) reload(); return ok; }} onClose={() => setPaying(null)} />}
       {paying?.kind === "tarjeta" && <PaySheet provider={paying.card.provider} title={"tarjeta " + paying.card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={paying.amount} onConfirm={async (amount, addToExpenses) => { const ok = await cardsData.payCard(paying.card, month, amount, addToExpenses); if (ok) reload(); return ok; }} onClose={() => setPaying(null)} />}
       {openItem && <MovementDetail key={openItem.id} item={openItem} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
-      <LocationPrompt userId={user.id} movements={movements} onSave={setPlace} />
+      {fase === "lista" && <LocationPrompt userId={user.id} movements={movements} onSave={setPlace} />}
       <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} categories={categories} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
     </div>
   );
 }
 
-// Lo que entró o lo que salió, cuánto cambió contra el mes anterior a la misma altura, y el botón para cargar a mano.
-function Flujo({ tipo, monto, cambio, contra, cargando, onCargar }: { tipo: MovementType; monto: number; cambio: number | null; contra: string; cargando: boolean; onCargar: () => void }) {
-  const entra = tipo === "ingreso";
-  const Icon = entra ? ArrowDownLeft : ArrowUpRight;
-  const bien = cambio !== null && (cambio > 0) === entra;
+// Lo que entró o lo que salió, y cuánto cambió contra el mes anterior. Siempre en gris: gastar más no se marca en rojo.
+function Flujo({ titulo, color, monto, cambio, contra, cargando }: { titulo: string; color: string; monto: number; cambio: number | null; contra: string; cargando: boolean }) {
   return (
-    <section className="tarjeta rounded-3xl p-3.5">
-      <div className="flex items-center justify-between">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: entra ? "var(--income-soft)" : "var(--primary-soft)", color: entra ? "var(--income)" : "var(--primary-text)" }}><Icon size={19} strokeWidth={2.3} /></span>
-        <button type="button" onClick={onCargar} aria-label={entra ? "Cargar un ingreso" : "Cargar un gasto"} className="toca -my-1 flex min-h-11 items-center"><span className="flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-bold" style={entra ? { background: "var(--accent)", color: "var(--accent-text)" } : { background: "var(--primary)", color: "#fff" }}><Plus size={15} strokeWidth={2.8} />Cargar</span></button>
-      </div>
-      <h2 className="mt-2 text-sm text-[var(--muted)]">{entra ? "Ingresos" : "Gastos"}</h2>
-      {cargando ? <span className="cargando mt-1 block h-6 w-24" /> : <p className="truncate text-xl font-bold tracking-tight"><Numero value={monto} /></p>}
-      <p className="mt-0.5 h-4 text-xs text-[var(--muted)]">{cambio !== null && <><span className="font-semibold" style={{ color: bien ? "var(--income)" : "var(--expense)" }}>{cambio > 0 ? "↑" : "↓"} {Math.abs(cambio)} %</span> vs. {contra}<span className="sr-only"> a esta altura del mes</span></>}</p>
-    </section>
+    <div className="min-w-0">
+      <h2 className="text-sm text-[var(--muted)]">{titulo}</h2>
+      {cargando ? <span className="cargando mt-1 block h-5 w-24" /> : <p className="truncate text-lg font-semibold leading-6 tabular-nums" style={{ color }}><Numero value={monto} /></p>}
+      {!cargando && cambio !== null && <p className="mt-0.5 text-sm text-[var(--muted)]">{Math.abs(cambio)} % {cambio > 0 ? "más" : "menos"} {contra}</p>}
+    </div>
   );
 }

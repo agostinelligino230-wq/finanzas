@@ -25,7 +25,7 @@ function Suggestions({ userId }: { userId: string }) {
       <ErrorBox message={error} onRetry={reload} />
       {!loaded ? (error ? null : <Loading label="Mirando tus movimientos…" />) : (
         <>
-          {ingresoBase === 0 ? <Card><T style={{ lineHeight: 21 }}>Todavía no sé cuál es tu ingreso mensual. Indicalo en el Asistente y comparo tus gastos con la guía.</T></Card> : null}
+          {ingresoBase === 0 ? <Card><T style={{ lineHeight: 21 }}>Todavía no sé cuál es tu ingreso mensual. Contámelo en la pestaña Pris y comparo tus gastos con la guía.</T></Card> : null}
           {consejos.length > 0 ? (
             <Card style={{ gap: 8 }}>
               <T variant="subtitle">Lo que más te conviene mirar</T>

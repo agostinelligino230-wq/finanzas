@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { notaDelPago } from "../../../shared/compras-tarjeta";

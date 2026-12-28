@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { currentMonthISO, money, monthLabel, parseAmount, shiftMonth } from "../../../shared/format";
 import { installmentNumber, type CardItem, type CardItemKind, type CreditCard } from "../../../shared/tarjetas";

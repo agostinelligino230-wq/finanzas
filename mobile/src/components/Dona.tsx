@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Texto";
 import Svg, { Circle } from "react-native-svg";
 import { MAX_ARCOS, arcos } from "../../../shared/anillo";
 import { findCategory, type Category } from "../../../shared/categorias";
@@ -88,7 +89,7 @@ export function Dona({ meses, month, onMonth, categories }: { meses: Reparto[]; 
             const active = elegida === row.category.id;
             return (
               <Pressable key={row.category.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setElegida(active ? null : row.category.id)}
-                style={[styles.row, { minHeight: 54, paddingHorizontal: 8, borderRadius: 16, backgroundColor: active ? colors.surface2 : "transparent" }]}>
+                style={[styles.row, { minHeight: 54, paddingHorizontal: 8, borderRadius: 12, backgroundColor: active ? colors.surface2 : "transparent" }]}>
                 <CategoryIcon category={row.category} size={36} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T numberOfLines={1} style={{ fontWeight: "600" }}>{row.category.name}</T>

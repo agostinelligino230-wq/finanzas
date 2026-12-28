@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import type { Goal } from "../../../shared/ahorro";
 import { money, todayISO } from "../../../shared/format";
@@ -56,7 +57,7 @@ function Metas({ userId }: { userId: string }) {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Encabezado title="Metas" onBack={() => (router.canGoBack() ? router.back() : router.replace("/mas"))} />
+      <Encabezado title="Metas" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ErrorBox message={error} onRetry={reload} />
       {!loaded ? (error ? null : <Loading label="Cargando tus metas…" />) : (
         <>
@@ -108,7 +109,7 @@ function MetaCard({ estado, month, onSeparar, onAceptar, onEditar }: { estado: E
       {completa ? null
         : !goal.plan ? <Button label="Armar un plan" variant="soft" onPress={onEditar} />
         : nuevo ? (
-          <View style={{ gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface2 }}>
+          <View style={{ gap: 12, padding: 16, borderRadius: 12, backgroundColor: colors.surface2 }}>
             <T style={{ fontSize: 14, lineHeight: 20 }}>{nuevo.due === goal.plan.due ? "Para llegar en " + mesEnTexto(nuevo.due) + ", ahora son " + money(nuevo.monthly) + " por mes." : "Llegó la fecha. Con " + money(nuevo.monthly) + " por mes llegás en " + mesEnTexto(nuevo.due) + "."}</T>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button label="Aceptar" busy={busy} onPress={() => run(() => onAceptar(nuevo))} style={{ flex: 1 }} />
@@ -117,7 +118,7 @@ function MetaCard({ estado, month, onSeparar, onAceptar, onEditar }: { estado: E
           </View>
         ) : month < goal.plan.from ? <T variant="small" style={{ fontSize: 14, lineHeight: 20 }}>Arranca en {mesEnTexto(goal.plan.from)}, con {money(goal.plan.monthly)} por mes.</T>
         : falta > 0 ? (
-          <View style={[styles.row, { gap: 12, paddingVertical: 10, paddingRight: 10, paddingLeft: 16, borderRadius: 16, backgroundColor: colors.surface2 }]}>
+          <View style={[styles.row, { gap: 12, paddingVertical: 10, paddingRight: 10, paddingLeft: 16, borderRadius: 12, backgroundColor: colors.surface2 }]}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="small" style={{ fontSize: 13 }}>Este mes ahorrá</T>
               <T style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{money(falta)}{falta < goal.plan.monthly ? <Text style={{ fontSize: 13, fontWeight: "400", color: colors.muted }}> de {money(goal.plan.monthly)}</Text> : null}</T>

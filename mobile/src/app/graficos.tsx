@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import { money, shiftMonth } from "../../../shared/format";
 import { currentCycle, inCycle } from "../../../shared/cobro";
@@ -54,7 +55,7 @@ function Graficos({ userId }: { userId: string }) {
 
   return (
     <Screen refreshing={data.refreshing} onRefresh={data.reload}>
-      <Encabezado title="Gráficos" onBack={() => (router.canGoBack() ? router.back() : router.replace("/mas"))} />
+      <Encabezado title="Gráficos" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ErrorBox message={data.error} onRetry={data.reload} />
       {!data.loaded ? (data.error ? null : <Loading label="Cargando tus movimientos…" />) : (
         <>

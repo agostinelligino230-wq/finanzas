@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { unlocated, type Movement } from "../../../shared/movimientos";
 import type { NearbyPlace } from "../../../shared/mapa";
 import { useMovements } from "../lib/movements";
 import { usePayees } from "../lib/payees";
+import { useFase } from "../lib/entrada";
 import { useColors } from "../lib/theme";
 import { descartados, descartar, lugaresCerca, marcarPreguntado, pedirPermiso, posicionActual, tienePermiso, useUbicacion, yaPreguntado } from "../lib/ubicacion";
+import { confirmAction } from "./fixedUi";
 import { Icon } from "./Icon";
+import { toast } from "./Toast";
 import { Button, Card, Field, T, styles } from "./ui";
 
 type Sugerencia = { item: Movement; lat: number; lng: number; lugares: NearbyPlace[]; direccion: string };
@@ -17,6 +20,7 @@ export function UbicacionAlAbrir({ userId }: { userId: string }) {
   const { cargada, prendida } = useUbicacion(userId);
   const { all, setPlace } = useMovements(userId);
   const { savePayee } = usePayees(userId);
+  const fase = useFase();
   const [explicar, setExplicar] = useState(false);
   const [permiso, setPermiso] = useState(false);
   const [sugerencia, setSugerencia] = useState<Sugerencia | null>(null);
@@ -70,7 +74,8 @@ export function UbicacionAlAbrir({ userId }: { userId: string }) {
   const principal = sugerencia?.lugares[0];
   return (
     <>
-      <Modal visible={explicar} animationType="slide" onRequestClose={() => responder(false)}>
+      {/* Espera a que termine la entrada: si no, la taparía. */}
+      <Modal visible={explicar && fase === "lista"} animationType="slide" onRequestClose={() => responder(false)}>
         <ExplicarPermiso onResponder={responder} />
       </Modal>
       {sugerencia ? (
@@ -113,9 +118,33 @@ function ExplicarPermiso({ onResponder }: { onResponder: (quiere: boolean) => vo
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center", alignSelf: "center" }}><Icon name="MapPin" size={32} color={colors.primaryText} /></View>
       <T variant="title" style={{ textAlign: "center" }}>¿Dónde hiciste cada gasto?</T>
       <T style={{ textAlign: "center" }}>Guardamos dónde hiciste cada gasto para que sepas qué fue. Solo mientras usás la app, y lo ves únicamente vos.</T>
-      <T variant="small" style={{ textAlign: "center" }}>Podés apagarlo o borrar todo cuando quieras en Más. Si decís que no, la app sigue funcionando igual.</T>
+      <T variant="small" style={{ textAlign: "center" }}>Podés apagarlo o borrar todo cuando quieras en tu perfil. Si decís que no, la app sigue funcionando igual.</T>
       <Button label="Permitir ubicación" onPress={() => onResponder(true)} />
       <Button label="Ahora no" variant="ghost" onPress={() => onResponder(false)} />
     </SafeAreaView>
+  );
+}
+
+// En tu perfil: prender o apagar, y borrar todo.
+export function AjustesDeUbicacion({ userId }: { userId: string }) {
+  const colors = useColors();
+  const { prendida, setPrendida, borrarTodo } = useUbicacion(userId);
+  const { reload } = useMovements(userId);
+  const change = async (value: boolean) => {
+    if (!(await setPrendida(value))) { toast("No se pudo guardar. Revisá tu conexión."); return; }
+    if (value && !(await tienePermiso())) await pedirPermiso();
+  };
+  const forget = () => confirmAction("¿Borrar todas las ubicaciones?", "Se borran de todos tus movimientos. No se puede deshacer.", "Borrar", async () => {
+    if (await borrarTodo()) { await reload(); toast("Listo: se borraron las ubicaciones.", { ok: true }); }
+    else toast("No se pudieron borrar. Revisá tu conexión.");
+  });
+  return (
+    <Card style={{ gap: 8 }}>
+      <View style={[styles.row, { minHeight: 48 }]}>
+        <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>Guardar dónde hice cada gasto</T><T variant="small">Queda solo en el movimiento y lo ves solamente vos.</T></View>
+        <Switch value={prendida} onValueChange={change} trackColor={{ true: colors.income, false: colors.border }} accessibilityLabel="Guardar dónde hice cada gasto" />
+      </View>
+      <Button label="Borrar todas las ubicaciones" variant="secondary" onPress={forget} />
+    </Card>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
+import { Text } from "./Texto";
 import { router } from "expo-router";
 import { dayLabel, diaCorto, money, timeLabel, usd } from "../../../shared/format";
 import { findCategory, type Category } from "../../../shared/categorias";

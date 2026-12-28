@@ -1,4 +1,4 @@
-# Finanzas Personales
+# Prismy
 
 App de finanzas personales para Argentina: carga tus movimientos sola (mails y notificaciones de bancos y billeteras), los ordena por mes o de cobro a cobro, y te dice cómo venís.
 
@@ -66,6 +66,16 @@ Todo se dice en totales del mes, nunca por día.
 - **Límites y sugerencias:** salen de los ingresos y gastos reales. Un límite puesto a mano manda sobre el automático.
 - **Inflación:** los promedios de otros meses se pasan a precios de hoy con el índice del INDEC (`shared/inflacion.ts`). Sin ese dato, se compara sin ajustar.
 
+## Alertas en el celular
+
+Se prenden con «Avisarme en el celular», en Asistente. Avisan si la persona gasta de más, cuando entra un movimiento por mail y antes de un vencimiento.
+
+- **iPhone:** funcionan desde la web agregada a la pantalla de inicio (iOS 16.4 o más nuevo). Hay que abrirla desde ese ícono.
+- **Android y computadora:** funcionan desde el navegador.
+- **App instalada:** salen por Expo.
+
+En la web no hay que configurar nada: `avisos-web` crea sola la clave que firma los avisos y la guarda en `web_push_key`, que solo lee el servidor. No hay que borrarla: las alertas que ya están prendidas dejarían de llegar hasta que cada persona las prenda otra vez. Los avisos viajan cifrados (`_shared/webpush.ts`) y los recibe `public/avisos-sw.js`.
+
 ## Conectar Gmail y Mercado Pago
 
 Al volver de Google o Mercado Pago el permiso queda pendiente. La app lo confirma sola con un código y la sesión abierta, y el servidor lo guarda únicamente si es la misma persona que empezó (`supabase/functions/_shared/conexion.ts`). Así, pasarle el enlace a otro no sirve para leer su cuenta. Si la web se usa desde otro dominio, hay que sumarlo al secreto `APP_ORIGENES`.
@@ -78,7 +88,14 @@ Se prende una sola vez: crear un token en Supabase (Account → Access Tokens) y
 
 Las migraciones nuevas se llaman `NNN_nombre.sql` y no llevan `begin` ni `commit`: cada una entra completa o no entra. La primera vez se dan por hechas la 001 a la 015.
 
-La app del celular no se actualiza sola: necesita un build nuevo.
+La app del celular no se actualiza sola: necesita un build nuevo. Se arma en la nube de Expo, desde `mobile/` y con la sesión iniciada:
+
+```bash
+npm ci
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Devuelve un enlace para instalar el APK. Las claves públicas (`EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`) están cargadas en el entorno `preview` de Expo, y la firma de Android también vive ahí: si se pierde, los celulares tienen que desinstalar la app para poder actualizarla.
 
 ## Integración continua
 

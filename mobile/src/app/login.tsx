@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { useEntradaCorta } from "../lib/entrada";
 import { supabase } from "../lib/supabase";
 import { useColors } from "../lib/theme";
 import { Icon } from "../components/Icon";
@@ -10,6 +11,7 @@ import { Button, Card, ErrorBox, Field, Notice, Screen, T } from "../components/
 type Mode = "login" | "register" | "forgot";
 
 export default function Login() {
+  useEntradaCorta();
   const auth = useAuth();
   const colors = useColors();
   const [mode, setMode] = useState<Mode>("login");
@@ -58,7 +60,7 @@ export default function Login() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24, marginBottom: 8 }}>
           <Image source={require("../../assets/icon.png")} style={{ width: 48, height: 48, borderRadius: 12 }} accessibilityIgnoresInvertColors />
           <View>
-            <T variant="subtitle">Finanzas Personales</T>
+            <T variant="subtitle">Prismy</T>
             <T variant="small">tu mes, más claro</T>
           </View>
         </View>

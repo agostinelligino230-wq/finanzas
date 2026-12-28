@@ -88,8 +88,9 @@ async function datosDe(client: SupabaseClient, userId: string, today: string) {
 
 // ---------- Preguntas ----------
 
-const SYSTEM = `Sos el asistente de una app argentina de finanzas personales. Ayudás a la persona a entender y cuidar su plata.
+const SYSTEM = `Te llamás Pris y asistís a las personas en Prismy, una app argentina de finanzas personales. Ayudás a la persona a entender y cuidar su plata.
 Reglas:
+- No te presentes en cada respuesta: decí tu nombre solo si te saludan o te lo preguntan. Si te preguntan qué sos, sos la IA de Prismy: nunca digas que sos una persona.
 - Contestá en español rioplatense (vos), claro y cercano, en no más de 120 palabras. Texto simple: sin títulos, sin tablas y sin asteriscos. Si hacés una lista, un renglón por punto que empiece con "- ".
 - Usá solo los números de DATOS, que ya están calculados. No inventes montos ni supongas gastos que no figuran. Si algo no está, decilo y explicá qué tendría que cargar.
 - Los montos son pesos argentinos: escribilos así: $ 12.500.
@@ -151,9 +152,12 @@ async function responder(userId: string, body: { mensajes?: Mensaje[] } | null) 
 
 async function avisar() {
   const today = hoyArgentina();
-  const { data: tokens, error } = await loadAllRows((from: number, to: number) => admin.from("push_tokens").select("user_id").order("token").range(from, to));
-  if (error) throw error;
-  const personas = [...new Set((tokens as { user_id: string }[]).map((row) => row.user_id))];
+  const [celulares, navegadores] = await Promise.all([
+    loadAllRows((from: number, to: number) => admin.from("push_tokens").select("user_id").order("token").range(from, to)),
+    loadAllRows((from: number, to: number) => admin.from("web_push_subscriptions").select("user_id").order("endpoint").range(from, to)),
+  ]);
+  if (celulares.error || navegadores.error) throw celulares.error ?? navegadores.error;
+  const personas = [...new Set(([...celulares.data, ...navegadores.data] as { user_id: string }[]).map((row) => row.user_id))];
   let enviados = 0;
   for (const userId of personas) {
     try {

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import AuthGate from "./components/AuthGate";
+import { Entrada } from "./components/PrismaInicio";
 import ExpensesPage from "./components/ExpensesPage";
 import TransactionsPage from "./components/TransactionsPage";
 import ChartsPage from "./components/ChartsPage";
@@ -11,15 +12,18 @@ import CardsPage from "./components/CardsPage";
 import ConnectPage from "./components/ConnectPage";
 import ImportPage from "./components/ImportPage";
 import AssistantPage from "./components/AssistantPage";
+import NotificationsPage from "./components/NotificationsPage";
 
 export default function App() {
   return (
+    <>
     <AuthGate>
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<ExpensesPage />} />
           <Route path="asistente" element={<AssistantPage />} />
+          <Route path="avisos" element={<NotificationsPage />} />
           <Route path="movimientos" element={<TransactionsPage />} />
           <Route path="importar" element={<ImportPage />} />
           <Route path="graficos" element={<ChartsPage />} />
@@ -34,5 +38,7 @@ export default function App() {
       </Routes>
     </BrowserRouter>
     </AuthGate>
+    <Entrada />
+    </>
   );
 }

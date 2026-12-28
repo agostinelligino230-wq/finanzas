@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../../components/Texto";
 import { router } from "expo-router";
 import { conPuntos, money, parseAmount } from "../../../../shared/format";
 import type { EstadoMeta } from "../../../../shared/metas";
 import { MAX_PREGUNTA, cortoDia, pasosParaLlegar, preguntar, preguntasPara, useAsistente, useCharla, type Alerta, type Analisis, type Mensaje, type Tono } from "../../lib/asistente";
 import { useAuth } from "../../lib/auth";
-import { activarAvisos, avisosDisponibles, useAvisos } from "../../lib/avisos";
 import { destinoDe } from "../../lib/destinos";
 import { radius, useColors } from "../../lib/theme";
 import { AhorroDelMes } from "../../components/AhorroDelMes";
@@ -14,7 +14,6 @@ import { Cara, GESTO } from "../../components/Cara";
 import { Hero } from "../../components/Fondo";
 import { Icon } from "../../components/Icon";
 import { Cabecera } from "../../components/Perfil";
-import { toast } from "../../components/Toast";
 import { Barra, Button, Card, CategoryIcon, Desplegable, ErrorBox, Field, IconButton, Loading, Monto, Numero, Renglon, Screen, T, styles } from "../../components/ui";
 
 const TONO: Record<Tono, string> = { mal: "CircleAlert", ojo: "CircleAlert", info: "Info", bien: "Check" };
@@ -24,8 +23,7 @@ export default function AssistantScreen() {
   const { session } = useAuth();
   const userId = session!.user.id;
   const colors = useColors();
-  const { analisis, loaded, error, refreshing, reload, ia, setIa, ingreso, guardarIngreso, avisos, setAvisos } = useAsistente(userId);
-  const celular = useAvisos();
+  const { analisis, loaded, error, refreshing, reload, ia, setIa, ingreso, guardarIngreso } = useAsistente(userId);
   const [todos, setTodos] = useState(false);
   const [editando, setEditando] = useState(false);
   const [guia, setGuia] = useState(false);
@@ -34,19 +32,9 @@ export default function AssistantScreen() {
   const conLimite = analisis.categorias.filter((entry) => entry.limite !== null);
   const meta = metaEnCurso(analisis);
 
-  // Para que lleguen hacen falta las dos cosas: el permiso de este celular y que el asistente avise.
-  const cambiarAvisos = async (on: boolean) => {
-    if (on && !celular.activos) {
-      const problema = await activarAvisos();
-      await celular.refresh();
-      if (problema) { toast(problema); return; }
-    }
-    await setAvisos(on);
-  };
-
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Cabecera title="Asistente" />
+      <Cabecera title="Pris" />
       <ErrorBox message={error} onRetry={reload} />
       {!loaded ? (error ? null : <Loading label="Mirando tus movimientos…" />) : (
         <>
@@ -101,12 +89,7 @@ export default function AssistantScreen() {
             </Desplegable>
           ) : null}
 
-          {avisosDisponibles ? (
-            <Card style={{ paddingVertical: 4 }}>
-              <Renglon first icon="BellRing" title="Avisarme en el celular" detail="Si gastás de más, si entra algo extra y para cumplir tu meta. Uno por día como mucho."
-                right={<Switch value={avisos && Boolean(celular.activos)} onValueChange={cambiarAvisos} trackColor={{ true: colors.income, false: colors.border }} accessibilityLabel="Avisarme en el celular" />} />
-            </Card>
-          ) : null}
+          <Card style={{ paddingVertical: 4 }}><Renglon first icon="Bell" title="Notificaciones" detail="Qué te avisamos y cómo prenderlas" onPress={() => router.push("/avisos")} /></Card>
         </>
       )}
     </Screen>
@@ -137,12 +120,12 @@ function Resumen({ analisis, onIngreso }: { analisis: Analisis; onIngreso: () =>
   const colors = useColors();
   const { limite, gastado, agendado, queda } = analisis;
   const parte = limite ? Math.min(100, ((gastado + agendado) / limite) * 100) : 0;
-  const barra = analisis.estado === "mucho" ? "#ff8396" : analisis.estado === "atencion" ? "#ffc24d" : "#3fe0a6";
+  const barra = analisis.estado === "mucho" ? "#ff8c9b" : analisis.estado === "atencion" ? "#ffc24d" : "#4be0ab";
   return (
     <Hero style={{ gap: 10 }}>
-      <View style={[styles.row, { marginLeft: -4 }]}>
-        <Cara size={58} gesto={GESTO[analisis.estado]} />
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.heroText, fontSize: 22, lineHeight: 27, fontWeight: "700", letterSpacing: -0.4 }}>{analisis.titulo}</Text>
+      <View style={[styles.row, { gap: 14, marginLeft: -6, marginBottom: 6 }]}>
+        <Cara size={96} gesto={GESTO[analisis.estado]} />
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.heroText, fontSize: 26, lineHeight: 31, fontWeight: "600", letterSpacing: -0.6 }}>{analisis.titulo}</Text>
       </View>
       {limite !== null && (queda ?? 0) > 0 ? (
         <View>
@@ -223,7 +206,7 @@ function Chat({ userId, preguntas, ia, onToggle }: { userId: string; preguntas: 
 
   return (
     <Card style={{ gap: 12 }}>
-      <View style={[styles.row, { gap: 10 }]}><Cara size={36} gesto={busy ? "piensa" : "tranquilo"} /><T variant="subtitle" style={{ flex: 1 }}>{ia ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</T></View>
+      <View style={[styles.row, { gap: 10 }]}><Cara size={36} /><T variant="subtitle" style={{ flex: 1 }}>{ia ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</T></View>
       {!ia ? (
         <>
           <T variant="small" style={{ fontSize: 14, lineHeight: 20 }}>Te ayuda a organizar tus gastos, llegar a fin de mes y cumplir tus metas, a partir de tus propios números.</T>
@@ -237,7 +220,7 @@ function Chat({ userId, preguntas, ia, onToggle }: { userId: string; preguntas: 
               <Text style={{ fontSize: 15, lineHeight: 22, color: item.rol === "persona" ? "#ffffff" : colors.text }}>{limpio(item.texto)}</Text>
             </View>
           ))}
-          {busy ? <T variant="small">Mirando tus números…</T> : null}
+          {busy ? <View style={[styles.row, { gap: 12 }]}><Cara size={108} gesto="piensa" /><T style={{ flex: 1, fontSize: 15 }} color={colors.muted}>Mirando tus números…</T></View> : null}
           {mensajes.length === 0 ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {preguntas.map((question) => (
