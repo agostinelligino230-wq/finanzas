@@ -113,7 +113,7 @@ function Accounts({ userId }: { userId: string }) {
             <T variant="subtitle">Conectá tu Gmail</T>
             <T variant="small">Entrás con tu cuenta de Google, aceptás y listo. Los avisos de tus bancos y billeteras se cargan solos.</T>
             <Button label={gmail.busy ? "Abriendo Google…" : "Conectar con Google"} icon="Mail" onPress={connect} busy={gmail.busy} disabled={!gmail.loaded} />
-            <T variant="small">Como la app es nueva, Google puede mostrarte un aviso: tocá «Configuración avanzada» → «Ir a Finanzas Personales» y después «Continuar».</T>
+            <T variant="small">Como la app es nueva, Google avisa que todavía no la verificó. Para seguir, tocá el enlace «Ir a … supabase.co» y después «Continuar». Si no ves el enlace, tocá antes «Configuración avanzada».</T>
           </>
         )}
         <T variant="label">{link ? "Qué se carga solo" : "Qué se va a cargar solo"}</T>
