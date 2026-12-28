@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LUZ_DESCANSA, LUZ_DURA } from "../../shared/prisma";
 
 // Si la persona pidió menos movimiento en su teléfono, los números aparecen directo.
 export const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,4 +43,25 @@ export function useViaje(destino: number[], clave: string, ms = 650) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, ms]);
   return shown;
+}
+
+// La luz que recorre el dibujo de Inicio: los segundos que lleva la pasada, o null mientras descansa.
+export function useLuz(activa: boolean) {
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => {
+    if (!activa || quieto()) return;
+    let frame = 0, reloj: ReturnType<typeof setTimeout>;
+    const pasada = () => {
+      const inicio = Date.now();
+      frame = requestAnimationFrame(function paso() {
+        const ahora = (Date.now() - inicio) / 1000;
+        if (ahora < LUZ_DURA) { setT(ahora); frame = requestAnimationFrame(paso); return; }
+        setT(null);
+        reloj = setTimeout(pasada, LUZ_DESCANSA * 1000);
+      });
+    };
+    reloj = setTimeout(pasada, 900);
+    return () => { cancelAnimationFrame(frame); clearTimeout(reloj); setT(null); };
+  }, [activa]);
+  return t;
 }

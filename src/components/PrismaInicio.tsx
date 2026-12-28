@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, textoPorcentaje, type Parte, type Tinta } from "../../shared/prisma";
+import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../shared/prisma";
 import { avanzarEntrada, leerEntrada, publicarInicio, useFase, usePartesDeEntrada } from "../lib/entrada";
 import { money } from "../lib/format";
-import { useViaje } from "../lib/movimiento";
+import { useLuz, useViaje } from "../lib/movimiento";
 
 const LUZ = "#fffbea";
 const enX = (valor: number) => (valor / LIENZO.ancho) * 100 + "%";
@@ -17,10 +17,38 @@ function Degrades({ id }: { id: string }) {
   );
 }
 
+// Un brillo que se mueve: blanco en el centro y nada en los bordes.
+const Brillo = ({ id, x, y = 0, ancho, fuerza }: { id: string; x: number; y?: number; ancho: number; fuerza: number }) => (
+  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={x - ancho} y1={y} x2={x + ancho} y2={y + (y ? ancho : 0)}><stop offset="0" stopColor="#fff" stopOpacity={0} /><stop offset=".5" stopColor="#fff" stopOpacity={fuerza} /><stop offset="1" stopColor="#fff" stopOpacity={0} /></linearGradient>
+);
+
+// Las cintas y el prisma. Cada tanto los recorre una luz: entra por el prisma y sale por los colores.
+function Dibujo({ trazos, vivo }: { trazos: { tinta: Tinta; d: string }[]; vivo: boolean }) {
+  const id = useId();
+  const t = useLuz(vivo);
+  const luz = t === null ? null : luzEn(t);
+  const visibles = trazos.map(({ tinta, d }, lugar) => ({ tinta, d, lugar })).filter(({ d }) => d);
+  return (
+    <svg viewBox={`0 0 ${LIENZO.ancho} ${LIENZO.alto}`} className="block w-full">
+      <defs>
+        <Degrades id={id} />
+        {luz && <Brillo id={id + "bp"} x={luz.prisma} y={200} ancho={LUZ_ANCHO.prisma} fuerza={0.42} />}
+        {luz && visibles.map(({ tinta, lugar }) => <Brillo key={tinta} id={id + "b" + lugar} x={luz.cintas[lugar]!} ancho={LUZ_ANCHO.cinta} fuerza={0.62} />)}
+      </defs>
+      {visibles.map(({ tinta, d }) => <path key={tinta} d={d} fill={`url(#${id}${tinta})`} />)}
+      {luz && visibles.map(({ tinta, d, lugar }) => <path key={tinta} d={d} fill={`url(#${id}b${lugar})`} />)}
+      <g transform={`translate(${PRISMA_EN_CASA.x} ${PRISMA_EN_CASA.y}) scale(${PRISMA_EN_CASA.escala})`}>
+        <path d={TRAZO_PRISMA} fill={`url(#${id}prisma)`} />
+        {luz && <path d={TRAZO_PRISMA} fill={`url(#${id}bp)`} />}
+        <path d={TRAZO_SIGNO} fill="none" stroke="#fff" strokeWidth={25} strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
 // El dibujo de Inicio, con cada nombre y su porcentaje al lado de su cinta. partes: null mientras cargan los datos.
 // Tiene su propio margen de 20 a cada lado: el contenedor lo compensa por afuera.
 export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro: number }) {
-  const id = useId();
   const fase = useFase();
   const caja = useRef<HTMLDivElement>(null);
   const lista = partes ?? [];
@@ -34,14 +62,7 @@ export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro:
 
   return (
     <div ref={caja} className="prisma-inicio relative w-full" role="img" aria-label={partes === null ? "Cargando tu mes" : lista.length === 0 ? "Todavía no hay movimientos este mes" : (lista.some((parte) => parte.id === QUEDA) ? "De " + money(entro) + " que entraron: " : "De lo que gastaste: ") + leido}>
-      <svg viewBox={`0 0 ${LIENZO.ancho} ${LIENZO.alto}`} className="block w-full" style={{ opacity: fase === "lista" ? 1 : 0 }}>
-        <defs><Degrades id={id} /></defs>
-        {trazos.map(({ tinta, d }) => (d ? <path key={tinta} d={d} fill={`url(#${id}${tinta})`} /> : null))}
-        <g transform={`translate(${PRISMA_EN_CASA.x} ${PRISMA_EN_CASA.y}) scale(${PRISMA_EN_CASA.escala})`}>
-          <path d={TRAZO_PRISMA} fill={`url(#${id}prisma)`} />
-          <path d={TRAZO_SIGNO} fill="none" stroke="#fff" strokeWidth={25} strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      </svg>
+      <div style={{ opacity: fase === "lista" ? 1 : 0 }}><Dibujo trazos={trazos} vivo={fase === "lista" && lista.length > 0} /></div>
       {fase !== "entrando" && (
         <>
           {entro > 0 && <p className="asoma absolute top-0 text-sm leading-5 text-[var(--muted)]" style={{ left: enX(20) }}>Entraron<strong className="block text-[15px] tabular-nums text-[var(--text)] max-[360px]:text-[13px]">{money(entro)}</strong></p>}
@@ -59,11 +80,6 @@ export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro:
 
 const PACIENCIA = 4; // Segundos que espera los datos con el logo armado. Después se va y queda la carga normal de Inicio.
 const DESPEDIDA = 0.35;
-// Por dónde entra la luz y dónde toca al prisma, en las medidas del dibujo (cuadro() usa las mismas).
-const DESDE = { x: -40, y: 75 }, TOCA = { x: 119, y: 189 };
-const LARGO = Math.hypot(TOCA.x - DESDE.x, TOCA.y - DESDE.y);
-const RUMBO = { x: (DESDE.x - TOCA.x) / LARGO, y: (DESDE.y - TOCA.y) / LARGO };
-
 // La entrada: entra la luz, se prende el prisma, salen los colores y cada uno llega a su gasto. Va una sola vez y se saltea tocando.
 export function Entrada() {
   return useFase() === "lista" ? null : <Animacion />;
@@ -109,9 +125,8 @@ function Animacion() {
   const va = k * k * (3 - 2 * k);
   const x = portada.x + ((medida?.left ?? 0) - portada.x) * va, y = portada.y + ((medida?.top ?? 0) - portada.y) * va, s = portada.s + ((medida?.width ?? 0) / LIENZO.ancho - portada.s) * va;
   // En una pantalla ancha la luz viene desde el borde: se alarga hacia atrás todo lo que haga falta.
-  const extra = Math.max(0, portada.x / s0 + 60) / Math.abs(RUMBO.x) * (portada.x > 1 ? 1 : 0);
-  const atras = (px: number, py: number) => { const falta = extra * Math.max(0, Math.min(1, (TOCA.x - px) / (TOCA.x - DESDE.x))); return [px + RUMBO.x * falta, py + RUMBO.y * falta]; };
-  const [x1, y1] = atras(c.luz.x1, c.luz.y1), [x2, y2] = atras(c.luz.x2, c.luz.y2);
+  const extra = portada.x > 1 ? portada.x / s0 + 60 : 0;
+  const rayo = luzDesdeElBorde(c.luz, extra);
   const p = c.prisma;
   return (
     <button type="button" aria-label="Saltar la entrada" onClick={() => { saltar.current = true; }} className="fixed inset-0 z-[70] block w-full cursor-default overflow-hidden" style={{ opacity: 1 - sale }}>
@@ -119,11 +134,11 @@ function Animacion() {
       <svg className="absolute inset-0 h-full w-full" aria-hidden>
         <defs>
           <Degrades id={id} />
-          <linearGradient id={id + "luz"} gradientUnits="userSpaceOnUse" x1={DESDE.x + RUMBO.x * extra} y1={DESDE.y + RUMBO.y * extra} x2={TOCA.x} y2={TOCA.y}><stop offset="0" stopColor={LUZ} stopOpacity={extra ? 0 : 0.3} /><stop offset=".4" stopColor={LUZ} stopOpacity={extra ? 0.55 : 0.9} /><stop offset="1" stopColor={LUZ} /></linearGradient>
+          <linearGradient id={id + "luz"} gradientUnits="userSpaceOnUse" x1={LUZ_DESDE.x - extra} y1={LUZ_DESDE.y - extra * 0.72} x2={LUZ_TOCA.x} y2={LUZ_TOCA.y}><stop offset="0" stopColor={LUZ} stopOpacity={extra ? 0 : 0.3} /><stop offset=".4" stopColor={LUZ} stopOpacity={extra ? 0.55 : 0.9} /><stop offset="1" stopColor={LUZ} /></linearGradient>
           <linearGradient id={id + "halo"} gradientUnits="userSpaceOnUse" x1="67.4" y1="93" x2="11.6" y2="171"><stop offset="0" stopColor={LUZ} stopOpacity={0} /><stop offset=".5" stopColor={LUZ} stopOpacity={extra ? 0.26 : 0.42} /><stop offset="1" stopColor={LUZ} stopOpacity={0} /></linearGradient>
         </defs>
         <g transform={`translate(${x} ${y}) scale(${s})`}>
-          {c.luz.visible && <><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={`url(#${id}halo)`} strokeWidth={96} /><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={`url(#${id}luz)`} strokeWidth={28.5} strokeLinecap="round" /></>}
+          {c.luz.visible && <><line {...rayo} stroke={`url(#${id}halo)`} strokeWidth={96} /><line {...rayo} stroke={`url(#${id}luz)`} strokeWidth={28.5} strokeLinecap="round" /></>}
           {c.cintas.map(({ tinta, d }) => (d ? <path key={tinta} d={d} fill={`url(#${id}${tinta})`} /> : null))}
           <g transform={`translate(${p.x} ${p.y}) scale(${p.escala}) translate(178 300) scale(${p.golpe}) translate(-178 -300)`}>
             <path d={TRAZO_PRISMA} fill="#123b2d" />

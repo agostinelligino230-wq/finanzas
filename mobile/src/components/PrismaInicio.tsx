@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type ViewInstance } f
 import { usePathname } from "expo-router";
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from "react-native-svg";
 import { money } from "../../../shared/format";
-import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, textoPorcentaje, type Parte, type Tinta } from "../../../shared/prisma";
+import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../../shared/prisma";
 import { avanzarEntrada, despedirEntrada, leerEntrada, publicarInicio, saltearSiQuieto, useEntrada, useFase } from "../lib/entrada";
-import { useViaje } from "../lib/movimiento";
+import { useLuz, useViaje } from "../lib/movimiento";
 import { useColors } from "../lib/theme";
 import { Aparece, useIdSvg } from "./Fondo";
 import { Text } from "./Texto";
@@ -13,14 +13,47 @@ import { Text } from "./Texto";
 const NOCHE = "#070b0d";
 const LUZ = "#fffbea";
 
-function Degrades({ id }: { id: string }) {
+const anchoDelDibujo = (pantalla: number) => Math.min(pantalla, 468); // En una pantalla ancha no se agranda más.
+
+function Degrades({ id, extra = 0 }: { id: string; extra?: number }) {
   return (
     <Defs>
       <LinearGradient id={id + "prisma"} x1="120" y1="110" x2="260" y2="440" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#5cf0bd" /><Stop offset="1" stopColor="#119a6f" /></LinearGradient>
       {(Object.keys(TINTAS) as Tinta[]).map((tinta) => <LinearGradient key={tinta} id={id + tinta} x1="0" y1="1" x2="1" y2="0"><Stop offset="0" stopColor={TINTAS[tinta][0]} /><Stop offset="1" stopColor={TINTAS[tinta][1]} /></LinearGradient>)}
-      <LinearGradient id={id + "luz"} gradientUnits="userSpaceOnUse" x1="-40" y1="75" x2="119" y2="189"><Stop offset="0" stopColor={LUZ} stopOpacity={0.3} /><Stop offset="0.4" stopColor={LUZ} stopOpacity={0.9} /><Stop offset="1" stopColor={LUZ} /></LinearGradient>
+      <LinearGradient id={id + "luz"} gradientUnits="userSpaceOnUse" x1={LUZ_DESDE.x - extra} y1={LUZ_DESDE.y - extra * 0.72} x2={LUZ_TOCA.x} y2={LUZ_TOCA.y}><Stop offset="0" stopColor={LUZ} stopOpacity={extra ? 0 : 0.3} /><Stop offset="0.4" stopColor={LUZ} stopOpacity={0.9} /><Stop offset="1" stopColor={LUZ} /></LinearGradient>
       <LinearGradient id={id + "halo"} gradientUnits="userSpaceOnUse" x1="67.4" y1="93" x2="11.6" y2="171"><Stop offset="0" stopColor={LUZ} stopOpacity={0} /><Stop offset="0.5" stopColor={LUZ} stopOpacity={0.42} /><Stop offset="1" stopColor={LUZ} stopOpacity={0} /></LinearGradient>
     </Defs>
+  );
+}
+
+// Un brillo que se mueve: blanco en el centro y nada en los bordes.
+const Brillo = ({ id, x, y = 0, ancho, fuerza }: { id: string; x: number; y?: number; ancho: number; fuerza: number }) => (
+  <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={x - ancho} y1={y} x2={x + ancho} y2={y + (y ? ancho : 0)}><Stop offset="0" stopColor="#ffffff" stopOpacity={0} /><Stop offset="0.5" stopColor="#ffffff" stopOpacity={fuerza} /><Stop offset="1" stopColor="#ffffff" stopOpacity={0} /></LinearGradient>
+);
+
+// Las cintas y el prisma. Cada tanto los recorre una luz: entra por el prisma y sale por los colores.
+function Dibujo({ trazos, vivo, ancho }: { trazos: { tinta: Tinta; d: string }[]; vivo: boolean; ancho: number }) {
+  const id = useIdSvg();
+  const t = useLuz(vivo);
+  const luz = t === null ? null : luzEn(t);
+  const visibles = trazos.map(({ tinta, d }, lugar) => ({ tinta, d, lugar })).filter(({ d }) => d);
+  return (
+    <Svg width={ancho} height={(LIENZO.alto * ancho) / LIENZO.ancho} viewBox={`0 0 ${LIENZO.ancho} ${LIENZO.alto}`}>
+      <Degrades id={id} />
+      {luz ? (
+        <Defs>
+          <Brillo id={id + "bp"} x={luz.prisma} y={200} ancho={LUZ_ANCHO.prisma} fuerza={0.42} />
+          {visibles.map(({ tinta, lugar }) => <Brillo key={tinta} id={id + "b" + lugar} x={luz.cintas[lugar]!} ancho={LUZ_ANCHO.cinta} fuerza={0.62} />)}
+        </Defs>
+      ) : null}
+      {visibles.map(({ tinta, d }) => <Path key={tinta} d={d} fill={`url(#${id}${tinta})`} />)}
+      {luz ? visibles.map(({ tinta, d, lugar }) => <Path key={"b" + tinta} d={d} fill={`url(#${id}b${lugar})`} />) : null}
+      <G transform={`translate(${PRISMA_EN_CASA.x} ${PRISMA_EN_CASA.y}) scale(${PRISMA_EN_CASA.escala})`}>
+        <Path d={TRAZO_PRISMA} fill={`url(#${id}prisma)`} />
+        {luz ? <Path d={TRAZO_PRISMA} fill={`url(#${id}bp)`} /> : null}
+        <Path d={TRAZO_SIGNO} fill="none" stroke="#ffffff" strokeWidth={25} strokeLinecap="round" strokeLinejoin="round" />
+      </G>
+    </Svg>
   );
 }
 
@@ -28,8 +61,7 @@ function Degrades({ id }: { id: string }) {
 // Va de borde a borde de la pantalla: si el contenedor tiene margen, compensalo afuera.
 export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro: number }) {
   const colors = useColors();
-  const id = useIdSvg();
-  const { width } = useWindowDimensions();
+  const width = anchoDelDibujo(useWindowDimensions().width);
   const fase = useFase();
   const caja = useRef<ViewInstance>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -49,14 +81,7 @@ export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro:
 
   return (
     <View ref={caja} onLayout={medir} accessible accessibilityRole="image" accessibilityLabel={partes === null ? "Cargando tu mes" : lista.length === 0 ? "Todavía no hay movimientos este mes" : (lista.some((parte) => parte.id === QUEDA) ? "De " + money(entro) + " que entraron: " : "De lo que gastaste: ") + leido} style={{ width, height: LIENZO.alto * s }}>
-      <Svg width={width} height={LIENZO.alto * s} viewBox={`0 0 ${LIENZO.ancho} ${LIENZO.alto}`} style={{ opacity: fase === "lista" ? 1 : 0 }}>
-        <Degrades id={id} />
-        {trazos.map(({ tinta, d }) => (d ? <Path key={tinta} d={d} fill={`url(#${id}${tinta})`} /> : null))}
-        <G transform={`translate(${PRISMA_EN_CASA.x} ${PRISMA_EN_CASA.y}) scale(${PRISMA_EN_CASA.escala})`}>
-          <Path d={TRAZO_PRISMA} fill={`url(#${id}prisma)`} />
-          <Path d={TRAZO_SIGNO} fill="none" stroke="#ffffff" strokeWidth={25} strokeLinecap="round" strokeLinejoin="round" />
-        </G>
-      </Svg>
+      <View style={{ opacity: fase === "lista" ? 1 : 0 }}><Dibujo trazos={trazos} vivo={fase === "lista" && lista.length > 0} ancho={width} /></View>
       {fase === "entrando" ? null : (
         <>
           {entro > 0 ? (
@@ -103,8 +128,9 @@ export function Entrada() {
 function Animacion() {
   const id = useIdSvg();
   const { width, height } = useWindowDimensions();
+  const ancho = anchoDelDibujo(width);
   const { partes, arriba } = useEntrada();
-  const s = width / LIENZO.ancho;
+  const s = ancho / LIENZO.ancho;
   const caja = useRef<ViewInstance>(null);
   const [{ t, sale }, setCuadro] = useState({ t: 0, sale: 0 });
   const [propio, setPropio] = useState(0); // Dónde empieza esta capa en la ventana: en Android no siempre es 0.
@@ -132,15 +158,17 @@ function Animacion() {
   const c = cuadro(t, sitios);
   const y0 = arriba === null ? 134 : (arriba - propio) / s;
   // El logo se arma siempre en el mismo lugar; recién al abrirse viaja hasta donde esté el dibujo de Inicio.
-  const y = 134 + (y0 - 134) * Math.max(0, Math.min(1, (t - 1.7) / 0.8));
+  const va = Math.max(0, Math.min(1, (t - 1.7) / 0.8));
+  const y = 134 + (y0 - 134) * va, margen = (width - ancho) / 2 / s, x = margen * (1 - va);
+  const extra = margen > 0 ? margen + 60 : 0;
   const p = c.prisma;
-  const luz = { x1: c.luz.x1, y1: c.luz.y1, x2: c.luz.x2, y2: c.luz.y2 };
+  const luz = luzDesdeElBorde(c.luz, extra);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Saltar la entrada" onPress={() => { saltar.current = true; }} style={[StyleSheet.absoluteFill, { opacity: 1 - sale }]}>
       <View ref={caja} onLayout={() => caja.current?.measureInWindow((_x, desde) => setPropio(desde))} style={[StyleSheet.absoluteFill, { backgroundColor: NOCHE, opacity: c.telon }]} />
-      <Svg width={width} height={height} viewBox={`0 0 ${LIENZO.ancho} ${height / s}`} style={StyleSheet.absoluteFill}>
-        <Degrades id={id} />
-        <G transform={`translate(0 ${y})`}>
+      <Svg width={width} height={height} viewBox={`0 0 ${width / s} ${height / s}`} style={StyleSheet.absoluteFill}>
+        <Degrades id={id} extra={extra} />
+        <G transform={`translate(${x} ${y})`}>
           {c.luz.visible ? <><Line {...luz} stroke={`url(#${id}halo)`} strokeWidth={96} /><Line {...luz} stroke={`url(#${id}luz)`} strokeWidth={28.5} strokeLinecap="round" /></> : null}
           {c.cintas.map(({ tinta, d }) => (d ? <Path key={tinta} d={d} fill={`url(#${id}${tinta})`} /> : null))}
           <G transform={`translate(${p.x} ${p.y}) scale(${p.escala}) translate(178 300) scale(${p.golpe}) translate(-178 -300)`}>
