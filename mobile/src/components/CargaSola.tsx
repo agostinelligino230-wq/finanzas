@@ -1,11 +1,10 @@
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { disponible, useLector } from "../lib/notificaciones";
 import { supabase } from "../lib/supabase";
-import { radius, useColors } from "../lib/theme";
-import { Icon } from "./Icon";
-import { Card, IconButton, T, styles } from "./ui";
+import { useColors } from "../lib/theme";
+import { Button, IconButton, T, styles } from "./ui";
 
 const CLAVE = "finanzas-carga-sola";
 const cerrada = () => { try { return localStorage.getItem(CLAVE) === "cerrada"; } catch { return false; } };
@@ -32,17 +31,15 @@ export function CargaSola({ userId }: { userId: string }) {
   if (listo || oculta) return null;
   const cerrar = () => { try { localStorage.setItem(CLAVE, "cerrada"); } catch { /* dura hasta cerrar la app */ } setOculta(true); };
   return (
-    <Card style={{ paddingVertical: 12, paddingRight: 6 }}>
-      <View style={[styles.row, { gap: 4 }]}>
-        <Pressable accessibilityRole="button" onPress={() => router.push(disponible ? "/notificaciones" : "/cuentas")} style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, opacity: pressed ? 0.7 : 1 }]}>
-          <View style={{ width: 44, height: 44, borderRadius: radius.field, alignItems: "center", justifyContent: "center", backgroundColor: colors.incomeSoft }}><Icon name="Zap" size={21} color={colors.income} /></View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T style={{ fontWeight: "600" }}>Que se cargue solo</T>
-            <T variant="small" style={{ fontSize: 13, lineHeight: 18 }}>{disponible ? "Activalo una vez: cada aviso de tus bancos entra apenas te llega." : "Conectá tus cuentas una vez y cada gasto entra apenas pasa."}</T>
-          </View>
-        </Pressable>
+    <View style={[styles.row, { gap: 12, marginTop: 12, paddingVertical: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <T style={{ fontSize: 18, lineHeight: 24, fontWeight: "600", letterSpacing: -0.2 }}>Que se cargue solo</T>
+        <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{disponible ? "Activalo una vez: cada aviso de tus bancos entra apenas te llega." : "Conectá tus cuentas una vez y cada gasto entra apenas pasa."}</T>
+      </View>
+      <View style={[styles.row, { gap: 0, marginRight: -12 }]}>
+        <Button variant="secondary" label={disponible ? "Activar" : "Conectar"} onPress={() => router.push(disponible ? "/notificaciones" : "/cuentas")} style={{ minHeight: 44, backgroundColor: "transparent", borderColor: colors.muted }} />
         <IconButton icon="X" label="Cerrar" onPress={cerrar} />
       </View>
-    </Card>
+    </View>
   );
 }

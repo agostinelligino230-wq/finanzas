@@ -3,13 +3,17 @@ import { Alert, Pressable, View } from "react-native";
 import { Text } from "../components/Texto";
 import { Redirect, router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import Constants from "expo-constants";
+import * as WebBrowser from "expo-web-browser";
 import type { User } from "@supabase/supabase-js";
 import { MAX_NOMBRE } from "../../../shared/perfil";
 import { useAuth } from "../lib/auth";
 import { achicarFoto, usePerfil } from "../lib/perfil";
+import { WEB_URL } from "../lib/supabase";
 import { elegirTema, useColors, useTema } from "../lib/theme";
 import { Avatar } from "../components/Perfil";
 import { Icon } from "../components/Icon";
+import { AjustesDeUbicacion } from "../components/ubicacion";
 import { Button, Card, Encabezado, ErrorBox, Field, Renglon, Screen, Segmented, T, styles } from "../components/ui";
 
 export default function PerfilScreen() {
@@ -75,9 +79,14 @@ function Perfil({ user }: { user: User }) {
         <Segmented suave value={tema} onChange={elegirTema} options={[{ value: "oscuro", label: "Oscuro" }, { value: "claro", label: "Claro" }]} />
       </Card>
       <Card style={{ paddingVertical: 4 }}>
-        <Renglon first icon="Landmark" title="Conectar cuentas" detail="Para que tus movimientos se carguen solos" onPress={() => router.navigate("/cuentas")} />
+        <Renglon first icon="Landmark" title="Conectar cuentas" detail="Para que tus movimientos se carguen solos" onPress={() => router.push("/cuentas")} />
+        <Renglon icon="Banknote" title="Día de cobro" detail="Desde qué día cuenta «tu mes»" onPress={() => router.push("/cobro")} />
+        <Renglon icon="Bell" title="Notificaciones" detail="Qué te avisamos y con qué sonido" onPress={() => router.push("/avisos")} />
+        <Renglon icon="ShieldCheck" title="Política de privacidad" onPress={() => WebBrowser.openBrowserAsync(WEB_URL + "/privacidad.html")} />
       </Card>
+      <AjustesDeUbicacion userId={user.id} />
       <Button label="Cerrar sesión" icon="LogOut" variant="danger" onPress={salir} />
+      <T variant="small" style={{ textAlign: "center" }}>Prismy {Constants.expoConfig?.version ?? ""}</T>
     </Screen>
   );
 }

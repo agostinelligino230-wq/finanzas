@@ -1,19 +1,18 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Switch, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { OTRA_CUENTA, VENCIDO } from "../../../../shared/conexion";
-import { rereadText } from "../../../../shared/movimientos";
-import { AUTO_PROVIDERS } from "../../../../shared/providers";
-import { useAuth } from "../../lib/auth";
-import { activarAvisos, apagarAvisos, avisosDisponibles, useAvisos } from "../../lib/avisos";
-import { isInstant, useGmail, type ConnectResult } from "../../lib/gmail";
-import { disponible as lectorDisponible, useLector } from "../../lib/notificaciones";
-import { useColors } from "../../lib/theme";
-import { Icon } from "../../components/Icon";
-import { Cabecera } from "../../components/Perfil";
-import { StatementSources } from "../../components/statements";
-import { toast } from "../../components/Toast";
-import { Button, Card, ErrorBox, Loading, Notice, Screen, T, styles } from "../../components/ui";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { OTRA_CUENTA, VENCIDO } from "../../../shared/conexion";
+import { rereadText } from "../../../shared/movimientos";
+import { AUTO_PROVIDERS } from "../../../shared/providers";
+import { useAuth } from "../lib/auth";
+import { activarAvisos, apagarAvisos, avisosDisponibles, useAvisos } from "../lib/avisos";
+import { isInstant, useGmail, type ConnectResult } from "../lib/gmail";
+import { disponible as lectorDisponible, useLector } from "../lib/notificaciones";
+import { useColors } from "../lib/theme";
+import { Icon } from "../components/Icon";
+import { StatementSources } from "../components/statements";
+import { toast } from "../components/Toast";
+import { Button, Card, Encabezado, ErrorBox, Loading, Notice, Screen, T, styles } from "../components/ui";
 
 const RESULTS: Record<ConnectResult, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Tu Gmail quedó conectado y ya trajimos tus últimos movimientos.", ok: true },
@@ -25,9 +24,13 @@ const RESULTS: Record<ConnectResult, { text: string; ok: boolean }> = {
   error: { text: "Algo falló al conectar. Probá de nuevo.", ok: false },
 };
 
-export default function Accounts() {
+export default function AccountsScreen() {
   const { session } = useAuth();
-  const userId = session!.user.id;
+  if (!session) return <Redirect href="/login" />;
+  return <Accounts userId={session.user.id} />;
+}
+
+function Accounts({ userId }: { userId: string }) {
   const colors = useColors();
   const gmail = useGmail(userId);
   const params = useLocalSearchParams<{ gmail?: string; codigo?: string }>();
@@ -81,7 +84,7 @@ export default function Accounts() {
 
   return (
     <Screen refreshing={false} onRefresh={gmail.reload}>
-      <Cabecera title="Cuentas" />
+      <Encabezado title="Conectar cuentas" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ErrorBox message={gmail.error} onRetry={gmail.reload} />
       {notice ? <Notice message={notice.text} ok={notice.ok} /> : null}
 
@@ -101,7 +104,7 @@ export default function Accounts() {
         {link ? (
           <>
             <View style={styles.row}>
-              <View style={{ width: 44, height: 44, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 }}><Icon name="Check" size={22} color={colors.income} /></View>
+              <View style={{ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 }}><Icon name="Check" size={22} color={colors.income} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T style={{ fontWeight: "600" }}>Gmail conectado</T>
                 <T variant="small" numberOfLines={1}>{link.email ?? "Tu cuenta de Google"}</T>

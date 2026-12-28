@@ -42,4 +42,4 @@ export const useTinte = () => {
   return (hex: string) => ({ fondo: /^#[0-9a-f]{6}$/i.test(hex) ? hex + "33" : hex, trazo: claro ? mezclar(hex, 0.78, 0) : mezclar(hex, 0.62, 255), arco: claro ? mezclar(hex, 0.84, 0) : mezclar(hex, 0.84, 255) });
 };
 
-export const radius = { card: 24, field: 16, pill: 999 };
+export const radius = { card: 14, field: 12, pill: 999 };

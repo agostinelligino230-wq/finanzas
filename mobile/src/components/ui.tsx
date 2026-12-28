@@ -9,20 +9,26 @@ import { useContador, useViaje } from "../lib/movimiento";
 import { radius, useColors, useTinte } from "../lib/theme";
 import { Aparece, Crece } from "./Fondo";
 import { Icon, type IconName } from "./Icon";
+import { ContextoLectura, anotar, nuevaLectura, useVista } from "./Seccion";
 
-export function Screen({ children, title, refreshing, onRefresh, footer, edges = ["top"] }: { children: ReactNode; title?: string; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; edges?: ("top" | "bottom")[] }) {
+// margen: el de los costados.
+export function Screen({ children, title, refreshing, onRefresh, footer, edges = ["top"], margen = 16 }: { children: ReactNode; margen?: number; title?: string; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; edges?: ("top" | "bottom")[] }) {
   const colors = useColors();
+  const [lectura] = useState(nuevaLectura);
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={styles.screen}
+        contentContainerStyle={[styles.screen, { paddingHorizontal: margen }]}
+        onLayout={({ nativeEvent }) => anotar(lectura, { alto: nativeEvent.layout.height })}
+        onScroll={({ nativeEvent }) => anotar(lectura, { y: nativeEvent.contentOffset.y })}
+        scrollEventThrottle={50}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
       >
         <Aparece style={styles.lista}>
           {title ? <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
-          {children}
+          <ContextoLectura.Provider value={lectura}>{children}</ContextoLectura.Provider>
         </Aparece>
       </ScrollView>
       {footer}
@@ -76,13 +82,13 @@ export function Renglon({ icon, title, detail, color, onPress, first, right }: {
   );
 }
 
-// fondo y alto: para la que va sobre el cuadro principal.
+// fondo: para la que va sobre el cuadro principal. Las barras son rectas, con las puntas apenas redondeadas.
 export function Barra({ parte, color, fondo, alto = 8 }: { parte: number; color: string; fondo?: string; alto?: number }) {
   const colors = useColors();
   const ancho = Math.max(0, Math.min(100, parte));
   return (
-    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(ancho) }} style={{ height: alto, borderRadius: radius.pill, overflow: "hidden", backgroundColor: fondo ?? colors.surface2 }}>
-      <Crece eje="x" style={{ height: "100%", width: `${ancho}%`, borderRadius: radius.pill, backgroundColor: color }} />
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(ancho) }} style={{ height: alto, borderRadius: Math.min(4, alto / 2), overflow: "hidden", backgroundColor: fondo ?? colors.surface2 }}>
+      <Crece eje="x" style={{ height: "100%", width: `${ancho}%`, borderTopRightRadius: Math.min(4, alto / 2), borderBottomRightRadius: Math.min(4, alto / 2), backgroundColor: color }} />
     </View>
   );
 }
@@ -90,7 +96,8 @@ export function Barra({ parte, color, fondo, alto = 8 }: { parte: number; color:
 // Un monto que llega contando. A los lectores de pantalla les llega directo el valor.
 export function Numero({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
   const colors = useColors();
-  const shown = useContador(value);
+  const vista = useVista();
+  const shown = useContador(vista?.vez === 0 ? 0 : value);
   return <Text accessibilityLabel={money(value)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[{ color: colors.text, fontWeight: "700", fontVariant: ["tabular-nums"] }, style]}>{money(shown)}</Text>;
 }
 
@@ -231,6 +238,17 @@ export function CategoryIcon({ category, size = 40 }: { category: Pick<Category,
   );
 }
 
+// El título de una sección suelta, sobre el fondo; a la derecha, un dato o un enlace.
+export function TituloSeccion({ title, children }: { title: string; children?: ReactNode }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.row, { justifyContent: "space-between", minHeight: 28 }]}>
+      <Text accessibilityRole="header" numberOfLines={2} style={{ flexShrink: 1, fontSize: 18, lineHeight: 24, fontWeight: "600", letterSpacing: -0.2, color: colors.text }}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
 // El título de una tarjeta con el enlace a la pantalla que tiene todo.
 export function TituloConEnlace({ title, enlace, onPress }: { title: string; enlace: string; onPress: () => void }) {
   const colors = useColors();
@@ -277,7 +295,7 @@ export const styles = StyleSheet.create({
   button: { minHeight: 48, borderRadius: radius.field, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1 },
   buttonText: { fontSize: 15, fontWeight: "600" },
   segmented: { flexDirection: "row", borderRadius: radius.field, borderWidth: 1, padding: 3 },
-  segment: { flex: 1, minWidth: 48, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  segment: { flex: 1, minWidth: 48, minHeight: 40, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   segmentText: { fontSize: 14, fontWeight: "600" },
   monthPicker: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.field, borderWidth: 1, padding: 3 },
   notice: { borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 12, fontSize: 14, overflow: "hidden" },

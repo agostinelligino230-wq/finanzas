@@ -6,7 +6,8 @@ import { inicial } from "../../../shared/perfil";
 import { useAuth } from "../lib/auth";
 import { usePerfil } from "../lib/perfil";
 import { useColors } from "../lib/theme";
-import { T, styles } from "./ui";
+import { BotonMenu } from "./Menu";
+import { styles } from "./ui";
 
 // Tu foto; sin foto (o si no carga), tu inicial.
 export function Avatar({ foto, texto, size = 40 }: { foto: string | null; texto: string; size?: number }) {
@@ -20,19 +21,17 @@ export function Avatar({ foto, texto, size = 40 }: { foto: string | null; texto:
   );
 }
 
-// El encabezado de las pestañas: el título (en Inicio, el saludo) y tu foto arriba a la derecha.
+// El encabezado de las pestañas: el menú, el título (en Inicio, el saludo) y tu foto arriba a la derecha.
 export function Cabecera({ title, saludo = false }: { title: string; saludo?: boolean }) {
   const colors = useColors();
   const user = useAuth().session!.user;
   const perfil = usePerfil(user);
   return (
-    <View style={[styles.row, { minHeight: 48 }]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: colors.text }]}>{saludo ? (perfil.saludo ? "Hola, " + perfil.saludo : "Hola") : title}</Text>
-        {saludo ? <T variant="small" style={{ fontSize: 13 }}>{title}</T> : null}
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Tu perfil" hitSlop={4} onPress={() => router.push("/perfil")} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-        <Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} size={44} />
+    <View style={[styles.row, { minHeight: 48, gap: 4 }]}>
+      <BotonMenu />
+      <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: "600", letterSpacing: -0.2, color: colors.text }}>{saludo ? (perfil.saludo ? "Hola, " + perfil.saludo : "Hola") : title}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Tu perfil" hitSlop={4} onPress={() => router.push("/perfil")} style={({ pressed }) => ({ width: 44, height: 44, alignItems: "flex-end", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+        <Avatar foto={perfil.foto} texto={perfil.nombre || user.email || ""} size={36} />
       </Pressable>
     </View>
   );

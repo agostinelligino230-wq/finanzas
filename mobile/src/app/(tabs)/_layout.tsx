@@ -28,8 +28,8 @@ function Pestanas({ userId }: { userId: string }) {
       <Tabs.Screen name="index" options={{ title: "Inicio" }} />
       <Tabs.Screen name="movimientos" options={{ title: "Movimientos" }} />
       <Tabs.Screen name="asistente" options={{ title: "Pris" }} />
-      <Tabs.Screen name="cuentas" options={{ title: "Cuentas" }} />
-      <Tabs.Screen name="mas" options={{ title: "Más" }} />
+      <Tabs.Screen name="fijos" options={{ title: "Fijos" }} />
+      <Tabs.Screen name="tarjetas" options={{ title: "Tarjetas" }} />
     </Tabs>
   );
 }

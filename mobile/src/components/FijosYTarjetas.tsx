@@ -1,38 +1,32 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { Text } from "../components/Texto";
-import { Redirect, router } from "expo-router";
+import { Text } from "./Texto";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { money, monthLabel, usd } from "../../../shared/format";
 import { currentCycle } from "../../../shared/cobro";
 import { useMiCobro } from "../lib/cobro";
 import { FIXED_LABELS, countedFixedRows, type FixedRowView } from "../../../shared/fijos";
 import { cardMonthSummary, installmentNumber, itemsForMonth, lastMonth, type CardItem, type CardPayment, type CardStatement, type CreditCard } from "../../../shared/tarjetas";
-import { useAuth } from "../lib/auth";
 import { useCards } from "../lib/cards";
 import { useFixed } from "../lib/fixed";
 import { radius, useColors } from "../lib/theme";
-import { Hero } from "../components/Fondo";
-import { Icon } from "../components/Icon";
-import { ProviderIcon } from "../components/ProviderIcon";
-import { FIXED_ICONS, PaidCheck, close, confirmAction } from "../components/fixedUi";
-import { Button, Card, CategoryIcon, ErrorBox, IconButton, MonthPicker, Numero, Segmented, T, styles } from "../components/ui";
-
-export default function FixedScreen() {
-  const { session } = useAuth();
-  if (!session) return <Redirect href="/login" />;
-  return <FixedAndCards userId={session.user.id} />;
-}
+import { Hero } from "./Fondo";
+import { Icon } from "./Icon";
+import { ProviderIcon } from "./ProviderIcon";
+import { FIXED_ICONS, PaidCheck, confirmAction } from "./fixedUi";
+import { Cabecera } from "./Perfil";
+import { Button, Card, CategoryIcon, ErrorBox, IconButton, MonthPicker, Numero, Renglon, T, styles } from "./ui";
 
 type Tab = "fijos" | "tarjetas";
 
 const shortDate = (date: string, month: "long" | "short") => new Date(date + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month });
 
-function FixedAndCards({ userId }: { userId: string }) {
+// Las pestañas Fijos y Tarjetas: el mismo mes y los mismos datos, cada una con lo suyo.
+export function FijosYTarjetas({ userId, tab }: { userId: string; tab: Tab }) {
   const colors = useColors();
   const cobro = useMiCobro(userId);
   const [month, setMonth] = useState(() => currentCycle(cobro));
-  const [tab, setTab] = useState<Tab>("fijos");
   const fixed = useFixed(userId, month);
   const cardsData = useCards(userId);
   const { cards, items, statements, payments } = cardsData;
@@ -44,6 +38,9 @@ function FixedAndCards({ userId }: { userId: string }) {
   const cardsTotal = summaries.reduce((sum, entry) => sum + entry.summary.total, 0);
   const paidTotal = counted.filter((row) => row.paid).reduce((sum, row) => sum + row.amount, 0) + summaries.filter((entry) => entry.summary.payment).reduce((sum, entry) => sum + entry.summary.total, 0);
   const total = fixedTotal + cardsTotal;
+  const cardsPaid = summaries.filter((entry) => entry.summary.payment).reduce((sum, entry) => sum + entry.summary.total, 0);
+  const esFijos = tab === "fijos";
+  const cuadro = esFijos ? { titulo: "Fijos y tarjetas de " + monthName, total, pagado: paidTotal } : { titulo: "A pagar con tarjetas en " + monthName, total: cardsTotal, pagado: cardsPaid };
 
   const refresh = () => { fixed.reload(); cardsData.reload(); };
   const editFixed = (row: FixedRowView) => router.push({ pathname: "/fijo", params: { mes: month, id: row.item.id } });
@@ -58,26 +55,23 @@ function FixedAndCards({ userId }: { userId: string }) {
   };
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={[styles.row, { paddingHorizontal: 8, paddingTop: 4, gap: 4 }]}>
-        <IconButton icon="ChevronLeft" label="Volver" color={colors.text} onPress={close} />
-        <T variant="title" style={{ flex: 1, fontSize: 20 }} numberOfLines={1}>Fijos y tarjetas</T>
-      </View>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={fixed.refreshing || cardsData.refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
+        <Cabecera title={esFijos ? "Fijos" : "Tarjetas"} />
         <ErrorBox message={fixed.error || cardsData.error} onRetry={refresh} />
         <MonthPicker month={month} onChange={setMonth} />
 
         <Hero>
-          <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 14 }}>Fijos y tarjetas de {monthName}</Text>
-          <Numero value={total} style={{ color: colors.heroText, fontSize: 36, letterSpacing: -0.8 }} />
+          <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 14 }}>{cuadro.titulo}</Text>
+          <Numero value={cuadro.total} style={{ color: colors.heroText, fontSize: 36, letterSpacing: -0.8 }} />
           <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
-            {[{ label: "Ya pagado", value: paidTotal }, { label: "Falta pagar", value: total - paidTotal }].map((box) => (
-              <View key={box.label} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 16, padding: 12 }}>
+            {[{ label: "Ya pagado", value: cuadro.pagado }, { label: "Falta pagar", value: cuadro.total - cuadro.pagado }].map((box) => (
+              <View key={box.label} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 12, padding: 12 }}>
                 <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 12 }}>{box.label}</Text>
                 <Text style={{ color: colors.heroText, fontSize: 18, fontWeight: "700", marginTop: 4, fontVariant: ["tabular-nums"] }}>{money(box.value)}</Text>
               </View>
@@ -87,8 +81,6 @@ function FixedAndCards({ userId }: { userId: string }) {
             <Icon name="Plus" size={18} color={colors.heroText} /><Text style={{ color: colors.heroText, fontSize: 15, fontWeight: "600" }}>{tab === "fijos" ? "Agregar gasto fijo" : "Agregar cuota o débito"}</Text>
           </Pressable>
         </Hero>
-
-        <Segmented value={tab} onChange={setTab} options={[{ value: "fijos", label: "Fijos" }, { value: "tarjetas", label: "Tarjetas" }]} />
 
         {tab === "fijos" ? (
           <>
@@ -100,6 +92,7 @@ function FixedAndCards({ userId }: { userId: string }) {
                 {fixed.rows.map((row, index) => <FixedRow key={row.item.id} row={row} first={index === 0} cardName={cards.find((card) => card.id === row.item.cardId)?.name} onToggle={() => toggleFixed(row)} onEdit={() => editFixed(row)} />)}
               </Card>
             )}
+            {cardsTotal > 0 ? <Card style={{ paddingVertical: 0 }}><Renglon first icon="CreditCard" title="Tarjetas" detail={"En " + monthName + " pagás " + money(cardsTotal)} onPress={() => router.navigate("/tarjetas")} /></Card> : null}
           </>
         ) : (
           <>
@@ -145,7 +138,7 @@ function FixedRow({ row, first, cardName, onToggle, onEdit }: { row: FixedRowVie
       <PaidCheck paid={row.paid} label={row.paid ? "Marcar " + item.name + " como pendiente" : "Pagar " + item.name} onPress={onToggle} />
       <Pressable accessibilityRole="button" accessibilityLabel={"Editar " + item.name + ", " + money(row.amount)} onPress={onEdit} style={({ pressed }) => [styles.row, { flex: 1, minHeight: 48, opacity: pressed ? 0.7 : 1 }]}>
         {item.provider ? <ProviderIcon name={item.name} color={item.color ?? colors.primary} provider={item.provider} /> : item.icon ? <CategoryIcon category={{ icon: item.icon, color: item.color ?? colors.primary }} /> : (
-          <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
             <Icon name={FIXED_ICONS[item.category]} size={19} color={colors.primaryText} />
           </View>
         )}

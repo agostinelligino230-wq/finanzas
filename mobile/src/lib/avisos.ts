@@ -6,7 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { supabase } from "./supabase";
 
 // Avisos propios de la app (D2): «Entró $X de Galicia» cuando un movimiento llega por mail.
-// El permiso se pide recién cuando la persona prende el interruptor en Cuentas, no al abrir la app.
+// El permiso se pide recién cuando la persona prende el interruptor en Notificaciones, no al abrir la app.
 const TOKEN_KEY = "avisos_token";
 const CANAL = "movimientos";
 

@@ -108,7 +108,7 @@ export function MonthDetail({ row }: { row: MonthRow }) {
     { label: "Te quedó", value: row.result, color: row.result < 0 ? colors.expense : colors.income },
   ];
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.surface2, borderRadius: 16, padding: 12, gap: 8 }}>
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.surface2, borderRadius: 12, padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>{monthLabel(row.month)}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
         {items.map((item) => (

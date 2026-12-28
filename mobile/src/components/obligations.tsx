@@ -1,18 +1,22 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./Texto";
 import { router } from "expo-router";
 import { money, todayISO } from "../../../shared/format";
-import { countedFixedRows, upcomingReminders } from "../../../shared/fijos";
+import { countedFixedRows } from "../../../shared/fijos";
+import { cuandoVence } from "../../../shared/vence";
 import { yaSumadoDelResumen } from "../../../shared/compras-tarjeta";
 import { cardMonthSummary } from "../../../shared/tarjetas";
 import { useCards } from "../lib/cards";
 import { useMiCobro } from "../lib/cobro";
 import { useFixed } from "../lib/fixed";
 import { useMovements } from "../lib/movements";
-import { radius, useColors } from "../lib/theme";
+import { useColors } from "../lib/theme";
 import { ProviderIcon } from "./ProviderIcon";
-import { Desplegable, T, styles } from "./ui";
+import { Seccion } from "./Seccion";
+import { Button, Numero, T, TituloSeccion, styles } from "./ui";
+
+const A_LA_VISTA = 4;
 
 // Lo que falta pagar del mes en Inicio: gastos fijos y tarjetas sin marcar como pagados.
 // Con «available» (el disponible del mes) muestra cuánto queda si se paga todo, como la web.
@@ -22,9 +26,9 @@ export function PendingPayments({ userId, month, available }: { userId: string; 
   const cobro = useMiCobro(userId);
   const { cards, items, statements, payments } = useCards(userId);
   const { all } = useMovements(userId);
+  const [todos, setTodos] = useState(false);
 
   const pendingFixed = countedFixedRows(fixed.rows, statements, month).filter((row) => !row.paid && row.amount > 0);
-  const reminders = upcomingReminders(fixed.rows, month, todayISO(), cobro);
   const pendingCards = cards.map((card) => ({ card, summary: cardMonthSummary(items, statements, card.id, month, payments) })).filter((entry) => !entry.summary.payment && entry.summary.total > 0);
   const pendingTotal = pendingFixed.reduce((sum, row) => sum + row.amount, 0) + pendingCards.reduce((sum, entry) => sum + entry.summary.total, 0);
   if (pendingTotal === 0) return null;
@@ -34,40 +38,42 @@ export function PendingPayments({ userId, month, available }: { userId: string; 
   const yaDescontado = pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
   const left = available !== undefined ? available - pendingTotal + yaDescontado : null;
 
-  const proximo = reminders[0];
+  const filas = [
+    ...pendingFixed.map((row) => <PendingRow key={row.item.id} title={row.item.name} detail={cuandoVence(month, row.item.dueDay, todayISO(), cobro)} amount={row.amount} onPress={() => pay("fijo", row.item.id)} />),
+    ...pendingCards.map(({ card, summary }) => (
+      <PendingRow key={card.id} title={"Tarjeta " + card.name} detail={card.dueDay ? cuandoVence(month, card.dueDay, todayISO(), cobro) : summary.statement ? "Resumen del mail" : "Cuotas y débitos"} amount={summary.total} onPress={() => pay("tarjeta", card.id)}
+        icon={<ProviderIcon name={card.name} color={card.color} provider={card.provider} size={28} />} />
+    )),
+  ];
 
   return (
-    <Desplegable icon="CalendarClock" title={"Te falta pagar " + money(pendingTotal)} detail={proximo ? proximo.row.item.name + " vence " + (proximo.days === 0 ? "hoy" : proximo.days === 1 ? "mañana" : "en " + proximo.days + " días") : undefined}>
-      {pendingFixed.map((row, index) => (
-        <PendingRow key={row.item.id} first={index === 0} title={row.item.name} detail={"Vence el " + row.item.dueDay} amount={row.amount} onPress={() => pay("fijo", row.item.id)} />
-      ))}
-      {pendingCards.map(({ card, summary }, index) => (
-        <PendingRow key={card.id} first={pendingFixed.length === 0 && index === 0} title={"Tarjeta " + card.name} detail={card.dueDay ? "Vence el " + card.dueDay : summary.statement ? "Resumen del mail" : "Cuotas y débitos"} amount={summary.total} onPress={() => pay("tarjeta", card.id)}
-          icon={<ProviderIcon name={card.name} color={card.color} provider={card.provider} size={28} />} />
-      ))}
+    <Seccion>
+      <TituloSeccion title="Te falta pagar"><Numero value={pendingTotal} style={{ fontSize: 22, lineHeight: 28, letterSpacing: -0.4 }} /></TituloSeccion>
+      <View style={{ marginTop: 10 }}>{todos ? filas : filas.slice(0, A_LA_VISTA)}</View>
+      {filas.length > A_LA_VISTA ? <Button variant="ghost" label={todos ? "Ver menos" : "Ver todos (" + filas.length + ")"} onPress={() => setTodos(!todos)} /> : null}
       {left !== null ? (
-        <View style={{ paddingTop: 8 }}>
-          <T style={{ fontSize: 14 }}>Si pagás todo, te quedan <Text style={{ fontWeight: "700", color: left < 0 ? colors.expense : colors.text, fontVariant: ["tabular-nums"] }}>{money(left)}</Text></T>
-          {yaDescontado > 0 ? <T variant="small">{money(yaDescontado)} de la tarjeta ya se descontaron, compra por compra.</T> : null}
+        <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 2 }}>
+          <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>Si pagás todo, te quedan <Text style={{ fontWeight: "600", color: left < 0 ? colors.expense : colors.text, fontVariant: ["tabular-nums"] }}>{money(left)}</Text></T>
+          {yaDescontado > 0 ? <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{money(yaDescontado)} de la tarjeta ya se descontaron, compra por compra.</T> : null}
         </View>
       ) : null}
-    </Desplegable>
+    </Seccion>
   );
 }
 
-function PendingRow({ title, detail, amount, first, icon, onPress }: { title: string; detail: string; amount: number; first: boolean; icon?: ReactNode; onPress: () => void }) {
+function PendingRow({ title, detail, amount, icon, onPress }: { title: string; detail: string; amount: number; icon?: ReactNode; onPress: () => void }) {
   const colors = useColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={"Pagar " + title + ", " + money(amount)} onPress={onPress}
-      style={({ pressed }) => [styles.row, { minHeight: 52, paddingVertical: 8, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.row, { minHeight: 60, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
       {icon}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T numberOfLines={1} style={{ fontSize: 14, fontWeight: "500" }}>{title}</T>
-        <T variant="small" numberOfLines={1}>{detail}</T>
+        <T numberOfLines={1} style={{ fontSize: 16, lineHeight: 22, fontWeight: "500" }}>{title}</T>
+        <T numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }} color={colors.muted}>{detail}</T>
       </View>
-      <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>{money(amount)}</Text>
-      <View style={{ height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primaryText }}>Pagar</Text>
+      <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.text, fontVariant: ["tabular-nums"] }}>{money(amount)}</Text>
+      <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryText }}>Pagar</Text>
       </View>
     </Pressable>
   );

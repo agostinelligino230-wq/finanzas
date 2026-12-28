@@ -34,7 +34,7 @@ function Notifications() {
       <Screen title="Notificaciones" edges={["top", "bottom"]}>
         <Card style={{ gap: 8 }}>
           <T>En iPhone la app no puede leer las notificaciones de otras apps (Apple no lo permite).</T>
-          <T variant="small">Lo que sí funciona: conectá tu Gmail en Cuentas y prendé los avisos por mail en cada banco. Llegan al instante igual.</T>
+          <T variant="small">Lo que sí funciona: conectá tu Gmail en «Conectar cuentas» y prendé los avisos por mail en cada banco. Llegan al instante igual.</T>
           <Button label="Volver" variant="secondary" onPress={() => router.back()} />
         </Card>
       </Screen>

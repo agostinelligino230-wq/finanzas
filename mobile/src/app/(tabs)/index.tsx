@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from "react-native";
 import { Text } from "../../components/Texto";
 import { router } from "expo-router";
 import { monthLabel, money, shiftMonth, usd } from "../../../../shared/format";
@@ -7,25 +7,31 @@ import { currentCycle, cycleText } from "../../../../shared/cobro";
 import { findCategory } from "../../../../shared/categorias";
 import { compararConElAnterior } from "../../../../shared/comparar";
 import { monthTotals, type MovementType } from "../../../../shared/movimientos";
+import { repartir } from "../../../../shared/prisma";
 import { useAuth } from "../../lib/auth";
 import { useMiCobro } from "../../lib/cobro";
 import { useCategories } from "../../lib/categories";
+import { despedirEntrada, useFase } from "../../lib/entrada";
 import { useMovements } from "../../lib/movements";
 import { useColors } from "../../lib/theme";
 import { useAsistente } from "../../lib/asistente";
-import { AsistenteEnInicio } from "../../components/AsistenteEnInicio";
+import { MetaEnInicio, PrisEnInicio } from "../../components/AsistenteEnInicio";
 import { CargaSola } from "../../components/CargaSola";
-import { Hero } from "../../components/Fondo";
+import { CategoriasDelMes } from "../../components/CategoriasDelMes";
 import { Icon } from "../../components/Icon";
 import { MesAMes } from "../../components/MesAMes";
 import { MovementRow, ReviewList } from "../../components/movements";
 import { PendingPayments } from "../../components/obligations";
 import { Cabecera } from "../../components/Perfil";
+import { PrismaInicio } from "../../components/PrismaInicio";
+import { Seccion } from "../../components/Seccion";
 import { StatementSources } from "../../components/statements";
 import { UbicacionAlAbrir } from "../../components/ubicacion";
-import { Barra, Card, CategoryIcon, ErrorBox, Loading, Numero, Screen, Segmented, T, TituloConEnlace } from "../../components/ui";
+import { Button, ErrorBox, IconButton, Loading, Numero, Screen, T, TituloSeccion } from "../../components/ui";
 
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
+const MARGEN = 20;
+const nombreDelMes = (month: string) => monthLabel(month).replace(/ de \d+$/, "").toLowerCase();
 
 export default function Home() {
   const { session } = useAuth();
@@ -37,6 +43,7 @@ export default function Home() {
   const [month, setMonth] = useState(() => currentCycle(cobro));
   const [tab, setTab] = useState<MovementType>("gasto");
   const { analisis } = useAsistente(userId);
+  const fase = useFase();
 
   const totals = useMemo(() => monthTotals(data.movements, month, cobro), [data.movements, month, cobro]);
   const cambio = useMemo(() => compararConElAnterior(data.movements, month, cobro), [data.movements, month, cobro]);
@@ -47,79 +54,75 @@ export default function Home() {
   // Sin datos todavía (cargando, o falló la primera carga): nunca $ 0 ni «no hay gastos».
   const known = data.loaded;
   const waiting = !known && !data.error;
-  const groups = useMemo(() => {
+  const agrupar = useMemo(() => (type: MovementType) => {
     const map = new Map<string, number>();
-    totals.items.filter((item) => item.type === tab).forEach((item) => map.set(item.category, (map.get(item.category) ?? 0) + item.amount));
-    return [...map.entries()].map(([id, total]) => ({ category: findCategory(categories, tab, id), total })).sort((a, b) => b.total - a.total);
-  }, [totals.items, categories, tab]);
-  const tabTotal = groups.reduce((sum, group) => sum + group.total, 0);
-  const flecha = (icon: string, label: string, offset: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={() => setMonth(shiftMonth(month, offset))} style={({ pressed }) => ({ width: 38, height: 40, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 0.85 })}><Icon name={icon} size={18} color={colors.heroText} /></Pressable>
-  );
-  const nota = (texto: string) => <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 12, marginTop: 4 }}>{texto}</Text>;
+    totals.items.filter((item) => item.type === type).forEach((item) => map.set(item.category, (map.get(item.category) ?? 0) + item.amount));
+    return [...map.entries()].map(([id, total]) => ({ category: findCategory(categories, type, id), total })).sort((a, b) => b.total - a.total);
+  }, [totals.items, categories]);
+  const grupos = useMemo(() => agrupar(tab), [agrupar, tab]);
+  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
+  const partes = useMemo(() => (known ? repartir(agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), totals.income) : null), [known, agrupar, totals.income]);
+  useEffect(() => { if (data.error && !data.loaded) despedirEntrada(); }, [data.error, data.loaded]);
+
+  // El mes en curso se compara hasta hoy; uno cerrado, entero.
+  const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (month === currentCycle(cobro) ? " a esta altura" : "");
+  const enRojo = known && totals.available < 0;
+  // Un monto muy largo se achica para entrar entero en un renglón.
+  const { width } = useWindowDimensions();
+  const grande = Math.min(58, Math.floor((width - MARGEN * 2) / (money(totals.available).length * 0.56)));
+  const nota = (texto: string) => <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{texto}</T>;
 
   return (
-    <Screen refreshing={data.refreshing} onRefresh={data.reload}>
-      <Cabecera saludo title="Así viene tu mes" />
-      <Hero>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <Text style={{ color: colors.heroText, opacity: 0.85, fontSize: 14, fontWeight: "500" }}>Disponible</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", marginRight: -6, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.12)" }}>
-            {flecha("ChevronLeft", "Mes anterior", -1)}
-            <View style={{ alignItems: "center" }}>
-              <Text style={{ color: colors.heroText, fontSize: 13, fontWeight: "600" }}>{monthLabel(month).replace(" de ", " ")}</Text>
-              {cycleText(month, cobro) ? <Text style={{ color: colors.heroText, opacity: 0.8, fontSize: 11 }}>{cycleText(month, cobro)}</Text> : null}
-            </View>
-            {flecha("ChevronRight", "Mes siguiente", 1)}
-          </View>
+    <Screen margen={MARGEN} refreshing={data.refreshing} onRefresh={data.reload}>
+      <Cabecera saludo title="Inicio" />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: -12 }}>
+        <IconButton icon="ChevronLeft" label="Mes anterior" color={colors.text} onPress={() => setMonth(shiftMonth(month, -1))} />
+        <View accessibilityLiveRegion="polite" style={{ minWidth: 158, alignItems: "center" }}>
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.text }}>{monthLabel(month)}</Text>
+          {cycleText(month, cobro) ? <T variant="small" style={{ fontSize: 12, lineHeight: 16 }}>{cycleText(month, cobro)}</T> : null}
         </View>
-        <View style={{ height: 54, justifyContent: "center", marginTop: 6 }}>
-          {waiting ? <View style={{ alignItems: "flex-start" }} accessibilityLabel="Cargando tu disponible"><ActivityIndicator color={colors.heroText} /></View>
-            : !known ? <Text accessibilityLabel="Sin datos" style={{ color: colors.heroText, fontSize: 42, fontWeight: "700" }}>—</Text>
-            : <Numero value={totals.available} style={{ color: totals.available < 0 ? "#ff8c9b" : colors.heroText, fontSize: 42, letterSpacing: -1 }} />}
+        <IconButton icon="ChevronRight" label="Mes siguiente" color={colors.text} onPress={() => setMonth(shiftMonth(month, 1))} />
+      </View>
+      <View style={{ marginHorizontal: -MARGEN, marginTop: -10 }}><PrismaInicio partes={partes} entro={totals.income} /></View>
+
+      <View style={{ marginTop: 10 }}>
+        <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.text }}>{enRojo ? "Salió más de lo que entró" : "Te queda de este mes"}</Text>
+        <View style={{ minHeight: 61, justifyContent: "center" }}>
+          {waiting ? <View style={{ alignItems: "flex-start" }} accessibilityLabel="Cargando lo que te queda"><ActivityIndicator color={colors.muted} /></View>
+            : !known ? <Text accessibilityLabel="Sin datos" style={{ color: colors.muted, fontSize: 58, lineHeight: 61, fontWeight: "600" }}>—</Text>
+            : <Numero value={fase === "entrando" ? 0 : totals.available} style={{ color: enRojo ? colors.expense : colors.text, fontSize: grande, lineHeight: 64, fontWeight: "600", letterSpacing: grande * -0.035 }} />}
         </View>
-        {known ? <Text style={{ color: colors.heroText, opacity: 0.85, fontSize: 14 }}>{totals.available < 0 ? "Salió más de lo que entró" : "Lo que te queda de este mes"}</Text> : null}
         {known && totals.pending > 0 ? nota("Incluye " + money(totals.pending) + " que todavía no pagaste") : null}
         {dollarTotal > 0 ? nota("Tus ingresos incluyen " + usd(dollarTotal)) : null}
-      </Hero>
+      </View>
 
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <Flujo tipo="ingreso" monto={known ? totals.income : null} cambio={cambio.ingresos} contra={cambio.contra} />
-        <Flujo tipo="gasto" monto={known ? totals.expense : null} cambio={cambio.gastos} contra={cambio.contra} />
+      <View style={{ flexDirection: "row", gap: 16 }}>
+        <Flujo titulo="Ingresos" color={colors.income} monto={known ? totals.income : null} cambio={cambio.ingresos} contra={contra} />
+        <Flujo titulo="Gastos" color={colors.primaryText} monto={known ? totals.expense : null} cambio={cambio.gastos} contra={contra} />
+      </View>
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+        <Cargar tipo="ingreso" />
+        <Cargar tipo="gasto" />
       </View>
 
       <ErrorBox message={data.error} onRetry={data.reload} />
       <CargaSola userId={userId} />
       <UbicacionAlAbrir userId={userId} />
-      {known && month === analisis.month ? <AsistenteEnInicio analisis={analisis} /> : null}
-      <ReviewList cerrada items={data.toReview} onConfirm={data.confirm} onRemove={data.remove} />
+      {known && month === analisis.month ? <><PrisEnInicio analisis={analisis} /><MetaEnInicio analisis={analisis} /></> : null}
+      {data.toReview.length > 0 ? <View style={{ marginTop: 14 }}><ReviewList cerrada items={data.toReview} onConfirm={data.confirm} onRemove={data.remove} /></View> : null}
       <StatementSources userId={userId} onlyPending />
       <PendingPayments userId={userId} month={month} available={totals.available} />
 
       {waiting ? <Loading label="Cargando tus movimientos…" /> : !known ? null : (
         <>
           <MesAMes movements={data.movements} month={month} cobro={cobro} />
-          <Card style={{ gap: 12 }}>
-            <Segmented suave value={tab} onChange={setTab} options={[{ value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }]} />
-            {groups.length === 0 ? <T variant="small" style={{ textAlign: "center", fontSize: 14, paddingVertical: 24 }}>{tab === "gasto" ? "Todavía no hay gastos este mes." : "Todavía no hay ingresos este mes."}</T> : (
-              <ScrollView key={tab} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
-                {groups.map(({ category, total }) => (
-                  <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={category.name + ", " + money(total)} accessibilityHint="Abre los movimientos de esta categoría" onPress={() => router.push({ pathname: "/categoria", params: { id: category.id, tipo: tab, mes: month } })}
-                    style={({ pressed }) => ({ width: 118, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface2, opacity: pressed ? 0.7 : 1 })}>
-                    <CategoryIcon category={category} size={36} />
-                    <Text numberOfLines={1} style={{ marginTop: 10, fontSize: 13, color: colors.muted }}>{category.name}</Text>
-                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ marginBottom: 8, fontSize: 15, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] }}>{money(total)}</Text>
-                    <Barra parte={(total / tabTotal) * 100} color={category.color} />
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-          </Card>
+          <CategoriasDelMes grupos={grupos} tab={tab} onTab={setTab} month={month} mes={nombreDelMes(month)} />
           {ultimos.length > 0 ? (
-            <Card style={{ paddingBottom: 4 }}>
-              <TituloConEnlace title="Últimos movimientos" enlace="Ver todos" onPress={() => router.navigate("/movimientos")} />
-              {ultimos.map((item, index) => <View key={item.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.border }}><MovementRow item={item} categories={categories} showDay /></View>)}
-            </Card>
+            <Seccion>
+              <TituloSeccion title="Últimos movimientos" />
+              <View style={{ marginTop: 10 }}>{ultimos.map((item) => <View key={item.id} style={{ borderTopWidth: 1, borderTopColor: colors.border }}><MovementRow item={item} categories={categories} showDay /></View>)}</View>
+              <Button variant="ghost" label="Ver todos los movimientos" onPress={() => router.navigate("/movimientos")} />
+            </Seccion>
           ) : null}
         </>
       )}
@@ -127,24 +130,28 @@ export default function Home() {
   );
 }
 
-// Lo que entró o lo que salió, cuánto cambió contra el mes anterior a la misma altura, y el botón para cargar a mano. monto null: todavía no se sabe.
-function Flujo({ tipo, monto, cambio, contra }: { tipo: MovementType; monto: number | null; cambio: number | null; contra: string }) {
+// Lo que entró o lo que salió, y cuánto cambió contra el mes anterior. Siempre en gris: gastar más no se marca en rojo. monto null: todavía no se sabe.
+function Flujo({ titulo, color, monto, cambio, contra }: { titulo: string; color: string; monto: number | null; cambio: number | null; contra: string }) {
+  const colors = useColors();
+  const chico = { fontSize: 14, lineHeight: 20 };
+  return (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <T style={chico} color={colors.muted}>{titulo}</T>
+      {monto === null ? <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: "600", color: colors.muted }}>—</Text> : <Numero value={monto} style={{ color, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 }} />}
+      {monto !== null && cambio !== null ? <T style={chico} color={colors.muted}>{Math.abs(cambio)} % {cambio > 0 ? "más" : "menos"} {contra}</T> : null}
+    </View>
+  );
+}
+
+function Cargar({ tipo }: { tipo: MovementType }) {
   const colors = useColors();
   const entra = tipo === "ingreso";
-  const bien = cambio !== null && (cambio > 0) === entra;
+  const letra = entra ? colors.accentText : "#ffffff";
   return (
-    <Card style={{ flex: 1, minWidth: 0, padding: 14 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: entra ? colors.incomeSoft : colors.primarySoft }}><Icon name={entra ? "ArrowDownLeft" : "ArrowUpRight"} size={19} strokeWidth={2.3} color={entra ? colors.income : colors.primaryText} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={entra ? "Cargar un ingreso" : "Cargar un gasto"} hitSlop={8} onPress={() => router.push({ pathname: "/agregar", params: { tipo } })}
-          style={({ pressed }) => ({ height: 34, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, borderRadius: 17, backgroundColor: entra ? colors.accent : colors.primary, opacity: pressed ? 0.75 : 1 })}>
-          <Icon name="Plus" size={15} strokeWidth={2.8} color={entra ? colors.accentText : "#ffffff"} />
-          <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 13, fontWeight: "700", color: entra ? colors.accentText : "#ffffff" }}>Cargar</Text>
-        </Pressable>
-      </View>
-      <Text style={{ marginTop: 8, fontSize: 14, color: colors.muted }}>{entra ? "Ingresos" : "Gastos"}</Text>
-      {monto === null ? <Text style={{ fontSize: 20, fontWeight: "700", color: colors.muted }}>—</Text> : <Numero value={monto} style={{ fontSize: 20, letterSpacing: -0.3 }} />}
-      {monto !== null && cambio !== null ? <Text numberOfLines={1} accessibilityLabel={(cambio > 0 ? "Subió " : "Bajó ") + Math.abs(cambio) + " por ciento contra " + contra + ", a esta altura del mes"} style={{ marginTop: 2, fontSize: 12, color: colors.muted }}><Text style={{ fontWeight: "600", color: bien ? colors.income : colors.expense }}>{cambio > 0 ? "↑" : "↓"} {Math.abs(cambio)} %</Text> vs. {contra}</Text> : null}
-    </Card>
+    <Pressable accessibilityRole="button" accessibilityLabel={entra ? "Cargar un ingreso" : "Cargar un gasto"} onPress={() => router.push({ pathname: "/agregar", params: { tipo } })}
+      style={({ pressed }) => ({ flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, backgroundColor: entra ? colors.accent : colors.primary, opacity: pressed ? 0.8 : 1 })}>
+      <Icon name="Plus" size={20} strokeWidth={2.4} color={letra} />
+      <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: letra }}>{entra ? "Ingreso" : "Gasto"}</Text>
+    </Pressable>
   );
 }

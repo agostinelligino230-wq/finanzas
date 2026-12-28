@@ -55,7 +55,7 @@ function Graficos({ userId }: { userId: string }) {
 
   return (
     <Screen refreshing={data.refreshing} onRefresh={data.reload}>
-      <Encabezado title="Gráficos" onBack={() => (router.canGoBack() ? router.back() : router.replace("/mas"))} />
+      <Encabezado title="Gráficos" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ErrorBox message={data.error} onRetry={data.reload} />
       {!data.loaded ? (data.error ? null : <Loading label="Cargando tus movimientos…" />) : (
         <>
