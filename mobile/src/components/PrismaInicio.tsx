@@ -62,7 +62,7 @@ export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro:
           {entro > 0 ? (
             <Aparece style={{ position: "absolute", left: 20 * s, top: 0 }}>
               <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>Entraron</Text>
-              <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 15, lineHeight: 20, fontWeight: "600", color: colors.text }}>{money(entro)}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={{ fontSize: s < 0.92 ? 13 : 15, lineHeight: 20, fontWeight: "600", color: colors.text }}>{money(entro)}</Text>
             </Aparece>
           ) : null}
           {partes !== null && lista.length === 0 ? (

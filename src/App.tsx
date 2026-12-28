@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import AuthGate from "./components/AuthGate";
+import { Entrada } from "./components/PrismaInicio";
 import ExpensesPage from "./components/ExpensesPage";
 import TransactionsPage from "./components/TransactionsPage";
 import ChartsPage from "./components/ChartsPage";
@@ -14,6 +15,7 @@ import AssistantPage from "./components/AssistantPage";
 
 export default function App() {
   return (
+    <>
     <AuthGate>
     <BrowserRouter>
       <Routes>
@@ -34,5 +36,7 @@ export default function App() {
       </Routes>
     </BrowserRouter>
     </AuthGate>
+    <Entrada />
+    </>
   );
 }

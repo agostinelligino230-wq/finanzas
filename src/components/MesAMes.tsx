@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Card } from "./ui";
+import Seccion, { TituloSeccion, VerMas } from "./Seccion";
+import { Numero } from "./ui";
 import { money, monthLabel, shiftMonth, shortMonth } from "../lib/format";
 import { inCycle, type Cobro } from "../../shared/cobro";
 import { sinMesesVacios } from "../../shared/comparar";
+import { marcas, textoMarca } from "../../shared/escala";
 import type { Movement } from "../lib/movements";
 
 const MESES = 6;
+const ALTO = 168;
+const PIE = 34; // Donde va el nombre de cada mes.
+const TOPE = 161; // Hasta dónde llega la barra más alta.
 
 // Lo que entró y lo que salió en los últimos seis meses. Tocando un mes se ven sus montos; el detalle completo está en Gráficos.
 export default function MesAMes({ movements, month, cobro }: { movements: Movement[]; month: string; cobro: Cobro }) {
@@ -18,31 +22,43 @@ export default function MesAMes({ movements, month, cobro }: { movements: Moveme
     const suma = (type: Movement["type"]) => items.filter((item) => item.type === type).reduce((sum, item) => sum + item.amount, 0);
     return { id, entro: suma("ingreso"), salio: suma("gasto") };
   }), (row) => row.entro + row.salio > 0), [movements, month, cobro]);
-  const max = Math.max(1, ...data.flatMap((row) => [row.entro, row.salio]));
+  const encontrado = data.findIndex((row) => row.id === elegido);
+  const lugar = encontrado === -1 ? data.length - 1 : encontrado;
+  const actual = data[lugar];
   // Con un solo mes no hay nada que comparar.
-  if (data.filter((row) => row.entro + row.salio > 0).length < 2) return null;
-  const actual = data.find((row) => row.id === elegido) ?? data[data.length - 1];
-  const barra = (value: number, color: string, orden: number) => <span className="crece-y block w-[34%] max-w-4 rounded-t-[4px]" style={{ height: value > 0 ? Math.max(2, (value / max) * 100) + "%" : 0, background: color, animationDelay: orden * 45 + "ms" }} />;
+  if (!actual || data.filter((row) => row.entro + row.salio > 0).length < 2) return null;
+
+  const max = Math.max(1, ...data.flatMap((row) => [row.entro, row.salio]));
+  const eje = max >= 1_000_000 ? 38 : 50;
+  const barra = (value: number, color: string, orden: number) => <span className="crece-y block w-[36%] max-w-3.5 rounded-t-[4px]" style={{ height: value > 0 ? Math.max(2, (value / max) * TOPE) : 0, background: color, "--orden": orden } as CSSProperties} />;
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold">Mes a mes</h2>
-        <Link to="/graficos" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-[var(--primary-text)]">Gráficos<ChevronRight size={16} /></Link>
-      </div>
-      <div className="mt-2 flex h-32 gap-1 border-b border-[var(--border)]">
-        {data.map((row, index) => (
-          <button key={row.id} type="button" onClick={() => setElegido(row.id)} aria-pressed={row.id === actual.id} aria-label={monthLabel(row.id) + ": entró " + money(row.entro) + ", salió " + money(row.salio)}
-            className={"flex min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t-xl px-0.5 pt-2 transition-colors " + (row.id === actual.id ? "bg-[var(--surface-2)]" : "")}>
-            {barra(row.entro, "var(--chart-income)", index)}{barra(row.salio, "var(--chart-expense)", index + 1)}
-          </button>
+    <Seccion className="min-w-0">
+      <TituloSeccion title="Mes a mes"><span className="text-[var(--muted)]">{monthLabel(actual.id).replace(/ de \d+$/, "")}</span></TituloSeccion>
+      <dl className="mt-3.5 grid grid-cols-3 gap-3" aria-live="polite">
+        {([["Ingresos", actual.entro, "var(--chart-income)"], ["Gastos", actual.salio, "var(--chart-expense)"], ["Te quedó", actual.entro - actual.salio, null]] as const).map(([titulo, monto, color]) => (
+          <div key={titulo} className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-sm text-[var(--muted)]">{color && <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />}{titulo}</dt>
+            <dd className={"truncate font-semibold tabular-nums " + (money(monto).length > 11 ? "max-[420px]:text-[13px]" : "")}><Numero value={monto} /></dd>
+          </div>
         ))}
+      </dl>
+      <div className="relative mt-3.5" style={{ height: ALTO + PIE }}>
+        <div className="absolute inset-y-0 right-0" style={{ left: eje }} aria-hidden>
+          <span className="block h-full rounded-lg bg-[var(--surface-2)] transition-transform duration-[320ms] ease-[cubic-bezier(.2,.9,.25,1)]" style={{ width: 100 / data.length + "%", transform: `translateX(${lugar * 100}%)` }} />
+        </div>
+        <div className="absolute inset-x-0 top-0" style={{ height: ALTO }} aria-hidden>
+          {[0, ...marcas(max)].map((valor) => <span key={valor} className="absolute inset-x-0 border-b border-[var(--border)] pb-px text-xs leading-4 tabular-nums text-[var(--muted)]" style={{ bottom: (valor / max) * TOPE }}>{textoMarca(valor, max)}</span>)}
+        </div>
+        <div className="absolute inset-y-0 right-0 flex" style={{ left: eje }}>
+          {data.map((row, index) => (
+            <button key={row.id} type="button" onClick={() => setElegido(row.id)} aria-pressed={index === lugar} aria-label={monthLabel(row.id) + ": ingresos " + money(row.entro) + ", gastos " + money(row.salio)} className="flex min-w-0 flex-1 flex-col items-stretch rounded-lg">
+              <span className={"flex items-end justify-center gap-0.5 transition-opacity duration-300 " + (index === lugar ? "" : "opacity-[.42]")} style={{ height: ALTO }}>{barra(row.entro, "var(--chart-income)", index)}{barra(row.salio, "var(--chart-expense)", index + 1)}</span>
+              <span className={"mt-[7px] text-center text-sm leading-5 " + (index === lugar ? "font-semibold" : "text-[var(--muted)]")}>{shortMonth(row.id)}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mt-1.5 flex gap-1" aria-hidden>{data.map((row) => <span key={row.id} className={"min-w-0 flex-1 text-center text-xs " + (row.id === actual.id ? "font-bold" : "text-[var(--muted)]")}>{shortMonth(row.id)}</span>)}</div>
-      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-        {[["Entró", actual.entro, "var(--chart-income)"], ["Salió", actual.salio, "var(--chart-expense)"]].map(([titulo, monto, color]) => (
-          <p key={titulo} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: String(color) }} /><span className="text-[var(--muted)]">{titulo}</span><strong className="truncate tabular-nums">{money(Number(monto))}</strong></p>
-        ))}
-      </div>
-    </Card>
+      <Link to="/graficos" className={VerMas}>Ver todos los gráficos</Link>
+    </Seccion>
   );
 }

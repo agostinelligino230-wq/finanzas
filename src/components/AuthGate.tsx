@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
 import { apagarAvisosAlSalir } from "../lib/avisosWeb";
 import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
+import { despedirEntrada, useEntradaCorta } from "../lib/entrada";
 import Bienvenida from "./Bienvenida";
 
 // cobro: el día de cobro de la persona (SIN_DIA = mes de calendario). setCobro: después de cambiarlo.
@@ -81,6 +82,7 @@ function Feedback({ error, message }: { error: string; message: string }) {
 }
 
 function LoginForm() {
+  useEntradaCorta();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -158,6 +160,7 @@ function LoginForm() {
 }
 
 function NewPasswordForm({ onDone }: { onDone: () => void }) {
+  useEntradaCorta();
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
@@ -201,6 +204,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) {
+      despedirEntrada();
       setLoading(false);
       return;
     }

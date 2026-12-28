@@ -4,12 +4,14 @@ import CobroForm from "./CobroForm";
 import MetaForm from "./MetaForm";
 import { MontoInput } from "./ui";
 import { crearMeta } from "../lib/metas";
+import { useEntradaCorta } from "../lib/entrada";
 import { money, parseAmount } from "../lib/format";
 import type { Cobro } from "../../shared/cobro";
 import { hoyEn, repartoDe } from "../../shared/metas";
 
 // La primera vez que se entra: cuánto entra por mes, qué día y si hay una meta. Con eso el asistente ya puede ayudar.
 export default function Bienvenida({ userId, onDone }: { userId: string; onDone: (cobro: Cobro) => void }) {
+  useEntradaCorta();
   const [paso, setPaso] = useState<"ingreso" | "cobro" | "meta">("ingreso");
   const [text, setText] = useState("");
   const [cobro, setCobro] = useState<Cobro | null>(null);

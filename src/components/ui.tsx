@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Tag, X } from "lucide-react";
 import { ICONS, type Category } from "../lib/categories";
 import { conPuntos, money, monthLabel, shiftMonth } from "../lib/format";
 import { useContador } from "../lib/movimiento";
+import { useVista } from "./Seccion";
 
 export function CategoryIcon({ category, size = 40 }: { category: Pick<Category, "icon" | "color">; size?: number }) {
   const Icon = ICONS[category.icon] ?? Tag;
@@ -20,7 +21,8 @@ export const Etiqueta = ({ category }: { category: Pick<Category, "name" | "colo
 
 // Un monto que llega contando. A los lectores de pantalla les llega directo el valor.
 export function Numero({ value, className, style }: { value: number; className?: string; style?: CSSProperties }) {
-  const shown = useContador(value);
+  const vista = useVista(); // Adentro de una sección, cuenta recién cuando se llega a ella.
+  const shown = useContador(vista?.vez === 0 ? 0 : value);
   return <><span aria-hidden className={className} style={style}>{money(shown)}</span><span className="sr-only">{money(value)}</span></>;
 }
 
@@ -90,7 +92,7 @@ export function Desplegable({ icon, title, detail, abierto = false, children }: 
 }
 
 export function Barra({ parte, color }: { parte: number; color: string }) {
-  return <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-2)]"><span className="crece-x block h-full rounded-full transition-all" style={{ width: Math.max(0, Math.min(100, parte)) + "%", backgroundColor: color }} /></span>;
+  return <span className="block h-2 overflow-hidden rounded-[4px] bg-[var(--surface-2)]"><span className="crece-x block h-full rounded-[4px] transition-all" style={{ width: Math.max(0, Math.min(100, parte)) + "%", backgroundColor: color }} /></span>;
 }
 
 export function ErrorBox({ message }: { message: string }) {
