@@ -34,7 +34,7 @@ export default function AssistantChat({ userId, preguntas, activo, disponible, o
 
   return (
     <Card>
-      <h2 className="flex items-center gap-2 text-lg font-bold"><Cara size={30} gesto={busy ? "piensa" : "tranquilo"} />{activo ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Cara size={30} />{activo ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</h2>
       {!activo ? (
         <div className="mt-2 text-sm">
           <p className="text-[var(--muted)]">Te ayuda a organizar tus gastos, llegar a fin de mes y cumplir tus metas, a partir de tus propios números.</p>
@@ -48,7 +48,7 @@ export default function AssistantChat({ userId, preguntas, activo, disponible, o
             {mensajes.map((item, index) => (
               <div key={index} className={"hoja w-fit max-w-[88%] rounded-3xl px-4 py-3 text-[15px] leading-6 " + (item.rol === "persona" ? "ml-auto rounded-br-lg bg-[var(--primary)] text-white" : "rounded-bl-lg bg-[var(--surface-2)]")}><Texto value={item.texto} /></div>
             ))}
-            {busy && <p className="flex items-center gap-2 text-sm text-[var(--muted)]"><Cara size={34} gesto="piensa" />Mirando tus números…</p>}
+            {busy && <p className="hoja flex items-center gap-3 text-[15px] text-[var(--muted)]"><Cara size={108} gesto="piensa" />Mirando tus números…</p>}
             <div ref={endRef} />
           </div>
           {mensajes.length === 0 && <div className="flex flex-wrap gap-2">{preguntas.map((question) => <button key={question} type="button" onClick={() => send(question)} className="min-h-11 rounded-full bg-[var(--primary-soft)] px-4 text-sm font-semibold text-[var(--primary-text)]">{question}</button>)}</div>}

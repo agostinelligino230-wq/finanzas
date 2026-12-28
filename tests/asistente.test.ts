@@ -12,6 +12,7 @@ import { dueDateIn, fixedRowsFor, upcomingReminders, type Fixed } from "../share
 import { factorInflacion } from "../shared/inflacion";
 import { fromRow, loadAllRows, type Movement, type MovementRow } from "../shared/movimientos";
 import { inicial, primerNombre } from "../shared/perfil";
+import { cuadros, esSueldo, plataNueva, sorbos, type Sorbo } from "../shared/pris";
 
 let id = 0;
 const mov = (date: string, amount: number, category = "comida", extra: Partial<Movement> = {}): Movement => ({
@@ -441,4 +442,40 @@ test("cómo llegar a la meta: pasos con los números de la persona, y solo nombr
   assert.equal(sinIngreso.length, 2);
   assert.match(sinIngreso[1], /^Indicá tu ingreso mensual/);
   assert.match(pasos([sueldo("2026-12-01", 1_000_000)], conPlan("Viaje", 600_000, 200_000, { due: "2027-03", from: "2026-12", monthly: 200_000 }))[0], /^Este mes ya cumpliste/);
+});
+
+const HOY = "2026-12-28", DESDE = "2026-12-25";
+const entro = (amount: number, extra: Partial<Movement> = {}) => mov(HOY, amount, "otros-ingresos", { type: "ingreso", trust: "auto", ...extra } as Partial<Movement>);
+
+test("Pris festeja solo los ingresos nuevos, y cada uno una vez", () => {
+  const viejo = entro(50_000, { date: "2026-12-20" }), estaba = entro(80_000), gasto = mov(HOY, 9_000);
+  // La primera vez anota los que ya estaban, sin festejar.
+  assert.deepEqual(plataNueva([viejo, estaba, gasto], null, DESDE, HOY), { ids: [estaba.id], nuevos: [] });
+  const nuevo = entro(200_000);
+  assert.deepEqual(plataNueva([viejo, estaba, gasto, nuevo], [estaba.id], DESDE, HOY).nuevos, [nuevo]);
+  assert.deepEqual(plataNueva([viejo, estaba, gasto, nuevo], [estaba.id, nuevo.id], DESDE, HOY).nuevos, []);
+});
+
+test("reconoce el sueldo por la categoría, por el texto o por el día y el monto", () => {
+  const cobro = { dia: 28, ultimoHabil: false }, conDia = { cobro, ingreso: 1_000_000 };
+  assert.equal(esSueldo(sueldo(HOY, 10), { cobro: null, ingreso: null }), true);
+  assert.equal(esSueldo(entro(10, { description: "Acreditación de haberes" }), { cobro: null, ingreso: null }), true);
+  assert.equal(esSueldo(entro(900_000), conDia), true);
+  assert.equal(esSueldo(entro(200_000), conDia), false); // Es poco para ser el sueldo.
+  assert.equal(esSueldo(entro(900_000, { date: "2026-12-12" }), conDia), false); // Lejos del día de cobro.
+  assert.equal(esSueldo(entro(900_000), { cobro: null, ingreso: 1_000_000 }), false);
+});
+
+test("las animaciones de Pris empiezan y terminan con su cara de siempre", () => {
+  for (const tipo of ["plata", "cobro"] as const) {
+    const lista = cuadros(tipo), quieta = { ojos: [{ abierto: 1, ancho: 1, signo: 0 }, { abierto: 1, ancho: 1, signo: 0 }], verde: 0, signo: 0 };
+    for (const c of [lista[0]!, lista.at(-1)!]) {
+      assert.deepEqual({ ojos: c.ojos, verde: c.verde, signo: c.signo }, quieta);
+      assert.ok(Math.abs(c.salto) < 0.01 && Math.abs(c.alto - 1) < 0.01);
+    }
+    assert.ok(lista.some((c) => c.verde === 1 && c.ojos.every((ojo) => ojo.signo === 1 && ojo.ancho > 0.95))); // En el medio, los dos $ de frente.
+  }
+  // La del té se repite: el último cuadro tiene que caer justo en el primero.
+  const planos = (s: Sorbo) => [s.taza.x, s.taza.y, s.taza.giro, s.mano.x, s.mano.y, s.ojos.x, s.ojos.y, s.ojos.abierto, ...s.cejas, s.vapor[0].opacidad, s.vapor[1].opacidad, s.inclina];
+  planos(sorbos[0]!).forEach((valor, i) => assert.ok(Math.abs(valor - planos(sorbos.at(-1)!)[i]!) < 0.05, "salta en " + i));
 });

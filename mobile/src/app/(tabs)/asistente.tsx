@@ -206,7 +206,7 @@ function Chat({ userId, preguntas, ia, onToggle }: { userId: string; preguntas: 
 
   return (
     <Card style={{ gap: 12 }}>
-      <View style={[styles.row, { gap: 10 }]}><Cara size={36} gesto={busy ? "piensa" : "tranquilo"} /><T variant="subtitle" style={{ flex: 1 }}>{ia ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</T></View>
+      <View style={[styles.row, { gap: 10 }]}><Cara size={36} /><T variant="subtitle" style={{ flex: 1 }}>{ia ? "¿En qué te ayudo?" : "Permití que la IA te asista"}</T></View>
       {!ia ? (
         <>
           <T variant="small" style={{ fontSize: 14, lineHeight: 20 }}>Te ayuda a organizar tus gastos, llegar a fin de mes y cumplir tus metas, a partir de tus propios números.</T>
@@ -220,7 +220,7 @@ function Chat({ userId, preguntas, ia, onToggle }: { userId: string; preguntas: 
               <Text style={{ fontSize: 15, lineHeight: 22, color: item.rol === "persona" ? "#ffffff" : colors.text }}>{limpio(item.texto)}</Text>
             </View>
           ))}
-          {busy ? <T variant="small">Mirando tus números…</T> : null}
+          {busy ? <View style={[styles.row, { gap: 12 }]}><Cara size={108} gesto="piensa" /><T style={{ flex: 1, fontSize: 15 }} color={colors.muted}>Mirando tus números…</T></View> : null}
           {mensajes.length === 0 ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {preguntas.map((question) => (

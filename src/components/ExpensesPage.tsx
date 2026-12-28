@@ -17,6 +17,7 @@ import { countedFixedRows, useFixed, type FixedRowView } from "../lib/fixed";
 import { PaySheet, ProviderIcon } from "./sheets";
 import { hasDetail, notaDelPago, useMovements, type MovementType } from "../lib/movements";
 import { usePayees } from "../lib/payees";
+import { useAvisoDePlata } from "../lib/plata";
 import { Origin, ReviewCard } from "./ReviewCard";
 import LocationPrompt from "./LocationPrompt";
 import MovementDetail from "./MovementDetail";
@@ -66,6 +67,7 @@ export default function ExpensesPage() {
   const pendingTotal = pendingFixed.reduce((sum, row) => sum + row.amount, 0) + pendingCards.reduce((sum, entry) => sum + entry.summary.total, 0);
   // El asistente habla del mes en curso, no de los que ya cerraron.
   const { limites, ingreso: ingresoDeclarado } = useLimites(user.id);
+  useAvisoDePlata(user.id, movements, loaded, { cobro, ingreso: ingresoDeclarado });
   const { metas } = useMetas(user.id, all, cobro);
   const inflacion = useInflacion();
   const { cards, items: cardItems, statements, payments } = cardsData;

@@ -52,7 +52,7 @@ export function BarraInferior({ state, emitter, navigateToTab, insets, avisos, g
               style={({ pressed }) => [{ height: medio ? ALTO + LOMA - 4 : ALTO, alignItems: "center", justifyContent: "flex-end", gap: medio ? 3 : 5, paddingBottom: 9, opacity: pressed ? 0.7 : 1 }, medio ? { width: MEDIO } : { flex: 1 }]}>
               {medio ? (
                 <View>
-                  <Cara size={50} gesto={gesto} />
+                  <Cara size={50} gesto={gesto} festeja />
                   {avisos > 0 ? <View style={{ position: "absolute", right: -8, top: -2, minWidth: 22, height: 22, paddingHorizontal: 4, borderRadius: 11, borderWidth: 2, borderColor: colors.barra, backgroundColor: "#d92c4e", alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: 11, lineHeight: 14, fontWeight: "600" }}>{avisos}</Text></View> : null}
                 </View>
               ) : <Icon name={tab.icon} size={23} strokeWidth={active ? 2.3 : 1.9} color={active ? colors.text : colors.muted} />}

@@ -15,6 +15,7 @@ import { despedirEntrada, useFase } from "../../lib/entrada";
 import { useMovements } from "../../lib/movements";
 import { useColors } from "../../lib/theme";
 import { useAsistente } from "../../lib/asistente";
+import { useAvisoDePlata } from "../../lib/plata";
 import { MetaEnInicio, PrisEnInicio } from "../../components/AsistenteEnInicio";
 import { CargaSola } from "../../components/CargaSola";
 import { CategoriasDelMes } from "../../components/CategoriasDelMes";
@@ -42,7 +43,7 @@ export default function Home() {
   const cobro = useMiCobro(userId);
   const [month, setMonth] = useState(() => currentCycle(cobro));
   const [tab, setTab] = useState<MovementType>("gasto");
-  const { analisis } = useAsistente(userId);
+  const { analisis, ingreso } = useAsistente(userId);
   const fase = useFase();
 
   const totals = useMemo(() => monthTotals(data.movements, month, cobro), [data.movements, month, cobro]);
@@ -63,6 +64,7 @@ export default function Home() {
   // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
   const partes = useMemo(() => (known ? repartir(agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), totals.income) : null), [known, agrupar, totals.income]);
   useEffect(() => { if (data.error && !data.loaded) despedirEntrada(); }, [data.error, data.loaded]);
+  useAvisoDePlata(userId, data.movements, data.loaded, { cobro, ingreso });
 
   // El mes en curso se compara hasta hoy; uno cerrado, entero.
   const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (month === currentCycle(cobro) ? " a esta altura" : "");

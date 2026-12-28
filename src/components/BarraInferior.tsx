@@ -44,7 +44,7 @@ export default function BarraInferior({ avisos, gesto }: { avisos: number; gesto
           {({ isActive }) => (
             <>
               <span className="absolute -top-[16px]">
-                <Cara size={50} gesto={gesto} />
+                <Cara size={50} gesto={gesto} festeja />
                 {avisos > 0 && <span className="absolute -right-2 -top-0.5 rounded-full ring-2 ring-[var(--barra)]"><Avisos count={avisos} /></span>}
               </span>
               Pris

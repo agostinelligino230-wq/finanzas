@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Search, Upload, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
+import Cara from "./Cara";
 import { Card, ErrorBox } from "./ui";
 import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
@@ -97,6 +98,7 @@ export default function TransactionsPage() {
 
         {lista.length === 0 ? (
           <Card className="py-10 text-center">
+            {!texto && <Cara size={84} gesto="duerme" className="mx-auto mb-4" />}
             <p className="font-semibold">{texto ? "Nada coincide con «" + texto + "»" : filter === "gasto" ? "No hay gastos en este mes" : filter === "ingreso" ? "No hay ingresos en este mes" : "No hay movimientos en este mes"}</p>
             {texto && <button type="button" onClick={cerrarBusqueda} className="mt-2 min-h-11 text-sm font-semibold text-[var(--primary-text)]">Borrar la búsqueda</button>}
           </Card>

@@ -10,6 +10,7 @@ import { useMiCobro } from "../../lib/cobro";
 import { useCategories } from "../../lib/categories";
 import { useMovements } from "../../lib/movements";
 import { radius, useColors } from "../../lib/theme";
+import { Cara } from "../../components/Cara";
 import { Icon } from "../../components/Icon";
 import { Cargar } from "../../components/Cargar";
 import { MovementLine, ReviewList } from "../../components/movements";
@@ -85,6 +86,7 @@ export default function Movements() {
 
           {!data.loaded ? (data.error ? null : <Loading label="Cargando tus movimientos…" />) : lista.length === 0 ? (
             <Card style={{ alignItems: "center", paddingVertical: 32, gap: 8 }}>
+              {text ? null : <Cara size={84} gesto="duerme" style={{ marginBottom: 6 }} />}
               <T variant="subtitle" style={{ textAlign: "center" }}>{text ? "Nada coincide con «" + query.trim() + "»" : filter === "gasto" ? "No hay gastos en este mes" : filter === "ingreso" ? "No hay ingresos en este mes" : "No hay movimientos en este mes"}</T>
               {text ? <Button label="Borrar la búsqueda" variant="ghost" onPress={cerrarBusqueda} /> : <T variant="small">Cargá uno con los botones de arriba.</T>}
             </Card>

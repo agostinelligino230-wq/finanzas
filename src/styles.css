@@ -166,10 +166,13 @@ select option { background: var(--surface); color: var(--text); }
 /* Pris: parpadea, mira a los costados cuando piensa y se alegra cuando venís bien. Los colores de adentro dan una vuelta cada tanto y, mientras piensa, seguido. */
 .cara[data-grande] { animation: flota 3.8s ease-in-out infinite; }
 @keyframes flota { 50% { transform: translateY(-4.5%); } }
-.cara .ojos { transform-box: fill-box; transform-origin: center; animation: parpadea 5.2s infinite; }
+.cara g { transform-origin: 0 0; }
+.cara .ojos { animation: parpadea 5.2s infinite; }
 .cara .colores { transform-origin: 180px 300px; animation: vuelta 16s cubic-bezier(.45, 0, .55, 1) infinite; }
 .cara[data-estado="piensa"] .ojos { animation: mira 1.5s ease-in-out infinite; }
 .cara[data-estado="piensa"] .colores { animation: gira 1.4s linear infinite; }
+.cara[data-te] .ojos, .cara[data-estado="duerme"] .ojos { animation: none; }
+.cara[data-te] .colores { animation-duration: 8s; }
 .cara[data-estado="atento"] .ojos { animation-duration: 3.4s; }
 .cara[data-estado="contento"] .ojos { animation: salta 5.2s ease-in-out infinite; }
 @keyframes parpadea { 0%, 43%, 47%, 94%, 98%, 100% { transform: scaleY(1); } 45%, 96% { transform: scaleY(.08); } }
