@@ -80,6 +80,7 @@ export function PrismaInicio({ partes, entro }: { partes: Parte[] | null; entro:
 
 const PACIENCIA = 4; // Segundos que espera los datos con el logo armado. Después se va y queda la carga normal de Inicio.
 const DESPEDIDA = 0.35;
+const TOPE = 4.5; // En un teléfono muy lento la entrada se corta acá, llegue o no al final.
 // La entrada: entra la luz, se prende el prisma, salen los colores y cada uno llega a su gasto. Va una sola vez y se saltea tocando.
 export function Entrada() {
   return useFase() === "lista" ? null : <Animacion />;
@@ -92,17 +93,19 @@ function Animacion() {
   const saltar = useRef(false);
 
   useEffect(() => {
-    let previo = performance.now(), ahora = 0, espera = 0, adios = 0;
+    let previo = performance.now(), ahora = 0, espera = 0, adios = 0, andando = 0;
     let frame = requestAnimationFrame(function paso(instante) {
-      const pasaron = Math.min(0.05, Math.max(0, instante - previo) / 1000); // Si se traba, la animación no salta.
+      const real = Math.max(0, instante - previo) / 1000;
+      const pasaron = Math.min(0.1, real); // Si se traba un momento, la animación no salta.
       previo = instante;
       const { partes: datos, caja, aOtraPantalla, fase } = leerEntrada();
       const esperando = ahora >= ESPERA && ahora < ESPERA + 0.05 && (aOtraPantalla || datos === null || caja === null);
+      if (!esperando) andando += real;
       if (adios > 0 || (esperando && (aOtraPantalla || espera >= PACIENCIA))) adios += pasaron;
       else if (esperando) espera += pasaron;
       else ahora += pasaron;
       if (fase === "entrando" && ahora >= LLEGAN_NOMBRES) avanzarEntrada("nombres");
-      if (saltar.current || ahora >= FIN || adios >= DESPEDIDA) { avanzarEntrada("lista"); return; }
+      if (saltar.current || ahora >= FIN || andando >= TOPE || adios >= DESPEDIDA) { avanzarEntrada("lista"); return; }
       setCuadro({ t: ahora, sale: adios / DESPEDIDA });
       frame = requestAnimationFrame(paso);
     });
