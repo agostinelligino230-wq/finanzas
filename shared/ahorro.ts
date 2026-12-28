@@ -1,7 +1,7 @@
 // Metas de ahorro y guía de presupuesto: datos y reglas que comparten la web y la app del celular.
 import { currentCycle, type Cobro } from "./cobro";
 import type { Plan } from "./metas";
-import { counts, type Movement } from "./movimientos";
+import { counts, esAhorro, type Movement } from "./movimientos";
 
 export type GoalPeriod = "mensual" | "semestral" | "anual";
 export type GoalIcon = "phone" | "laptop" | "trip" | "piggy";
@@ -21,12 +21,24 @@ const palabras = (text: string) => text.toLowerCase().normalize("NFD").replace(/
 // Lo que se gasta en la categoría Ahorro va solo a las metas: si el movimiento nombra una («Ahorro viaje»), a esa;
 // si no, primero se reparte entre las que tienen plan, según lo que pide cada una por mes, y lo que sobra completa las demás
 // en orden, de la más vieja a la más nueva. Un plan que arranca más adelante espera su turno. Cuenta desde la última vez que se escribió el monto a mano.
+// Lo que se vuelve a usar («Volver a usar») sale primero de lo que sobró y después de las metas, de la última a la primera.
 // sinMeta: lo que sobró porque ya estaban todas completas.
 export function metasConMovimientos(goals: Goal[], movements: Movement[], cobro?: Cobro | null) {
   const metas = goals.map((goal) => ({ ...goal, saved: goal.saved - (goal.auto ?? 0), auto: 0, ultimo: null as string | null }));
   const orden = [...metas].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   let sinMeta = 0;
-  for (const aporte of movements.filter((item) => item.type === "gasto" && item.category === "ahorro" && counts(item)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+  for (const aporte of movements.filter((item) => esAhorro(item) && counts(item)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (aporte.type === "ingreso") {
+      let quita = aporte.amount - Math.min(sinMeta, aporte.amount);
+      sinMeta = Math.max(0, sinMeta - aporte.amount);
+      for (const goal of [...orden].reverse()) {
+        const parte = Math.min(quita, goal.auto);
+        goal.saved -= parte;
+        goal.auto -= parte;
+        quita -= parte;
+      }
+      continue;
+    }
     const abiertas = orden.filter((goal) => goal.savedAt && Date.parse(aporte.createdAt) > Date.parse(goal.savedAt));
     if (abiertas.length === 0) continue;
     const dice = new Set(palabras(aporte.description + " " + (aporte.note ?? "")));

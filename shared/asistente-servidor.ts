@@ -11,6 +11,7 @@ export { getInflacion } from "./inflacion";
 export { fromRow, loadAllRows } from "./movimientos";
 export { COMPRA_POR_COMPRA } from "./compras-tarjeta";
 export { descripcionDelSueldo } from "./preguntas";
+export { avisoDelRepaso, porOrdenar } from "./repaso";
 export { conDestino, cuentaFromRow, diaDelSueldo, plataDe } from "./saldos";
 export { ordenarPagos } from "./un-pago";
 export { cardFromRow, cardItemFromRow, cardPaymentFromRow, statementFromRow } from "./tarjetas";

@@ -8,7 +8,7 @@ import { countedFixedRows, dueDateIn, FIXED_EXPENSE_CATEGORY, type FixedRowView 
 import { money, monthLabel, shiftMonth } from "./format";
 import { factorInflacion, type Inflacion } from "./inflacion";
 import { estadoDeMeta, guiaConPlan, mesEnTexto, planPara, reservaDelMes, textoDelPlan, type EstadoMeta } from "./metas";
-import { counts, needsReview, type Movement } from "./movimientos";
+import { counts, esAhorro, needsReview, totalesDe, type Movement } from "./movimientos";
 import { fijosDelResumen, yaSumadoDelResumen } from "./compras-tarjeta";
 import { loQueQueda, type Plata } from "./saldos";
 import { ordenarPagos } from "./un-pago";
@@ -79,10 +79,9 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
 
   const suman = movements.filter(counts);
   const delMes = suman.filter((item) => inCycle(item.date, month, cobro));
-  const gastos = delMes.filter((item) => item.type === "gasto");
-  const ingreso = suma(delMes.filter((item) => item.type === "ingreso"));
-  const gastoTotal = suma(gastos);
-  const ahorrado = suma(gastos.filter((item) => item.category === "ahorro"));
+  const gastos = delMes.filter((item) => item.type === "gasto" && !esAhorro(item));
+  const { income: ingreso, expense: gastoTotal, savings, available } = totalesDe(delMes);
+  const ahorrado = Math.max(0, savings); // Si volvió a usar más de lo que separó, este mes no ahorró nada.
   const diaADia = gastos.filter(esDiaADia);
   const hastaHoy = diaADia.filter((item) => item.date <= today);
   const gastado = suma(hastaHoy);
@@ -100,7 +99,7 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
     if (variables.length === 0) return [];
     // Hasta el mismo día del mes que hoy, para comparar parejo.
     const corte = sumarDias(range.from, dia - 1);
-    return [{ ingreso: suma(items.filter((item) => item.type === "ingreso")), variables, alMismoDia: variables.filter((item) => item.date <= corte) }];
+    return [{ ingreso: totalesDe(items).income, variables, alMismoDia: variables.filter((item) => item.date <= corte) }];
   });
   // Si empezó a mitad de este mes, lo de antes no se sabe: el límite y el ritmo cuentan solo desde ese día.
   const inicio = primero !== null && primero < today ? primero : today;
@@ -135,7 +134,7 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
   const faltaPagar = filas.filter((row) => !row.paid).reduce((total, row) => total + row.amount, 0) + plasticos.filter((entry) => !entry.pagada).reduce((total, entry) => total + entry.total, 0);
   // Con los saldos de verdad, las compras con tarjeta todavía no salieron de la cuenta: hay que pagar el resumen entero.
   const yaDescontado = plata?.real ? 0 : plasticos.filter((entry) => !entry.pagada).reduce((total, entry) => total + entry.ya, 0);
-  const disponible = loQueQueda(plata, ingreso - gastoTotal);
+  const disponible = loQueQueda(plata, available);
   const apartado = plata && !plata.real ? plata.apartadoEsteMes : 0;
   // Con un plan aceptado, se reserva lo que pide el plan. Si no, el 10 % de la guía.
   const estados = goals.map((goal) => estadoDeMeta(goal, month));
@@ -182,7 +181,7 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
   // La guía de presupuesto con lo que pasó de verdad: lo gastado y lo que todavía falta pagar de fijos y tarjetas.
   const pendiente = [...filas.filter((row) => !row.paid).map((row) => ({ key: renglonDe(FIXED_EXPENSE_CATEGORY[row.item.category]), amount: row.amount })), ...plasticos.filter((entry) => !entry.pagada).map((entry) => ({ key: "deudas" as BudgetKey, amount: entry.total - entry.ya }))];
   const guia = guiaConPlan(conPlan && ingresoBase > 0 ? (ahorroSugerido / ingresoBase) * 100 : null).map((item): GuiaFila => {
-    const gastadoAca = suma(gastos.filter((entry) => renglonDe(entry.category) === item.key));
+    const gastadoAca = item.key === "ahorro" ? ahorrado : suma(gastos.filter((entry) => renglonDe(entry.category) === item.key));
     const porPagar = pendiente.filter((entry) => entry.key === item.key).reduce((total, entry) => total + entry.amount, 0);
     return { ...item, gastado: gastadoAca, porPagar, ideal: ingresoBase > 0 ? (ingresoBase * item.percentage) / 100 : null, parte: ingresoBase > 0 ? ((gastadoAca + porPagar) / ingresoBase) * 100 : null };
   });
@@ -197,7 +196,7 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
 // El ingreso con el que se pasó de lo habitual: identifica «te entró un extra» para avisar una vez por cada uno.
 function ingresosDelMes(delMes: Movement[], habitual: number) {
   let total = 0;
-  return habitual > 0 ? delMes.filter((item) => item.type === "ingreso").sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).filter((item) => { total += item.amount; return total > habitual * MARGEN_INGRESO; }).at(-1) ?? null : null;
+  return habitual > 0 ? delMes.filter((item) => item.type === "ingreso" && !esAhorro(item)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).filter((item) => { total += item.amount; return total > habitual * MARGEN_INGRESO; }).at(-1) ?? null : null;
 }
 
 // Hasta tres sugerencias, de la que más plata mueve a la que menos.
@@ -345,14 +344,14 @@ export function alertaParaAvisar(data: Analisis, enviadas: ReadonlySet<string>) 
 export function resumenParaIA(data: Analisis, { fijos, movements: todos, tarjetas, cobro, today }: Pick<Entrada, "fijos" | "movements" | "tarjetas" | "cobro" | "today">) {
   const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
   const n = (value: number | null) => (value === null ? null : Math.round(value));
-  const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
+  const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && !esAhorro(item) && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
   const nombre = (item: Movement) => (item.source === "fijo" ? "Gasto fijo" : item.source === "tarjeta" ? "Tarjeta" : data.categorias.find((entry) => entry.category.id === item.category)?.category.name ?? "Otros");
   return {
     hoy: today, mes: monthLabel(data.month), desde: data.from, hasta: data.to, dia_del_mes: data.dia, dias_que_quedan_contando_hoy: data.diasQuedan,
     resumen: data.titulo + ". " + data.detalle,
     ingresos: { este_mes: n(data.ingreso), base_para_el_limite: n(data.ingresoBase), es_estimado: data.ingresoEstimado, habitual_por_mes: n(data.ingresoHabitual), habitual_segun: data.ingresoDeclarado !== null ? "lo que dijo la persona" : "promedio de meses anteriores", extra_este_mes: n(data.ingresoExtra) },
     empezo_a_usar_la_app_este_mes_el: data.arranque,
-    gasto_total_del_mes: n(data.gastoTotal), disponible_ahora: n(data.disponible), disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : "ingresos menos gastos del mes",
+    gasto_total_del_mes: n(data.gastoTotal), disponible_ahora: n(data.disponible), disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : "ingresos menos gastos y menos lo que separó para ahorrar este mes",
     ...(data.saldo ? { saldo_de_sus_cuentas: n(data.saldo.total), apartado_como_reserva: n(data.saldo.apartado) } : {}), fijos_y_tarjetas_del_mes: n(data.reservado), falta_pagar_de_fijos_y_tarjetas: n(data.faltaPagar), de_eso_ya_descontado_compra_por_compra: n(data.yaDescontado),
     dia_a_dia: {
       aclaracion: "gastos sin contar fijos, tarjetas ni ahorro", gastado: n(data.gastado), ya_cargado_a_futuro: n(data.agendado), limite_del_mes: n(data.limite),

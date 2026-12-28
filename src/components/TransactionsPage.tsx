@@ -9,7 +9,7 @@ import MovementRow from "./MovementRow";
 import { findCategory, useCategories, type Category } from "../lib/categories";
 import { money, monthLabel, shiftMonth, timeLabel } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
-import { counts, useMovements, type Movement } from "../lib/movements";
+import { counts, esAhorro, useMovements, type Movement } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { ReviewCard } from "./ReviewCard";
 
@@ -26,7 +26,7 @@ function downloadCsv(rows: Movement[], categories: Category[], fileName: string)
   const header = ["Fecha", "Hora", "Tipo", "Categoría", "Detalle", "Monto (pesos)", "Estado", "Moneda original", "Monto original", "Cotización"];
   const lines = rows.map((item) => {
     const category = findCategory(categories, item.type, item.category);
-    return [item.date, timeLabel(item.createdAt), item.type === "gasto" ? "Gasto" : "Ingreso", category.name, item.description, item.type === "gasto" ? -item.amount : item.amount, item.type === "gasto" ? (item.paid ? "Pagado" : "Pendiente") : "Cobrado", item.currency, item.original ?? "", item.rate ?? ""].map(csvCell).join(";");
+    return [item.date, timeLabel(item.createdAt), esAhorro(item) ? "Ahorro" : item.type === "gasto" ? "Gasto" : "Ingreso", category.name, item.description, item.type === "gasto" ? -item.amount : item.amount, esAhorro(item) ? (item.type === "gasto" ? "Separado" : "Vuelto a usar") : item.type === "gasto" ? (item.paid ? "Pagado" : "Pendiente") : "Cobrado", item.currency, item.original ?? "", item.rate ?? ""].map(csvCell).join(";");
   });
   const blob = new Blob(["﻿" + [header.join(";"), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -58,7 +58,7 @@ export default function TransactionsPage() {
     const text = query.trim().toLowerCase();
     return listed.filter((item) => {
       if (!inCycle(item.date, month, cobro)) return false;
-      if (filter !== "todos" && item.type !== filter) return false;
+      if (filter !== "todos" && (item.type !== filter || esAhorro(item))) return false; // Lo que se separa para ahorrar no es un gasto ni un ingreso.
       if (!text) return true;
       const category = findCategory(categories, item.type, item.category);
       return item.description.toLowerCase().includes(text) || category.name.toLowerCase().includes(text) || (item.note ?? "").toLowerCase().includes(text) || (item.place.name ?? "").toLowerCase().includes(text);

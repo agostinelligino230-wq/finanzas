@@ -2,7 +2,7 @@
 // Lo usan la web y la app del celular, en Inicio.
 import { cycleRange, currentCycle, type Cobro } from "./cobro";
 import { shiftMonth, shortMonth, todayISO } from "./format";
-import type { Movement } from "./movimientos";
+import { totalesDe, type Movement } from "./movimientos";
 
 const mas = (day: string, days: number) => {
   const date = new Date(day + "T12:00:00");
@@ -20,7 +20,7 @@ export function sinMesesVacios<T>(filas: T[], tieneDatos: (fila: T) => boolean) 
 // Cuánto cambió, en %. null: no hay con qué comparar, o el cambio no llega al 1 %.
 export type Comparacion = { ingresos: number | null; gastos: number | null; contra: string };
 
-export function compararConElAnterior(movements: Pick<Movement, "date" | "type" | "amount">[], month: string, cobro?: Cobro | null, today = todayISO()): Comparacion {
+export function compararConElAnterior(movements: Pick<Movement, "date" | "type" | "amount" | "category">[], month: string, cobro?: Cobro | null, today = todayISO()): Comparacion {
   const anterior = shiftMonth(month, -1);
   const actual = cycleRange(month, cobro);
   const previo = cycleRange(anterior, cobro);
@@ -29,7 +29,7 @@ export function compararConElAnterior(movements: Pick<Movement, "date" | "type" 
   const hasta = enCurso ? today : actual.to;
   const corte = enCurso ? mas(previo.from, dias(actual.from, today)) : previo.to;
   const hastaPrevio = corte < previo.to ? corte : previo.to;
-  const suma = (type: Movement["type"], from: string, to: string) => movements.filter((item) => item.type === type && item.date >= from && item.date <= to).reduce((sum, item) => sum + item.amount, 0);
+  const suma = (type: Movement["type"], from: string, to: string) => totalesDe(movements.filter((item) => item.date >= from && item.date <= to))[type === "ingreso" ? "income" : "expense"];
   const cambio = (type: Movement["type"]) => {
     const antes = suma(type, previo.from, hastaPrevio);
     const ahora = suma(type, actual.from, hasta);

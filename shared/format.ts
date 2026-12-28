@@ -47,8 +47,8 @@ export const timeLabel = (iso: string) => {
 // Acepta "1.250.000", "1250000", "1250,50", "$ 1.250" o "US$ 30"
 export const parseAmount = (text: string) => {
   let cleaned = text.replace(/[^\d.,]/g, "");
-  // "12.50": un solo punto con 1 o 2 decimales y sin coma son centavos (teclados que solo tienen punto).
-  if (/^\d+\.\d{1,2}$/.test(cleaned)) return Number(cleaned);
+  // "12.50": un solo punto con 1 o 2 decimales y sin coma son centavos (teclados que solo tienen punto). "0.4918" también.
+  if (/^(\d+\.\d{1,2}|0\.\d+)$/.test(cleaned)) return Number(cleaned);
   cleaned = cleaned.replace(/\./g, "").replace(",", ".");
   const value = Number(cleaned);
   return Number.isFinite(value) ? value : NaN;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, Wallet, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { prefetchAll } from "../lib/cache";
 import { useUltimoAnalisis } from "../lib/asistente";
@@ -19,14 +19,15 @@ const mainItems = [
   { to: "/tarjetas", label: "Tarjetas", icon: CreditCard },
 ];
 const menuItems = [
-  { to: "/saldos", label: "Saldos y reserva", icon: Wallet },
+  { to: "/saldos", label: "Saldos y ahorro", icon: Wallet },
+  { to: "/cambiar", label: "Dónde conviene cambiar", icon: ArrowLeftRight },
   { to: "/ahorro", label: "Metas", icon: Target },
   { to: "/graficos", label: "Gráficos", icon: BarChart3 },
   { to: "/sugerencias", label: "Guía de presupuesto", icon: Percent },
   { to: "/conectar", label: "Conectar cuentas", icon: Landmark },
   { to: "/avisos", label: "Notificaciones", icon: Bell },
 ];
-const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }];
+const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }, { to: "/repaso", label: "Repaso del día" }];
 // Aviso para pasar a la app: aparece solo cuando hay enlace de la tienda (en el celular, solo el de su sistema).
 const stores = [
   { label: "Android", url: import.meta.env.VITE_APP_ANDROID_URL as string | undefined, device: /android/i },

@@ -4,8 +4,8 @@ import { readCache, writeCache } from "./cache";
 import { todayISO } from "./format";
 import type { Cobro } from "../../shared/cobro";
 import { getDollarQuote } from "../../shared/dollar";
-import type { Currency, Movement } from "../../shared/movimientos";
-import { claveDeCuenta, corregirSaldo, cuentaFromRow, plataDe, type Cuenta, type CuentaRow } from "../../shared/saldos";
+import type { Movement } from "../../shared/movimientos";
+import { claveDeCuenta, corregirSaldo, cuentaFromRow, plataDe, type Cuenta, type CuentaRow, type MonedaDeCuenta } from "../../shared/saldos";
 
 export async function guardarDondeCobra(userId: string, provider: string | null) {
   if (!supabase) return false;
@@ -59,13 +59,14 @@ export function useCuentas(userId: string, movements: Movement[], cobro: Cobro |
   const plata = useMemo(() => (cuentas.length > 0 ? plataDe(cuentas, movements, { today, cobro, dolar }) : null), [cuentas, movements, today, cobro, dolar]);
 
   // Poner un saldo por primera vez o corregirlo: la diferencia que no se puede explicar queda como «Sin identificar».
-  const guardar = async ({ provider, currency }: { provider: string; currency: Currency }, saldo: number, apartado: number) => {
+  // Lo separado para ahorrar no se guarda acá: es un movimiento aparte (cambioDeSeparado).
+  const guardar = async ({ provider, currency }: { provider: string; currency: MonedaDeCuenta }, saldo: number) => {
     if (!supabase) return false;
     const anterior = cuentas.find((cuenta) => claveDeCuenta(cuenta) === claveDeCuenta({ provider, currency }));
     const { sinIdentificar, asignar } = anterior ? corregirSaldo(anterior, saldo, movements, todayISO()) : { sinIdentificar: 0, asignar: [] };
     const rate = currency === "USD" ? dolar ?? (await getDollarQuote())?.buy ?? null : null;
     if (currency === "USD" && sinIdentificar !== 0 && rate === null) { setError("No pude traer la cotización del dólar. Probá en un rato."); return false; }
-    const { data, error: saveError } = await supabase.rpc("set_account_balance", { p_provider: provider, p_currency: currency, p_balance: saldo, p_reserved: apartado, p_assign: asignar, p_diff: sinIdentificar, p_rate: rate });
+    const { data, error: saveError } = await supabase.rpc("set_account_balance", { p_provider: provider, p_currency: currency, p_balance: saldo, p_reserved: anterior?.apartado ?? 0, p_assign: asignar, p_diff: sinIdentificar, p_rate: rate });
     if (saveError || !data) { setError("No se pudo guardar el saldo. Probá de nuevo."); return false; }
     const guardada = cuentaFromRow(data as CuentaRow);
     setError("");

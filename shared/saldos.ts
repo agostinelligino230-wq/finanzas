@@ -3,12 +3,16 @@
 // También lo que aparta: está en la cuenta, pero no figura como plata para gastar.
 import { currentCycle, cycleRange, inCycle, type Cobro } from "./cobro";
 import { esCompraConTarjeta } from "./compras-tarjeta";
-import { money, shiftMonth, usd } from "./format";
-import { counts, esSeguro, type Currency, type Movement } from "./movimientos";
+import { money, shiftMonth } from "./format";
+import { montoEn } from "./monedas";
+import { aporteDe, counts, esAhorro, esReserva, esSeguro, RESERVA, type Currency, type Movement, type NewMovement } from "./movimientos";
 import { findProvider } from "./providers";
 
-// Una por entidad y moneda. saldo: lo que dijo la persona, y saldoAl: cuándo. apartado: cuánto de eso no es para gastar.
-export type Cuenta = { provider: string; currency: Currency; saldo: number; saldoAl: string; apartado: number; apartadoAl: string | null };
+// Los saldos se llevan en pesos o en dólares.
+export type MonedaDeCuenta = "ARS" | "USD";
+// Una por entidad y moneda. saldo: lo que dijo la persona, y saldoAl: cuándo.
+// apartado: lo que se apartó antes de que cada vez quedara anotada como un movimiento (RESERVA). Se sigue contando; lo nuevo son movimientos.
+export type Cuenta = { provider: string; currency: MonedaDeCuenta; saldo: number; saldoAl: string; apartado: number; apartadoAl: string | null };
 export type CuentaRow = { provider: string; currency: string; balance: number | string; balance_at: string; reserved: number | string; reserved_at: string | null };
 export const EFECTIVO = "efectivo";
 export const OTRA_CUENTA = "otra"; // Un pase a una cuenta propia que no está cargada.
@@ -31,7 +35,8 @@ function cuentaDesde(item: Movement, saldoAl: string, today: string) {
 
 // Cuánto movió ese movimiento en esa cuenta.
 function efecto(item: Movement, cuenta: Cuenta, today: string) {
-  if (item.source === AJUSTE || !esSeguro(item) || !cuentaDesde(item, cuenta.saldoAl, today)) return 0;
+  // Lo que se separa para ahorrar no sale de la cuenta.
+  if (item.source === AJUSTE || esReserva(item) || !esSeguro(item) || !cuentaDesde(item, cuenta.saldoAl, today)) return 0;
   const value = enMoneda(item, cuenta.currency);
   if (item.propio) {
     if (item.cuenta === cuenta.provider) return value;
@@ -47,9 +52,13 @@ export const saldoDe = (cuenta: Cuenta, movements: Movement[], today: string) =>
 
 // Lo que se cargó a mano (o se marcó pagado) y no se sabe de qué cuenta salió: falta en alguna, así que se resta del total.
 const sinCuenta = (movements: Movement[], desde: string, today: string) => movements.filter((item) =>
-  counts(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
+  counts(item) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
 
-export type SaldoDeCuenta = { cuenta: Cuenta; saldo: number; libre: number; pesos: number | null };
+// Cuánto hay separado para ahorrar en una cuenta, en su moneda: lo de antes más lo que fue separando y volviendo a usar.
+export const separadoEn = (provider: string, currency: Currency, movements: Movement[]) => centavos(movements.reduce((total, item) => (esReserva(item) && counts(item) && item.cuenta === provider && item.currency === currency
+  ? total + aporteDe({ type: item.type, amount: currency === "ARS" ? item.amount : item.original ?? 0 }) : total), 0));
+
+export type SaldoDeCuenta = { cuenta: Cuenta; saldo: number; apartado: number; libre: number; pesos: number | null };
 export type Plata = {
   real: boolean; // Hay saldos cargados: lo que queda sale de las cuentas y no de restar movimientos.
   cuentas: SaldoDeCuenta[]; total: number; apartado: number; sinCuenta: number; libre: number;
@@ -67,14 +76,17 @@ export function plataDe(cuentas: Cuenta[], movements: Movement[], { today, cobro
   const enPesos = (value: number, currency: Currency) => (currency === "ARS" ? value : cambio === null ? null : value * cambio);
   const lista = cuentas.map((cuenta): SaldoDeCuenta => {
     const saldo = saldoDe(cuenta, movements, today);
-    return { cuenta, saldo, libre: centavos(saldo - Math.min(cuenta.apartado, Math.max(0, saldo))), pesos: enPesos(saldo, cuenta.currency) };
+    const separado = Math.max(0, cuenta.apartado + separadoEn(cuenta.provider, cuenta.currency, movements));
+    return { cuenta, saldo, apartado: separado, libre: centavos(saldo - Math.min(separado, Math.max(0, saldo))), pesos: enPesos(saldo, cuenta.currency) };
   });
   // Una cuenta con todo apartado es solo una reserva: no alcanza para saber cuánto hay para gastar.
-  const real = lista.some(({ cuenta, libre }) => !(cuenta.apartado > 0 && libre <= 0));
+  const real = lista.some(({ apartado, libre }) => !(apartado > 0 && libre <= 0));
   const total = lista.reduce((sum, entry) => sum + (entry.pesos ?? 0), 0);
-  const apartado = lista.reduce((sum, { cuenta, saldo, libre }) => sum + (enPesos(saldo - libre, cuenta.currency) ?? 0), 0);
   const desde = cuentas.reduce<string | null>((min, cuenta) => (min === null || Date.parse(cuenta.saldoAl) < Date.parse(min) ? cuenta.saldoAl : min), null);
-  const aparte = desde === null ? 0 : sinCuenta(movements, desde, today).reduce((sum, item) => sum + (item.type === "gasto" ? 1 : -1) * (item.amount + item.yaSumado), 0);
+  const sueltos = desde === null ? [] : sinCuenta(movements, desde, today);
+  const aparte = sueltos.reduce((sum, item) => sum + (esAhorro(item) ? 0 : (item.type === "gasto" ? 1 : -1) * (item.amount + item.yaSumado)), 0);
+  // Lo que se anotó como ahorro sin decir en qué cuenta está («Separar» en una meta) también es plata apartada.
+  const apartado = lista.reduce((sum, { cuenta, saldo, libre }) => sum + (enPesos(saldo - libre, cuenta.currency) ?? 0), 0) + sueltos.reduce((sum, item) => sum + (esAhorro(item) ? aporteDe(item) : 0), 0);
   return {
     real, cuentas: lista, sinCotizar: lista.some(({ saldo, pesos }) => pesos === null && saldo !== 0), total: Math.round(total), apartado: Math.round(apartado), sinCuenta: Math.round(aparte), libre: Math.round(total - apartado - aparte),
     apartadoEsteMes: Math.round(cuentas.reduce((sum, cuenta) => sum + (cuenta.apartadoAl && inCycle(diaDe(cuenta.apartadoAl), month, cobro) ? enPesos(cuenta.apartado, cuenta.currency) ?? 0 : 0), 0)),
@@ -102,9 +114,10 @@ export function corregirSaldo(cuenta: Cuenta, nuevo: number, movements: Movement
 
 // Las entidades que ya mandan movimientos y todavía no tienen saldo, para ofrecerlas primero.
 export function cuentasQueFaltan(cuentas: Cuenta[], movements: Movement[], desde: string) {
-  const vistas = new Map<string, { provider: string; currency: Currency }>();
+  const vistas = new Map<string, { provider: string; currency: MonedaDeCuenta }>();
   for (const item of movements) {
     if (item.date < desde || !findProvider(item.source) || esCompraConTarjeta(item)) continue;
+    if (item.currency !== "ARS" && item.currency !== "USD") continue;
     const entry = { provider: item.source!, currency: item.currency };
     vistas.set(claveDeCuenta(entry), entry);
   }
@@ -132,15 +145,15 @@ export function conDestino(movements: Movement[]): Movement[] {
 
 // ---------- Con qué palabras se cuenta: las mismas en la web y en el celular ----------
 
-export const montoEn = (value: number, currency: Currency) => (currency === "USD" ? usd(value) : money(value));
+export { montoEn } from "./monedas";
 export const tituloDeLoQueQueda = (plata: Plata | null, queda: number) => (plata?.real ? (queda < 0 ? "Tus saldos no alcanzan" : "Te queda para gastar") : queda < 0 ? "Salió más de lo que entró" : "Te queda de este mes");
 // Debajo de lo que queda, con el enlace a los saldos.
 export const notaDeLoQueQueda = (plata: Plata | null): { texto: string; enlace: string } =>
   plata?.real && plata.sinCotizar ? { texto: "Según tus saldos, sin contar tus dólares: no llegó la cotización.", enlace: "Ver" }
-    : plata?.real ? { texto: "Según tus saldos" + (plata.apartado > 0 ? ", sin los " + money(plata.apartado) + " que apartaste." : "."), enlace: "Ver" }
-    : plata && plata.apartadoEsteMes > 0 ? { texto: "Sin los " + money(plata.apartadoEsteMes) + " que apartaste.", enlace: "Ver" } : { texto: "¿No coincide con tu banco?", enlace: "Poné tus saldos" };
+    : plata?.real ? { texto: "Según tus saldos" + (plata.apartado > 0 ? ", sin los " + money(plata.apartado) + " que separaste." : "."), enlace: "Ver" }
+    : plata && plata.apartadoEsteMes > 0 ? { texto: "Sin los " + money(plata.apartadoEsteMes) + " que separaste.", enlace: "Ver" } : { texto: "¿No coincide con tu banco?", enlace: "Poné tus saldos" };
 export const detalleDeSaldos = (plata: Plata) => (!plata.real ? "No figura como plata para gastar. Poné también el saldo de tus otras cuentas para ver cuánto te queda de verdad."
-  : "En tus cuentas hay " + money(plata.total) + (plata.apartado > 0 ? " y apartaste " + money(plata.apartado) : "") + "."
+  : "En tus cuentas hay " + money(plata.total) + (plata.apartado > 0 ? " y separaste " + money(plata.apartado) : "") + "."
     + (plata.sinCuenta > 0 ? " Ya resté " + money(plata.sinCuenta) + " que marcaste como pagado sin decir de qué cuenta salió." : plata.sinCuenta < 0 ? " Ya sumé " + money(-plata.sinCuenta) + " que cargaste a mano." : ""));
 
 // Al corregir un saldo: qué va a pasar con la diferencia. Vacío si coincide.
@@ -157,6 +170,50 @@ export function textoDeDiferencia(cuenta: Cuenta | null, nuevo: number, movement
 export function leerSaldo(saldo: string, apartado: string, leer: (text: string) => number): { hay: number; aparta: number; error: string } {
   const hay = saldo.trim() === "" ? NaN : leer(saldo);
   const aparta = apartado.trim() === "" ? 0 : leer(apartado);
-  return { hay, aparta, error: !Number.isFinite(hay) ? "Escribí cuánto hay en la cuenta." : !Number.isFinite(aparta) ? "Revisá cuánto apartás." : aparta > hay ? "No podés apartar más de lo que hay." : "" };
+  return { hay, aparta, error: !Number.isFinite(hay) ? "Escribí cuánto hay en la cuenta." : !Number.isFinite(aparta) ? "Revisá cuánto tenés separado." : aparta > hay ? "No podés separar más de lo que hay." : "" };
 }
 export const montoParaEditar = (value: number) => (value > 0 ? String(value).replace(".", ",") : "");
+
+// ---------- Separar para ahorrar ----------
+// No hace falta haber puesto el saldo: se anota cuánto se separó y en qué cuenta quedó, y desde ese momento no figura como plata para gastar.
+
+export type Separado = { provider: string; currency: Currency; monto: number; pesos: number };
+// Lo que hay separado ahora, por cuenta y moneda. pesos: a lo que se tomó cuando se separó.
+export function separados(movements: Movement[]): Separado[] {
+  const grupos = new Map<string, Separado>();
+  for (const item of movements) {
+    if (!esReserva(item) || !counts(item) || !item.cuenta) continue;
+    const clave = item.cuenta + ":" + item.currency;
+    const grupo = grupos.get(clave) ?? { provider: item.cuenta, currency: item.currency, monto: 0, pesos: 0 };
+    grupo.monto = centavos(grupo.monto + aporteDe({ type: item.type, amount: item.currency === "ARS" ? item.amount : item.original ?? 0 }));
+    grupo.pesos = centavos(grupo.pesos + aporteDe(item));
+    grupos.set(clave, grupo);
+  }
+  return [...grupos.values()].filter((grupo) => grupo.monto > 0).sort((a, b) => b.pesos - a.pesos);
+}
+
+// El movimiento que lo anota. rate: a cuánto se toma cada unidad, si no son pesos. volver: es plata separada que se vuelve a usar.
+export function separarPara({ provider, currency, monto, rate, date, volver = false }: { provider: string; currency: Currency; monto: number; rate: number | null; date: string; volver?: boolean }): NewMovement {
+  const otra = currency !== "ARS" && rate !== null;
+  return {
+    type: volver ? "ingreso" : "gasto", category: "ahorro", source: RESERVA, account: provider, date, paid: true,
+    description: volver ? "Volviste a usar lo ahorrado" : "Separado para ahorrar", amount: otra ? centavos(monto * rate) : monto,
+    ...(otra ? { currency, original: monto, rate } : {}),
+  };
+}
+
+// Al corregir en Saldos cuánto hay separado: el movimiento por la diferencia. null: quedó igual.
+export function cambioDeSeparado({ provider, currency }: Pick<Cuenta, "provider" | "currency">, antes: number, ahora: number, rate: number | null, date: string): NewMovement | null {
+  const diferencia = centavos(ahora - antes);
+  return Math.abs(diferencia) < 0.01 ? null : separarPara({ provider, currency, monto: Math.abs(diferencia), rate, date, volver: diferencia < 0 });
+}
+
+// A cuánto tomar lo que se separa: igual que el último ingreso en esa moneda, así de lo que entró se descuenta justo esa parte. Si no hay ninguno, la de hoy.
+export const cambioDelIngreso = (movements: Movement[], currency: Currency, provider?: string) => movements.reduce<Movement | null>((ultimo, item) => (
+  item.type === "ingreso" && !esAhorro(item) && counts(item) && item.currency === currency && item.rate && (!provider || item.source === provider) && (!ultimo || item.date > ultimo.date) ? item : ultimo), null)?.rate ?? null;
+
+// Dónde se puede separar: primero de donde vino el último ingreso y las que ya usa. El efectivo, siempre al final.
+export function cuentasParaSeparar(movements: Movement[], cuentas: Cuenta[], desde: string): string[] {
+  const usadas = movements.filter((item) => item.date >= desde && !esAhorro(item)).sort((a, b) => Number(b.type === "ingreso") - Number(a.type === "ingreso") || b.date.localeCompare(a.date)).flatMap((item) => (findProvider(item.source) ? [item.source!] : []));
+  return [...new Set([...usadas, ...cuentas.map((cuenta) => cuenta.provider).filter((id) => id !== EFECTIVO), EFECTIVO])];
+}

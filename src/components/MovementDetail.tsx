@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ExternalLink, MapPin, Pencil, Scissors, Split, Trash2, Undo2, X } from "lucide-react";
+import { Camera, Check, ExternalLink, MapPin, Pencil, PiggyBank, Scissors, Split, Trash2, Undo2, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import IconColorPicker from "./IconColorPicker";
 import { CategoryIcon, sheetField as field, sheetLabel as label } from "./ui";
 import { ProviderIcon } from "./sheets";
 import { RereadButton } from "./ReviewCard";
+import CotizacionSheet from "./CotizacionSheet";
+import SepararSheet from "./SepararSheet";
 import { COLORS, findCategory, type Category } from "../lib/categories";
 import { guardarDondeCobra } from "../lib/cuentas";
-import { dayLabel, money, parseAmount, timeLabel, usd } from "../lib/format";
+import { dayLabel, money, parseAmount, timeLabel } from "../lib/format";
 import { currentPosition, nearbyPlaces, type Point } from "../lib/location";
-import { notaDelPago, photoUrl, readFrom, type useMovements, type Movement } from "../lib/movements";
+import { counts, esAhorro, esReserva, notaDelPago, photoUrl, readFrom, signoDe, textoDelCambio, type useMovements, type Movement } from "../lib/movements";
 import { findPayee, payeeKey, type usePayees } from "../lib/payees";
 import { findProvider } from "../lib/providers";
 import { esIngreso, noEsIngreso, notaDelSueldo, separarPago, volverAUnir, type Respuesta } from "../../shared/preguntas";
-import { nombreDeCuenta } from "../../shared/saldos";
+import { EFECTIVO, nombreDeCuenta } from "../../shared/saldos";
 import { NINGUNO, notaDelFijo } from "../../shared/un-pago";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../shared/mapa";
 
@@ -145,6 +147,9 @@ export default function MovementDetail({ item, categories, data, payees, onClose
   const [styling, setStyling] = useState(false);
   const [icon, setIcon] = useState(payee?.icon ?? "Tag");
   const [color, setColor] = useState(payee?.color ?? COLORS[5]);
+  const [encima, setEncima] = useState<"separar" | "cambio" | null>(null); // Lo que se abre arriba del detalle.
+  const separado = esReserva(item); // Lo separado para ahorrar no es un gasto: acá solo se ve y se borra.
+  const cambio = textoDelCambio(item);
   const person = payee?.name ?? item.counterpartyName;
   const heading = isTransfer(item) && person ? (item.type === "gasto" ? "Enviaste a " : "Recibiste de ") + person : item.description || category.name;
   const dirty = categoryId !== item.category || note.trim() !== (item.note ?? "");
@@ -182,16 +187,18 @@ export default function MovementDetail({ item, categories, data, payees, onClose
   };
 
   return (
+    <>
     <div className="fixed inset-0 z-[60] flex items-end justify-end bg-black/50 sm:items-stretch" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={"Detalle de " + heading} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-5 pb-8 text-[var(--text)] shadow-2xl sm:max-h-none sm:max-w-md sm:rounded-none">
         <div className="flex justify-end"><button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--surface-2)]" aria-label="Cerrar"><X size={20} /></button></div>
         <div className="flex flex-col items-center text-center">
           {payee?.icon ? <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? COLORS[5] }} size={56} /> : provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={56} /> : <CategoryIcon category={category} size={56} />}
-          <p className="mt-3 text-3xl font-bold tabular-nums" style={{ color: item.type === "ingreso" ? "var(--income)" : undefined }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</p>
-          {item.currency === "USD" && item.original !== null && <p className="text-sm text-[var(--muted)]">{usd(item.original)} a {money(item.rate ?? 0)}</p>}
+          <p className="mt-3 text-3xl font-bold tabular-nums" style={{ color: item.type === "ingreso" && !esAhorro(item) ? "var(--income)" : undefined }}>{signoDe(item)}{money(item.amount)}</p>
+          {cambio && (item.type === "ingreso" && !separado ? <button type="button" onClick={() => setEncima("cambio")} className="toca min-h-11 px-2 text-sm text-[var(--muted)]">{cambio} · <span className="font-semibold text-[var(--primary-text)]">Ver el cambio</span></button> : <p className="text-sm text-[var(--muted)]">{cambio}</p>)}
           <p className="mt-1 font-semibold">{heading}</p>
           {notaDelPago(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelPago(item)}. Acá se suma solo la diferencia.</p>}
           {(notaDelFijo(item) || notaDelSueldo(item)) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelFijo(item) || notaDelSueldo(item)}.</p>}
+          {separado && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{item.type === "gasto" ? "Sigue en tu cuenta, pero no figura en lo que te queda." : "Volvió a figurar en lo que te queda."} Si lo borrás, queda como antes.</p>}
           {item.excluded && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</p>}
         </div>
 
@@ -210,7 +217,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           <Row title="Cuándo">{dayLabel(item.date)} · {timeLabel(item.createdAt)} hs</Row>
           {(person || item.counterpartyRef) && <Row title={item.type === "gasto" ? "Destino" : "De quién"}>{person}{person && item.counterpartyRef && <br />}{item.counterpartyRef}</Row>}
           {provider && <Row title="Origen">{provider.name}</Row>}
-          {item.cuenta && <Row title={item.propio ? "Entró en" : "Cuenta"}>{nombreDeCuenta(item.cuenta)}</Row>}
+          {item.cuenta && <Row title={item.propio ? "Entró en" : separado ? "Está en" : "Cuenta"}>{nombreDeCuenta(item.cuenta)}</Row>}
           {item.opRef && <Row title="Operación">{item.opRef}</Row>}
           <Row title="Se leyó de"><span className="flex items-center justify-end gap-1">{readFrom(item)}{item.fromMail && <span className="-my-3 -mr-3"><RereadButton item={item} onReread={data.reread} /></span>}</span></Row>
         </div>
@@ -229,15 +236,15 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           </div>
         )}
 
-        <Block title="Qué fue">
+        {!separado && <Block title="Qué fue">
           <select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSaved(false); }} aria-label="Categoría" className={field}>{options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
           <textarea value={note} onChange={(event) => { setNote(event.target.value); setSaved(false); }} rows={2} maxLength={300} placeholder="Ej.: kiosco, cigarrillos y gaseosa" aria-label="Nota" className={field + " mt-2 h-auto py-3"} />
           {dirty && <button type="button" disabled={saving} onClick={saveDetail} className="mt-2 h-11 w-full rounded-2xl bg-[var(--accent)] font-bold text-[var(--accent-text)] disabled:opacity-60">{saving ? "Guardando…" : "Guardar"}</button>}
           {saved && !dirty && <p className="mt-2 text-sm text-[var(--income)]">Guardado.</p>}
-        </Block>
+        </Block>}
 
-        <PlaceBlock key={item.id} item={item} savedPlace={payee?.placeName ?? null} onSave={savePlace} />
-        <PhotoBlock item={item} onUpload={(file) => data.uploadPhoto(item, file)} onRemove={() => data.removePhoto(item)} />
+        {!separado && <PlaceBlock key={item.id} item={item} savedPlace={payee?.placeName ?? null} onSave={savePlace} />}
+        {!separado && <PhotoBlock item={item} onUpload={(file) => data.uploadPhoto(item, file)} onRemove={() => data.removePhoto(item)} />}
 
         {splitting && (
           <Block title="Dividir en dos categorías">
@@ -253,15 +260,19 @@ export default function MovementDetail({ item, categories, data, payees, onClose
         {error && <p role="alert" className="mt-4 text-sm text-[var(--expense)]">{error}</p>}
 
         <div className="mt-5 grid gap-2">
+          {item.type === "ingreso" && !esAhorro(item) && counts(item) && <button type="button" onClick={() => setEncima("separar")} className={accion + " !border-transparent bg-[var(--primary-soft)] text-[var(--primary-text)]"}><PiggyBank size={16} />Separar para ahorrar</button>}
           {item.mismoQue || item.unido ? <button type="button" disabled={saving} onClick={() => responder(separarPago(item.mismoQue?.id ?? item.id))} className={accion}><Split size={16} />Son dos gastos distintos</button>
             : item.fijoDe && item.pagoCon === NINGUNO && <button type="button" disabled={saving} onClick={() => responder(volverAUnir(item.id))} className={accion}><Undo2 size={16} />Volver a buscar con qué se pagó</button>}
           {item.propio && (item.type === "gasto" ? <button type="button" disabled={saving} onClick={() => responder(esIngreso(item, cobro))} className={accion}><Undo2 size={16} />Es un ingreso (mi sueldo)</button>
             : <button type="button" disabled={saving} onClick={() => responder(noEsIngreso(item))} className={accion}><Undo2 size={16} />No es un ingreso (pase entre mis cuentas)</button>)}
-          {item.type === "gasto" && !item.mismoQue && !item.propio && <button type="button" onClick={() => data.setExcluded(item, !item.excluded)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Undo2 size={16} />{item.excluded ? "Volver a contarlo como gasto" : "No es un gasto (pase entre mis cuentas)"}</button>}
-          {item.currency === "ARS" && !splitting && <button type="button" onClick={() => setSplitting(true)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Scissors size={16} />Dividir en dos categorías</button>}
+          {item.type === "gasto" && !separado && !item.mismoQue && !item.propio && <button type="button" onClick={() => data.setExcluded(item, !item.excluded)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Undo2 size={16} />{item.excluded ? "Volver a contarlo como gasto" : "No es un gasto (pase entre mis cuentas)"}</button>}
+          {item.currency === "ARS" && !separado && !splitting && <button type="button" onClick={() => setSplitting(true)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Scissors size={16} />Dividir en dos categorías</button>}
           <button type="button" onClick={() => { if (window.confirm("¿Eliminar este movimiento?")) { data.remove(item); onClose(); } }} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold text-[var(--expense)]"><Trash2 size={16} />Borrar</button>
         </div>
       </div>
     </div>
+    {encima === "cambio" && <CotizacionSheet items={[item]} onCorregir={data.responder} onClose={() => setEncima(null)} />}
+    {encima === "separar" && <SepararSheet movements={data.all} cuentas={[]} desde={{ provider: [item.cuenta, item.source].find((id) => id === EFECTIVO || findProvider(id)), currency: item.currency }} onSave={data.add} onClose={() => setEncima(null)} />}
+    </>
   );
 }

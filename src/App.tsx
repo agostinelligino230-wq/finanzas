@@ -10,6 +10,8 @@ import SavingsPage from "./components/SavingsPage";
 import SuggestionsPage from "./components/SuggestionsPage";
 import FixedExpensesPage from "./components/FixedExpensesPage";
 import CardsPage from "./components/CardsPage";
+import CambiarPage from "./components/CambiarPage";
+import RepasoPage from "./components/RepasoPage";
 import ConnectPage from "./components/ConnectPage";
 import ImportPage from "./components/ImportPage";
 import AssistantPage from "./components/AssistantPage";
@@ -31,6 +33,8 @@ export default function App() {
           <Route path="gastos-fijos" element={<FixedExpensesPage />} />
           <Route path="tarjetas" element={<CardsPage />} />
           <Route path="saldos" element={<SaldosPage />} />
+          <Route path="cambiar" element={<CambiarPage />} />
+          <Route path="repaso" element={<RepasoPage />} />
           <Route path="conectar" element={<ConnectPage />} />
           <Route path="conectar-uala" element={<ConnectPage />} />
           <Route path="ahorro" element={<SavingsPage />} />

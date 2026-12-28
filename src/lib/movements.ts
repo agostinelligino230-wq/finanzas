@@ -85,7 +85,7 @@ export function useMovements(userId: string) {
 
   const add = async (input: NewMovement) => {
     if (!supabase) return false;
-    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency === "USD" ? { currency: "USD", original_amount: input.original, exchange_rate: input.rate } : {}) }).select().single();
+    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}) }).select().single();
     if (saveError || !data) { setError("No se pudo guardar. Probá de nuevo."); return false; }
     setError("");
     setAll((current) => sortMovements([fromRow(data as MovementRow), ...current.filter((item) => item.id !== (data as MovementRow).id)]));
@@ -123,9 +123,11 @@ export function useMovements(userId: string) {
   const saveDetail = async (item: Movement, input: { note: string; category: string }) => {
     if (!supabase) return false;
     const note = input.note.trim() || null;
-    const { error: saveError } = await supabase.from("movements").update({ note, category: input.category }).eq("id", item.id);
+    // Si eligió otra categoría, ya dijo para qué fue: el repaso no se lo pregunta y sirve para ordenar el próximo.
+    const cambio = input.category !== item.category;
+    const { error: saveError } = await supabase.from("movements").update({ note, category: input.category, ...(cambio ? { reviewed_at: new Date().toISOString() } : {}) }).eq("id", item.id);
     if (saveError) return false;
-    patch(item.id, { note, category: input.category });
+    patch(item.id, { note, category: input.category, revisado: item.revisado || cambio });
     return true;
   };
 
