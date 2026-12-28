@@ -5,7 +5,7 @@ self.addEventListener("push", (event) => {
   try { aviso = event.data ? event.data.json() : {}; } catch { /* aviso ilegible: se muestra uno genérico */ }
   // Siempre hay que mostrar algo: si no, el navegador saca el permiso.
   event.waitUntil(self.registration.showNotification(String(aviso.titulo || "Prismy"), {
-    body: String(aviso.texto || "Tenés novedades para ver."), icon: "/icon-192.png", lang: "es-AR", data: { url: aviso.url },
+    body: String(aviso.texto || "Tenés novedades para ver."), icon: "/icon-192.png", badge: "/aviso-96.png", lang: "es-AR", data: { url: aviso.url },
   }));
 });
 

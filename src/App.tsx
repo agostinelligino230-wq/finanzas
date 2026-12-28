@@ -12,6 +12,7 @@ import CardsPage from "./components/CardsPage";
 import ConnectPage from "./components/ConnectPage";
 import ImportPage from "./components/ImportPage";
 import AssistantPage from "./components/AssistantPage";
+import NotificationsPage from "./components/NotificationsPage";
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<ExpensesPage />} />
           <Route path="asistente" element={<AssistantPage />} />
+          <Route path="avisos" element={<NotificationsPage />} />
           <Route path="movimientos" element={<TransactionsPage />} />
           <Route path="importar" element={<ImportPage />} />
           <Route path="graficos" element={<ChartsPage />} />

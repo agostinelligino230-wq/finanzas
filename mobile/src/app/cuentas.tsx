@@ -5,14 +5,12 @@ import { OTRA_CUENTA, VENCIDO } from "../../../shared/conexion";
 import { rereadText } from "../../../shared/movimientos";
 import { AUTO_PROVIDERS } from "../../../shared/providers";
 import { useAuth } from "../lib/auth";
-import { activarAvisos, apagarAvisos, avisosDisponibles, useAvisos } from "../lib/avisos";
 import { isInstant, useGmail, type ConnectResult } from "../lib/gmail";
 import { disponible as lectorDisponible, useLector } from "../lib/notificaciones";
 import { useColors } from "../lib/theme";
 import { Icon } from "../components/Icon";
 import { StatementSources } from "../components/statements";
-import { toast } from "../components/Toast";
-import { Button, Card, Encabezado, ErrorBox, Loading, Notice, Screen, T, styles } from "../components/ui";
+import { Button, Card, Encabezado, ErrorBox, Loading, Notice, Renglon, Screen, T, styles } from "../components/ui";
 
 const RESULTS: Record<ConnectResult, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Tu Gmail quedó conectado y ya trajimos tus últimos movimientos.", ok: true },
@@ -35,8 +33,6 @@ function Accounts({ userId }: { userId: string }) {
   const gmail = useGmail(userId);
   const params = useLocalSearchParams<{ gmail?: string; codigo?: string }>();
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
-  const avisos = useAvisos();
-  const [avisosBusy, setAvisosBusy] = useState(false);
   const [rereading, setRereading] = useState(false);
 
   // Vuelta de Google como enlace a la app (finanzas://conectar?gmail=…).
@@ -69,13 +65,6 @@ function Accounts({ userId }: { userId: string }) {
     const result = await gmail.refresh(true);
     setRereading(false);
     if (result) setNotice({ text: rereadText(result), ok: true });
-  };
-  const toggleAvisos = async (on: boolean) => {
-    setAvisosBusy(true);
-    const problem = on ? await activarAvisos() : (await apagarAvisos()) ? null : "No se pudieron apagar los avisos. Revisá tu conexión.";
-    setAvisosBusy(false);
-    await avisos.refresh();
-    if (problem) toast(problem);
   };
   const disconnect = () => Alert.alert("¿Desconectar tu Gmail?", "Los movimientos que ya se cargaron quedan.", [
     { text: "Cancelar", style: "cancel" },
@@ -117,13 +106,7 @@ function Accounts({ userId }: { userId: string }) {
               <Button label={rereading ? "Leyendo todo tu Gmail…" : "Volver a leer todo Gmail"} icon="RefreshCw" variant="ghost" onPress={rereadAll} busy={rereading} disabled={gmail.busy} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
               <T variant="small">Lee de nuevo los últimos 60 días con los lectores de hoy: corrige lo que ya entró (menos lo que confirmaste o corregiste vos) y suma lo que falte. Puede tardar un minuto.</T>
             </View>
-            {avisosDisponibles ? <View style={[styles.row, { minHeight: 48 }]}>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontWeight: "600" }}>Avisarme en el celular</T>
-                <T variant="small">Cuando entra un movimiento por mail te llega «Entró $…» o «Gastaste $…».</T>
-              </View>
-              {avisosBusy || avisos.activos === null ? <ActivityIndicator color={colors.primary} /> : <Switch value={avisos.activos} onValueChange={toggleAvisos} accessibilityLabel="Avisarme en el celular cuando entra un movimiento por mail" trackColor={{ true: colors.primary, false: colors.border }} />}
-            </View> : null}
+            <Renglon icon="Bell" title="Avisarme en el celular" detail="Cuando entra un movimiento te llega «Entró $…» o «Gastaste $…»." onPress={() => router.push("/avisos")} />
           </>
         ) : (
           <>

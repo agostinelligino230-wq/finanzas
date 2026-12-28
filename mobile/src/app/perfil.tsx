@@ -81,7 +81,7 @@ function Perfil({ user }: { user: User }) {
       <Card style={{ paddingVertical: 4 }}>
         <Renglon first icon="Landmark" title="Conectar cuentas" detail="Para que tus movimientos se carguen solos" onPress={() => router.push("/cuentas")} />
         <Renglon icon="Banknote" title="Día de cobro" detail="Desde qué día cuenta «tu mes»" onPress={() => router.push("/cobro")} />
-        <Renglon icon="Bell" title="Notificaciones" detail="Qué te avisamos y con qué sonido" onPress={() => router.push("/avisos")} />
+        <Renglon icon="Bell" title="Notificaciones" detail="Qué te avisamos y cómo prenderlas" onPress={() => router.push("/avisos")} />
         <Renglon icon="ShieldCheck" title="Política de privacidad" onPress={() => WebBrowser.openBrowserAsync(WEB_URL + "/privacidad.html")} />
       </Card>
       <AjustesDeUbicacion userId={user.id} />

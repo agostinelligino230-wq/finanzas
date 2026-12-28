@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Banknote, BarChart3, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
+import { Banknote, BarChart3, Bell, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import { AhorroDelMes, AlertRow, metaEnCurso, otrasAlertas } from "./AssistantCard";
 import AssistantChat from "./AssistantChat";
-import AvisosWeb from "./AvisosWeb";
 import Cara, { GESTO } from "./Cara";
 import { Barra, CategoryIcon, Card, Desplegable, ErrorBox, Hero, MontoInput, Numero, Sheet, sheetField as field, sheetLabel as label } from "./ui";
 import { conPuntos, money, parseAmount } from "../lib/format";
@@ -76,7 +75,7 @@ export default function AssistantPage() {
         </div>
       </Desplegable>
 
-      {limits.ajustes && <AvisosWeb activas={limits.ajustes.avisos} onActivar={() => limits.ajustar({ avisos: true })} />}
+      <Link to="/avisos" className="tarjeta toca flex min-h-16 items-center gap-3 rounded-3xl px-4 py-3 sm:px-5"><Bell size={20} className="shrink-0 text-[var(--primary-text)]" /><span className="min-w-0 flex-1"><span className="block font-semibold">Notificaciones</span><span className="block text-sm text-[var(--muted)]">Qué te avisamos y cómo prenderlas</span></span><ChevronRight size={18} className="shrink-0 text-[var(--muted)]" /></Link>
 
       {editing && <LimitSheet key={editing.id} {...editing} onSave={(amount) => limits.guardar([{ category: editing.id, amount }])} onRemove={() => limits.quitar(editing.id)} onClose={() => setEditing(null)} />}
       {ingreso && <IngresoSheet actual={limits.ingreso} onSave={limits.guardarIngreso} onClose={() => setIngreso(false)} />}
