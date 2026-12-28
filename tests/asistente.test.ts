@@ -12,7 +12,7 @@ import { dueDateIn, fixedRowsFor, upcomingReminders, type Fixed } from "../share
 import { factorInflacion } from "../shared/inflacion";
 import { fromRow, loadAllRows, type Movement, type MovementRow } from "../shared/movimientos";
 import { inicial, primerNombre } from "../shared/perfil";
-import { cuadros, esSueldo, plataNueva, sorbos, type Sorbo } from "../shared/pris";
+import { cuadros, esSueldo, plataNueva, sorbos, suenos, type Sorbo } from "../shared/pris";
 
 let id = 0;
 const mov = (date: string, amount: number, category = "comida", extra: Partial<Movement> = {}): Movement => ({
@@ -478,4 +478,7 @@ test("las animaciones de Pris empiezan y terminan con su cara de siempre", () =>
   // La del té se repite: el último cuadro tiene que caer justo en el primero.
   const planos = (s: Sorbo) => [s.taza.x, s.taza.y, s.taza.giro, s.mano.x, s.mano.y, s.ojos.x, s.ojos.y, s.ojos.abierto, ...s.cejas, s.vapor[0].opacidad, s.vapor[1].opacidad, s.inclina];
   planos(sorbos[0]!).forEach((valor, i) => assert.ok(Math.abs(valor - planos(sorbos.at(-1)!)[i]!) < 0.05, "salta en " + i));
+  // Las ZZZ también: siempre hay alguna a la vista, y cada una vuelve abajo cuando ya no se ve.
+  assert.ok(suenos.every((tres) => tres.some((z) => z.opacidad > 0.9)));
+  suenos.slice(1).forEach((tres, n) => tres.forEach((z, i) => { const antes = suenos[n]![i]!; if (z.y > antes.y) assert.ok(z.opacidad < 0.1 && antes.opacidad < 0.1); }));
 });

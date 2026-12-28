@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef } from "react";
-import { BORDE, BORDE_VERDE, CON_PLATA, DURA, FILO, FORMA, NUBES, PISO, REFLEJO, ROSTROS, SIGNO, SIGNO_COLOR, TE, TE_DURA, TINTE, VISTA, acomodar, cuadros, medida, sorbos, type Cuadro, type Gesto, type Sorbo, type Trazo } from "../../shared/pris";
+import { BORDE, BORDE_VERDE, CON_PLATA, DURA, FILO, FORMA, NUBES, PISO, REFLEJO, ROSTROS, SIGNO, SIGNO_COLOR, TE, TE_DURA, TINTE, VISTA, ZETA, ZETAS_DURA, acomodar, cuadros, medida, sorbos, suenos, type Cuadro, type Gesto, type Sorbo, type Trazo } from "../../shared/pris";
 import type { Estado } from "../lib/asistente";
 import { quieto } from "../lib/movimiento";
 import { useFestejo } from "../lib/plata";
 
-// Pris, el asistente. Cambia de gesto según cómo venís; con «festeja», se le ponen los ojos en $ cuando entra plata; y cuando piensa, toma té.
+// Pris, el asistente. Cambia de gesto según cómo venís; con «festeja», se le ponen los ojos en $ cuando entra plata; y cuando piensa, toma té. Dormida, le salen ZZZ.
 export type { Gesto };
 export const GESTO: Record<Estado, Gesto> = { "sin-datos": "tranquilo", poco: "contento", bien: "contento", atencion: "atento", mucho: "atento" };
 
@@ -17,7 +17,7 @@ export default function Cara({ size = 40, gesto = "tranquilo", festeja = false, 
   const festejo = useFestejo();
   const ultimo = useRef(festejo.vez); // Lo que pasó antes de que esta Pris apareciera no se festeja.
   const m = medida(size), rostro = ROSTROS[gesto];
-  const conTe = gesto === "piensa" && m.te;
+  const conTe = gesto === "piensa" && m.extras, conZetas = gesto === "duerme" && m.extras;
 
   useEffect(() => {
     const el = raiz.current;
@@ -53,6 +53,13 @@ export default function Cara({ size = 40, gesto = "tranquilo", festeja = false, 
     return () => vivas.forEach((animacion) => animacion.cancel());
   }, [conTe]);
 
+  useEffect(() => {
+    const el = raiz.current;
+    if (!conZetas || !el || quieto()) return;
+    const vivas = [...el.querySelectorAll("[data-zeta]")].map((nodo, i) => nodo.animate(suenos.map((s) => ({ opacity: s[i]!.opacidad, transform: `translate(${s[i]!.x}px, ${s[i]!.y}px) scale(${s[i]!.escala})` })), { duration: ZETAS_DURA * 1000, iterations: Infinity }));
+    return () => vivas.forEach((animacion) => animacion.cancel());
+  }, [conZetas]);
+
   const nube = (nombre: string, x: number, y: number, r: number, color: string, fuerza: number) => (
     <radialGradient key={nombre} id={id + nombre} gradientUnits="userSpaceOnUse" cx={x} cy={y} r={r}><stop offset="0" stopColor={color} stopOpacity={fuerza} /><stop offset=".5" stopColor={color} stopOpacity={fuerza * 0.45} /><stop offset="1" stopColor={color} stopOpacity="0" /></radialGradient>
   );
@@ -85,6 +92,7 @@ export default function Cara({ size = 40, gesto = "tranquilo", festeja = false, 
             {m.signo.boca && <g data-boca-plata opacity={0}>{trazo(CON_PLATA.boca, 0)}</g>}
           </>
         )}
+        {conZetas && suenos[0]!.map((z, i) => <g key={i} transform={en([ZETA.x, ZETA.y])}><g data-zeta opacity={z.opacidad} transform={en([z.x, z.y], z.escala)}>{ZETA.trazos.map(trazo)}</g></g>)}
         {conTe && (
           <>
             {TE.cejas.map(({ x, y, trazos }, i) => <g key={i} transform={en([x, y])}><g data-ceja={i}>{trazos.map(trazo)}</g></g>)}

@@ -42,11 +42,11 @@ export const SIGNO = "M40-38C36-56 21-66 0-66C-25-66-41-53-41-33C-41 11 43-15 43
 export const CON_PLATA: { ojos: readonly [Punto, Punto]; boca: Trazo } = { ojos: [[143, 286], [217, 286]], boca: linea("M154 344Q180 366 206 344", 9) };
 
 // Cuanto más chica se ve, más grande la cara. Abajo de 40 no entran ni la boca ni los signos: avisa el borde verde.
-export type Medida = { escala: number; boca: boolean; signo: { escala: number; trazo: number; boca: boolean } | null; te: boolean };
+export type Medida = { escala: number; boca: boolean; signo: { escala: number; trazo: number; boca: boolean } | null; extras: boolean }; // extras: si entran el té y las ZZZ.
 export function medida(size: number): Medida {
-  if (size >= 64) return { escala: 1, boca: true, signo: { escala: 0.4, trazo: 11, boca: true }, te: size >= 72 };
-  if (size >= 40) return { escala: 1.1, boca: true, signo: { escala: 0.5, trazo: 14, boca: false }, te: false };
-  return { escala: 1.3, boca: false, signo: null, te: false };
+  if (size >= 64) return { escala: 1, boca: true, signo: { escala: 0.4, trazo: 11, boca: true }, extras: size >= 72 };
+  if (size >= 40) return { escala: 1.1, boca: true, signo: { escala: 0.5, trazo: 14, boca: false }, extras: false };
+  return { escala: 1.3, boca: false, signo: null, extras: false };
 }
 export const acomodar = ([x, y]: Punto, escala: number): Punto => [180 + (x - 180) * escala, 308 + (y - 308) * escala];
 
@@ -117,6 +117,16 @@ export const cuadros = (tipo: Entrada) => PASOS.map((parte) => cuadro(parte * DU
 // La del té es más larga: lleva más pasos para que no salte.
 export const PASOS_TE = Array.from({ length: 161 }, (_, i) => i / 160);
 export const sorbos = PASOS_TE.map((parte) => sorbo(parte * TE_DURA));
+
+// ---- Cuando duerme: tres Z suben al costado, crecen y se desvanecen, una atrás de la otra ----
+export const ZETA: Pieza = { x: 288, y: 156, trazos: [linea("M-13-14H13L-13 14H13", 8.5, "#9b7bff")] };
+export const ZETAS_DURA = 4.2; // Segundos, y vuelve a empezar.
+export type Zeta = { x: number; y: number; escala: number; opacidad: number };
+export const zetas = (parte: number) => [0, 1, 2].map((i): Zeta => {
+  const k = (parte + i / 3 + 1 / 6) % 1; // Quietas (en 0), se ven las tres.
+  return { x: -36 + 76 * k + 5 * Math.sin(k * Math.PI * 3), y: 56 - 120 * k, escala: 0.42 + 0.62 * k, opacidad: entre(k, 0, 0.12) * (1 - entre(k, 0.76, 1)) };
+});
+export const suenos = PASOS_TE.map(zetas);
 
 // ---- ¿Entró plata nueva? Mira los ingresos de los últimos días y separa los que todavía no festejó ----
 // vistos: los que ya festejó en este aparato. null: es la primera vez, así que los anota sin festejar.

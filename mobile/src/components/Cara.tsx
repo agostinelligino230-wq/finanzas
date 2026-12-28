@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, useAnimatedValue, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
-import { BORDE, BORDE_VERDE, CON_PLATA, DURA, FILO, FORMA, GIRO, NUBES, PASOS, PASOS_TE, PISO, REFLEJO, ROSTROS, SIGNO, SIGNO_COLOR, TE, TE_DURA, TINTE, VISTA, acomodar, cuadros, medida, sorbos, type Cuadro, type Entrada, type Gesto, type Sorbo, type Trazo } from "../../../shared/pris";
+import { BORDE, BORDE_VERDE, CON_PLATA, DURA, FILO, FORMA, GIRO, NUBES, PASOS, PASOS_TE, PISO, REFLEJO, ROSTROS, SIGNO, SIGNO_COLOR, TE, TE_DURA, TINTE, VISTA, ZETA, ZETAS_DURA, acomodar, cuadros, medida, sorbos, suenos, type Cuadro, type Entrada, type Gesto, type Sorbo, type Trazo, type Zeta } from "../../../shared/pris";
 import type { Estado } from "../lib/asistente";
 import { quieto } from "../lib/movimiento";
 import { useFestejo } from "../lib/plata";
 import { useIdSvg } from "./Fondo";
 
-// Pris, el asistente. Cambia de gesto según cómo venís; con «festeja», se le ponen los ojos en $ cuando entra plata; y cuando piensa, toma té.
+// Pris, el asistente. Cambia de gesto según cómo venís; con «festeja», se le ponen los ojos en $ cuando entra plata; y cuando piensa, toma té. Dormida, le salen ZZZ.
 export type { Gesto };
 export const GESTO: Record<Estado, Gesto> = { "sin-datos": "tranquilo", poco: "contento", bien: "contento", atencion: "atento", mucho: "atento" };
 
@@ -32,14 +32,14 @@ export function Cara({ size = 40, gesto = "tranquilo", festeja = false, style }:
   const ojos = useAnimatedValue(0);
   const flota = useAnimatedValue(0);
   const plata = useAnimatedValue(0);
-  const te = useAnimatedValue(0);
+  const escena = useAnimatedValue(0);
   const festejo = useFestejo();
   const ultimo = useRef(festejo.vez); // Lo que pasó antes de que esta Pris apareciera no se festeja.
   const [tipo, setTipo] = useState<Entrada | null>(null);
   const u = size / VISTA.lado;
   const grande = size >= 56;
   const m = medida(size), rostro = ROSTROS[gesto];
-  const conTe = gesto === "piensa" && m.te;
+  const conTe = gesto === "piensa" && m.extras, conZetas = gesto === "duerme" && m.extras;
 
   useEffect(() => {
     if (!festeja || festejo.vez === ultimo.current) return;
@@ -61,14 +61,14 @@ export function Cara({ size = 40, gesto = "tranquilo", festeja = false, style }:
     return () => animacion.stop();
   }, [tipo, plata]);
 
-  // La escena del té se repite mientras piensa.
+  // La escena del té se repite mientras piensa, y las ZZZ mientras duerme.
   useEffect(() => {
-    te.setValue(0);
-    if (!conTe || quieto()) return;
-    const animacion = Animated.loop(Animated.timing(te, { toValue: 1, duration: TE_DURA * 1000, easing: Easing.linear, useNativeDriver: true }));
+    escena.setValue(0);
+    if (!(conTe || conZetas) || quieto()) return;
+    const animacion = Animated.loop(Animated.timing(escena, { toValue: 1, duration: (conTe ? TE_DURA : ZETAS_DURA) * 1000, easing: Easing.linear, useNativeDriver: true }));
     animacion.start();
     return () => animacion.stop();
-  }, [conTe, te]);
+  }, [conTe, conZetas, escena]);
 
   // El resto del tiempo: parpadea cada tanto y, si piensa sin lugar para la taza, mira a los costados.
   useEffect(() => {
@@ -97,8 +97,9 @@ export function Cara({ size = 40, gesto = "tranquilo", festeja = false, style }:
 
   const lista = useMemo(() => (tipo ? cuadros(tipo) : null), [tipo]);
   const curva = (leer: (cuadro: Cuadro) => number): Curva => (lista ? plata.interpolate({ inputRange: PASOS, outputRange: lista.map(leer) }) : 1);
-  const toma = (leer: (s: Sorbo) => number) => te.interpolate({ inputRange: PASOS_TE, outputRange: sorbos.map(leer) });
-  const gira = (leer: (s: Sorbo) => number) => te.interpolate({ inputRange: PASOS_TE, outputRange: sorbos.map((s) => leer(s).toFixed(2) + "deg") });
+  const toma = (leer: (s: Sorbo) => number) => escena.interpolate({ inputRange: PASOS_TE, outputRange: sorbos.map(leer) });
+  const zeta = (i: number, leer: (z: Zeta) => number) => escena.interpolate({ inputRange: PASOS_TE, outputRange: suenos.map((s) => leer(s[i]!)) });
+  const gira = (leer: (s: Sorbo) => number) => escena.interpolate({ inputRange: PASOS_TE, outputRange: sorbos.map((s) => leer(s).toFixed(2) + "deg") });
 
   const cuerpo = lista ? [{ translateY: curva((c) => c.salto * u) }, { scaleY: curva((c) => c.alto) }] : conTe ? [{ rotate: gira((s) => s.inclina) }] : [];
   const vivos = (i: 0 | 1) => lista ? [{ scaleY: curva((c) => c.ojos[i].abierto) }]
@@ -135,6 +136,7 @@ export function Cara({ size = 40, gesto = "tranquilo", festeja = false, style }:
           </>
         ) : null}
 
+        {conZetas ? [0, 1, 2].map((i) => <Pieza key={"zeta" + i} en={[ZETA.x, ZETA.y]} u={u} opacidad={zeta(i, (z) => z.opacidad)} mueve={[{ translateX: zeta(i, (z) => z.x * u) }, { translateY: zeta(i, (z) => z.y * u) }, { scale: zeta(i, (z) => z.escala) }]}>{ZETA.trazos.map(trazo)}</Pieza>) : null}
         {conTe ? (
           <>
             {TE.cejas.map(({ x, y, trazos }, i) => <Pieza key={"ceja" + i} en={[x, y]} u={u} mueve={[{ translateY: toma((s) => s.cejas[i]! * u) }]}>{trazos.map(trazo)}</Pieza>)}
