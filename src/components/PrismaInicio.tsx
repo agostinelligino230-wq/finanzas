@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../shared/prisma";
+import { CORRE_NOMBRE, ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../shared/prisma";
 import { avanzarEntrada, leerEntrada, publicarInicio, useFase, usePartesDeEntrada } from "../lib/entrada";
 import { money } from "../lib/format";
 import { useLuz, useViaje } from "../lib/movimiento";
@@ -151,7 +151,7 @@ function Animacion() {
           </g>
         </g>
       </svg>
-      <span className="absolute inset-x-0 text-center text-[46px] font-semibold leading-[52px] tracking-[-0.04em] text-[#f1f4f0]" style={{ top: portada.y + 336 * s0, opacity: c.marca }}>Prismy</span>
+      <span className="absolute inset-x-0 text-center text-[46px] font-semibold leading-[52px] tracking-[-0.04em] text-[#f1f4f0]" style={{ top: portada.y + 336 * s0, opacity: c.marca, transform: `translateX(${CORRE_NOMBRE * s0}px)` }}>Prismy</span>
     </button>
   );
 }

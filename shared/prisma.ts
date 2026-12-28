@@ -170,6 +170,8 @@ export const ESPERA = 1.65;
 export const LLEGAN_NOMBRES = 2.3;
 export const FIN = 3;
 const PORTADA = { escala: 0.62, x: 46, y: 27 };
+// En la entrada, el nombre va debajo del triángulo y no del logo entero: cuánto se corre desde el centro del lienzo.
+export const CORRE_NOMBRE = PORTADA.x + 178 * PORTADA.escala - LIENZO.ancho / 2;
 const L1 = enLogo(46, 167), L2 = enLogo(104, 115), L3 = enLogo(162, 63);
 const sinAncho = (p: Punto[]): Punto[] => p.map(([x, y]) => [x, y, 0]);
 const LOGO: Punto[][] = [L1, L2, sinAncho(L2.map(([x, y], i): Punto => [(x + L3[i]![0]) / 2, (y + L3[i]![1]) / 2, 0])), L3, sinAncho(L3)];

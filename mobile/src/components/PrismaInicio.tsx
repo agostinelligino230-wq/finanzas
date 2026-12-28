@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type ViewInstance } f
 import { usePathname } from "expo-router";
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from "react-native-svg";
 import { money } from "../../../shared/format";
-import { ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../../shared/prisma";
+import { CORRE_NOMBRE, ESPERA, FIN, LIENZO, LLEGAN_NOMBRES, LUZ_ANCHO, LUZ_DESDE, LUZ_TOCA, PRISMA_EN_CASA, QUEDA, TEXTO_X, TINTAS, TRAZO_PRISMA, TRAZO_SIGNO, cintas, cuadro, lugares, luzDesdeElBorde, luzEn, textoPorcentaje, type Parte, type Tinta } from "../../../shared/prisma";
 import { avanzarEntrada, despedirEntrada, leerEntrada, publicarInicio, saltearSiQuieto, useEntrada, useFase } from "../lib/entrada";
 import { useLuz, useViaje } from "../lib/movimiento";
 import { useColors } from "../lib/theme";
@@ -182,7 +182,7 @@ function Animacion() {
           </G>
         </G>
       </Svg>
-      <Text allowFontScaling={false} style={{ position: "absolute", left: 0, right: 0, top: 470 * s, textAlign: "center", fontSize: 46, lineHeight: 52, fontWeight: "600", letterSpacing: -1.84, color: "#f1f4f0", opacity: c.marca }}>Prismy</Text>
+      <Text allowFontScaling={false} style={{ position: "absolute", left: 0, right: 0, top: 470 * s, textAlign: "center", fontSize: 46, lineHeight: 52, fontWeight: "600", letterSpacing: -1.84, color: "#f1f4f0", opacity: c.marca, transform: [{ translateX: CORRE_NOMBRE * s }] }}>Prismy</Text>
     </Pressable>
   );
 }
