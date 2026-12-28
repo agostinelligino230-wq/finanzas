@@ -2,7 +2,7 @@
 // así que el pago del resumen solo suma lo que no había entrado. Se calcula al mostrar y corrige también los pagos viejos:
 // en la base queda guardado lo que se pagó de verdad.
 import { money, monthsBetween, shiftMonth } from "./format";
-import { counts, type Movement } from "./movimientos";
+import { counts, esSeguro, type Movement } from "./movimientos";
 import type { CreditCard } from "./tarjetas";
 
 export const COMPRA_POR_COMPRA = ["naranjax"];
@@ -10,7 +10,9 @@ type Tarjeta = Pick<CreditCard, "id" | "provider" | "dueDay">;
 type Pago = { id: string; month: string; amount: number };
 
 // Lo que escribe el lector de Naranja X: «Comercio en 6 cuotas (Naranja X)». Lo dudoso (lo leyó el genérico o la IA) puede no ser de la tarjeta.
-const esCompra = (item: Movement, provider: string) => item.type === "gasto" && item.source === provider && item.trust !== "doubtful" && item.category !== "transferencias" && counts(item);
+// Una compra que es el pago de un fijo también cuenta acá: ya sumó, por el lado del fijo.
+export const esCompraConTarjeta = (item: Movement) => item.type === "gasto" && COMPRA_POR_COMPRA.includes(item.source ?? "") && item.trust !== "doubtful" && item.category !== "transferencias" && !item.excluded && esSeguro(item);
+const esCompra = (item: Movement, provider: string) => item.source === provider && esCompraConTarjeta(item);
 const cuotasDe = (item: Movement) => Math.max(1, Number(item.description.match(/ en (\d+) cuotas/i)?.[1] ?? 1));
 
 // En qué resumen cae una compra: el del primer vencimiento que esté a una semana o más (antes ya había cerrado).
@@ -57,8 +59,16 @@ export function descontarCompras(movements: Movement[], tarjetas: Tarjeta[]): Mo
   });
 }
 
-// De un resumen de «amount», cuánto ya sumó compra por compra (esté pagado o todavía no).
+// Los gastos fijos que están adentro de ese resumen y ya suman por su cuenta (los une shared/un-pago.ts).
+export const fijosDelResumen = (movements: Movement[], cardId: string, month: string) => movements.filter((item) => item.unido?.tarjeta?.cardId === cardId && item.unido.tarjeta.month === month && counts(item));
+
+// De un resumen de «amount», cuánto ya está sumado: compra por compra y en los fijos (esté pagado o todavía no).
 export function yaSumadoDelResumen(movements: Movement[], tarjetas: Tarjeta[], cardId: string, month: string, amount: number) {
+  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + item.amount, 0);
+  return Math.max(0, Math.min(amount, yaCompraPorCompra(movements, tarjetas, cardId, month, amount) + fijos));
+}
+
+function yaCompraPorCompra(movements: Movement[], tarjetas: Tarjeta[], cardId: string, month: string, amount: number) {
   const grupo = grupos(tarjetas).find((entry) => entry.cards.some((card) => card.id === cardId));
   if (!grupo || amount <= 0) return 0;
   const hecho = movements.find((item) => item.pagoDe?.cardId === cardId && item.pagoDe.month === month && counts(item));
@@ -68,4 +78,4 @@ export function yaSumadoDelResumen(movements: Movement[], tarjetas: Tarjeta[], c
 }
 
 // Para el renglón y el detalle del pago. Vacío si no hay nada que aclarar.
-export const notaDelPago = (item: Movement) => (item.yaSumado ? "Pagaste " + money(total(item)) + ": " + money(item.yaSumado) + " ya estaban, compra por compra" : "");
+export const notaDelPago = (item: Movement) => (item.yaSumado ? "Pagaste " + money(total(item)) + ": " + money(item.yaSumado) + " ya estaban sumados" : "");

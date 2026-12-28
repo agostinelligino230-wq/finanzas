@@ -112,6 +112,7 @@ var PROVIDERS = [
 ];
 var SERVICE_PROVIDERS = PROVIDERS.filter((provider) => provider.kind === "servicio");
 var AUTO_PROVIDERS = PROVIDERS.filter((provider) => provider.auto);
+var findProvider = (id) => PROVIDERS.find((provider) => provider.id === id) ?? null;
 
 // shared/movimientos.ts
 var PAGE_SIZE = 1e3;
@@ -130,6 +131,10 @@ var TRUSTS = ["manual", "legacy", "verified", "doubtful"];
 var pagoDe = (externalId) => {
   const data = (externalId ?? "").match(/^tarjeta:(.+):(\d{4}-\d{2})$/);
   return data ? { cardId: data[1], month: data[2] } : null;
+};
+var fijoDe = (externalId) => {
+  const data = (externalId ?? "").match(/^fijo:(.+):(\d{4}-\d{2})$/);
+  return data ? { fixedId: data[1], month: data[2] } : null;
 };
 var fromRow = (row) => ({
   id: row.id,
@@ -157,10 +162,17 @@ var fromRow = (row) => ({
   excluded: Boolean(row.excluded),
   pagoDe: pagoDe(row.external_id),
   yaSumado: 0,
+  fijoDe: fijoDe(row.external_id),
+  pagoCon: row.paid_via ?? null,
+  mismoQue: null,
+  unido: null,
+  propio: Boolean(row.own_transfer),
+  cuenta: row.account ?? null,
   place: { lat: row.lat ?? null, lng: row.lng ?? null, accuracy: row.accuracy_m ?? null, name: row.place_name ?? null, address: row.place_address ?? null, at: row.located_at ?? null }
 });
-var counts = (item) => !item.excluded && (item.trust !== "doubtful" || item.confirmedAt !== null);
-var needsReview = (item) => !item.excluded && !counts(item);
+var esSeguro = (item) => item.trust !== "doubtful" || item.confirmedAt !== null;
+var counts = (item) => !item.excluded && !item.mismoQue && esSeguro(item);
+var needsReview = (item) => !item.excluded && !item.mismoQue && !esSeguro(item);
 
 // shared/ahorro.ts
 var goalFromRow = (row) => ({ id: row.id, name: row.name, target: Number(row.target), saved: Number(row.saved), auto: 0, ultimo: null, savedAt: row.saved_at ?? null, createdAt: row.created_at ?? "", period: row.period, icon: ["phone", "laptop", "trip", "piggy"].includes(row.icon) ? row.icon : "piggy", plan: row.due_month && row.plan_from && row.monthly_amount ? { due: row.due_month, from: row.plan_from, monthly: Number(row.monthly_amount) } : null });
@@ -274,10 +286,10 @@ function fixedRowsFor(items, payments, changes, month, usdRate = null) {
   return items.filter((item) => activeIn(item, month)).map((item) => {
     const payment = payments.find((entry) => entry.fixedId === item.id);
     const planned = scheduled(item, changes, month);
-    const usd = item.currency === "USD" ? planned : null;
-    const amount = payment?.amount ?? (usd !== null ? Math.round(usd * (usdRate ?? 0) * 100) / 100 : planned);
-    const previous = usd === null && activeIn(item, previousMonth) ? scheduled(item, changes, previousMonth) : null;
-    return { item, amount, usd, paid: Boolean(payment), previous: previous !== null && previous !== amount ? previous : null };
+    const usd2 = item.currency === "USD" ? planned : null;
+    const amount = payment?.amount ?? (usd2 !== null ? Math.round(usd2 * (usdRate ?? 0) * 100) / 100 : planned);
+    const previous = usd2 === null && activeIn(item, previousMonth) ? scheduled(item, changes, previousMonth) : null;
+    return { item, amount, usd: usd2, paid: Boolean(payment), previous: previous !== null && previous !== amount ? previous : null };
   }).sort((a, b) => a.item.dueDay - b.item.dueDay);
 }
 function dueDateIn(month, dueDay, cobro) {
@@ -357,7 +369,8 @@ function guiaConPlan(parteAhorro) {
 
 // shared/compras-tarjeta.ts
 var COMPRA_POR_COMPRA = ["naranjax"];
-var esCompra = (item, provider) => item.type === "gasto" && item.source === provider && item.trust !== "doubtful" && item.category !== "transferencias" && counts(item);
+var esCompraConTarjeta = (item) => item.type === "gasto" && COMPRA_POR_COMPRA.includes(item.source ?? "") && item.trust !== "doubtful" && item.category !== "transferencias" && !item.excluded && esSeguro(item);
+var esCompra = (item, provider) => item.source === provider && esCompraConTarjeta(item);
 var cuotasDe = (item) => Math.max(1, Number(item.description.match(/ en (\d+) cuotas/i)?.[1] ?? 1));
 function primerResumen(date, dueDay) {
   const cierre = new Date(Date.parse(date) + 7 * 864e5).toISOString().slice(0, 10);
@@ -395,13 +408,182 @@ function descontarCompras(movements, tarjetas) {
     return parte === (item.yaSumado ?? 0) ? item : { ...item, amount: Math.round((total(item) - parte) * 100) / 100, yaSumado: parte };
   });
 }
+var fijosDelResumen = (movements, cardId, month) => movements.filter((item) => item.unido?.tarjeta?.cardId === cardId && item.unido.tarjeta.month === month && counts(item));
 function yaSumadoDelResumen(movements, tarjetas, cardId, month, amount) {
+  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + item.amount, 0);
+  return Math.max(0, Math.min(amount, yaCompraPorCompra(movements, tarjetas, cardId, month, amount) + fijos));
+}
+function yaCompraPorCompra(movements, tarjetas, cardId, month, amount) {
   const grupo = grupos(tarjetas).find((entry) => entry.cards.some((card) => card.id === cardId));
   if (!grupo || amount <= 0) return 0;
   const hecho = movements.find((item) => item.pagoDe?.cardId === cardId && item.pagoDe.month === month && counts(item));
   const pagos = pagosDe(movements, grupo.cards);
   const ya = repartir(movements.filter((item) => esCompra(item, grupo.provider)), grupo.cards[0].dueDay, hecho ? pagos : [...pagos, { id: "este", month, amount }]);
   return ya.get(hecho?.id ?? "este") ?? 0;
+}
+
+// shared/saldos.ts
+var EFECTIVO = "efectivo";
+var AJUSTE = "ajuste";
+var cuentaFromRow = (row) => ({ provider: row.provider, currency: row.currency === "USD" ? "USD" : "ARS", saldo: Number(row.balance), saldoAl: row.balance_at, apartado: Number(row.reserved), apartadoAl: row.reserved_at });
+var nombreDeCuenta = (id) => id === EFECTIVO ? "Efectivo" : findProvider(id)?.name ?? "Otra cuenta";
+var centavos = (value) => Math.round(value * 100) / 100;
+var diaDe = (iso2) => new Date(Date.parse(iso2) - 3 * 36e5).toISOString().slice(0, 10);
+var enMoneda = (item, currency) => item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : item.amount + item.yaSumado;
+function cuentaDesde(item, saldoAl, today) {
+  const day = item.propio ? diaDe(item.createdAt) : item.date;
+  return Date.parse(item.createdAt) > Date.parse(saldoAl) && day >= diaDe(saldoAl) && day <= today && (item.type === "ingreso" || item.paid);
+}
+function efecto(item, cuenta, today) {
+  if (item.source === AJUSTE || !esSeguro(item) || !cuentaDesde(item, cuenta.saldoAl, today)) return 0;
+  const value = enMoneda(item, cuenta.currency);
+  if (item.propio) {
+    if (item.cuenta === cuenta.provider) return value;
+    return item.source === cuenta.provider && item.type === "gasto" ? -value : 0;
+  }
+  if (item.source === cuenta.provider ? esCompraConTarjeta(item) : item.cuenta !== cuenta.provider) return 0;
+  return item.type === "ingreso" ? value : -value;
+}
+var saldoDe = (cuenta, movements, today) => centavos(movements.reduce((total2, item) => total2 + efecto(item, cuenta, today), cuenta.saldo));
+var sinCuenta = (movements, desde, today) => movements.filter((item) => counts(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
+var ultimaCotizacion = (movements) => movements.reduce((ultimo, item) => item.currency === "USD" && item.rate && (!ultimo || item.date > ultimo.date) ? item : ultimo, null)?.rate ?? null;
+function plataDe(cuentas, movements, { today, cobro, dolar }) {
+  const month = currentCycle(cobro, today);
+  const cambio = dolar ?? ultimaCotizacion(movements);
+  const enPesos = (value, currency) => currency === "ARS" ? value : cambio === null ? null : value * cambio;
+  const lista = cuentas.map((cuenta) => {
+    const saldo = saldoDe(cuenta, movements, today);
+    return { cuenta, saldo, libre: centavos(saldo - Math.min(cuenta.apartado, Math.max(0, saldo))), pesos: enPesos(saldo, cuenta.currency) };
+  });
+  const real = lista.some(({ cuenta, libre }) => !(cuenta.apartado > 0 && libre <= 0));
+  const total2 = lista.reduce((sum, entry) => sum + (entry.pesos ?? 0), 0);
+  const apartado = lista.reduce((sum, { cuenta, saldo, libre }) => sum + (enPesos(saldo - libre, cuenta.currency) ?? 0), 0);
+  const desde = cuentas.reduce((min, cuenta) => min === null || Date.parse(cuenta.saldoAl) < Date.parse(min) ? cuenta.saldoAl : min, null);
+  const aparte = desde === null ? 0 : sinCuenta(movements, desde, today).reduce((sum, item) => sum + (item.type === "gasto" ? 1 : -1) * (item.amount + item.yaSumado), 0);
+  return {
+    real,
+    cuentas: lista,
+    sinCotizar: lista.some(({ saldo, pesos }) => pesos === null && saldo !== 0),
+    total: Math.round(total2),
+    apartado: Math.round(apartado),
+    sinCuenta: Math.round(aparte),
+    libre: Math.round(total2 - apartado - aparte),
+    apartadoEsteMes: Math.round(cuentas.reduce((sum, cuenta) => sum + (cuenta.apartadoAl && inCycle(diaDe(cuenta.apartadoAl), month, cobro) ? enPesos(cuenta.apartado, cuenta.currency) ?? 0 : 0), 0))
+  };
+}
+var loQueQueda = (plata, segunMovimientos) => !plata ? segunMovimientos : plata.real ? plata.libre : segunMovimientos - plata.apartadoEsteMes;
+var DIAS_ANTES = 7;
+function diaDelSueldo(date, cobro) {
+  if (!cobro || !cobro.dia && !cobro.ultimoHabil) return date;
+  const { from } = cycleRange(shiftMonth(currentCycle(cobro, date), 1), cobro);
+  return (Date.parse(from) - Date.parse(date)) / 864e5 <= DIAS_ANTES ? from : date;
+}
+function conDestino(movements) {
+  const sabidos = /* @__PURE__ */ new Map();
+  for (const item of movements) if (item.propio && item.cuenta && item.counterpartyRef && !sabidos.has(item.counterpartyRef)) sabidos.set(item.counterpartyRef, item.cuenta);
+  if (sabidos.size === 0) return movements;
+  return movements.map((item) => item.propio && !item.cuenta && item.counterpartyRef && sabidos.has(item.counterpartyRef) ? { ...item, cuenta: sabidos.get(item.counterpartyRef) } : item);
+}
+
+// shared/un-pago.ts
+var NINGUNO = "ninguno";
+var CERCA = 7;
+var LEJOS = 20;
+var PARECIDO = 0.03;
+var CON_NOMBRE = 0.1;
+var dias = (a, b) => Math.abs(Math.round((Date.parse(a) - Date.parse(b)) / 864e5));
+var limpio = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+var GENERICAS = /^(pago|cuota|gasto|servicio|transf|mercado|banco|mensual|tarjeta|debito|total)/;
+var nombra = (fijo, texto) => limpio(fijo).split(/[^a-z0-9]+/).some((word) => word.length >= 4 && !GENERICAS.test(word) && limpio(texto).includes(word));
+var esSuelto = (item) => item.type === "gasto" && Boolean(findProvider(item.source)) && !item.fijoDe && !item.pagoDe && !item.propio && !item.excluded && item.pagoCon !== NINGUNO && item.category !== "ahorro" && esSeguro(item);
+var opcionDeMovimiento = (item) => ({ clave: "mov:" + item.id, monto: item.amount, fecha: item.date, texto: item.description, tarjeta: null });
+function lineasDe(statements, cards, movements) {
+  const conMails = new Set(movements.filter(esCompraConTarjeta).map((item) => item.source));
+  return statements.flatMap((entry) => {
+    const card = cards.find((item) => item.id === entry.cardId);
+    if (!card || COMPRA_POR_COMPRA.includes(card.provider ?? "") && conMails.has(card.provider)) return [];
+    const vistas = /* @__PURE__ */ new Map();
+    return entry.lines.filter((line) => line.kind === "consumo" && line.currency === "ARS" && line.amount > 0 && (line.cuota?.m ?? 1) <= 1).map((line) => {
+      const base2 = "linea:" + entry.id + ":" + (line.date ?? "") + ":" + line.amount;
+      const n = vistas.get(base2) ?? 0;
+      vistas.set(base2, n + 1);
+      return { clave: base2 + ":" + n, monto: line.amount, fecha: line.date, texto: line.description + " (tarjeta " + card.name + ")", tarjeta: { cardId: entry.cardId, month: entry.month } };
+    });
+  });
+}
+function parecido(fijo, opcion) {
+  const diferencia = Math.abs(opcion.monto - fijo.monto);
+  if (diferencia > Math.max(1, fijo.monto * CON_NOMBRE)) return 0;
+  const lejos = opcion.tarjeta ? 0 : dias(opcion.fecha ?? fijo.fecha, fijo.fecha);
+  if (lejos > LEJOS) return 0;
+  if (diferencia <= fijo.monto * CON_NOMBRE && nombra(fijo.nombre, opcion.texto)) return 3;
+  if (diferencia < 1) return lejos <= CERCA ? 2 : 1;
+  return diferencia <= fijo.monto * PARECIDO && lejos <= CERCA ? 1 : 0;
+}
+var comoEstaba = (item) => item.mismoQue || item.unido ? { ...item, amount: item.unido?.monto ?? item.amount, mismoQue: null, unido: null } : item;
+function resolver(movements, cards, statements) {
+  const fijos = movements.filter((item) => item.fijoDe && item.type === "gasto" && !item.excluded && item.amount > 0);
+  if (fijos.length === 0) return { enlaces: /* @__PURE__ */ new Map(), dudas: [] };
+  const sueltos = movements.filter(esSuelto).map(opcionDeMovimiento);
+  const lineas = lineasDe(statements, cards, movements);
+  const todas = [...sueltos, ...lineas];
+  const enlaces = /* @__PURE__ */ new Map();
+  const usadas = /* @__PURE__ */ new Set();
+  const unir = (fijo, opcion) => {
+    enlaces.set(fijo.id, opcion);
+    usadas.add(opcion.clave);
+  };
+  for (const fijo of fijos) {
+    const elegida = fijo.pagoCon ? todas.find((opcion) => opcion.clave === fijo.pagoCon && !usadas.has(opcion.clave)) : void 0;
+    if (elegida) unir(fijo, elegida);
+  }
+  const abiertos = fijos.filter((fijo) => !enlaces.has(fijo.id) && fijo.pagoCon !== NINGUNO).map((fijo) => ({
+    fijo,
+    opciones: todas.filter((opcion) => !opcion.tarjeta || opcion.tarjeta.month === fijo.fijoDe.month).map((opcion) => ({ opcion, nivel: parecido({ nombre: fijo.description, monto: fijo.amount, fecha: fijo.date }, opcion) })).filter((entry) => entry.nivel > 0)
+  }));
+  for (const nivel of [3, 2]) {
+    for (let cambio = true; cambio; ) {
+      cambio = false;
+      for (const { fijo, opciones } of abiertos) {
+        if (enlaces.has(fijo.id)) continue;
+        const libres = opciones.filter((entry) => entry.nivel >= nivel && !usadas.has(entry.opcion.clave));
+        if (libres.length !== 1) continue;
+        const disputada = abiertos.some((otro) => otro.fijo.id !== fijo.id && !enlaces.has(otro.fijo.id) && otro.opciones.some((entry) => entry.nivel >= nivel && entry.opcion.clave === libres[0].opcion.clave));
+        if (disputada) continue;
+        unir(fijo, libres[0].opcion);
+        cambio = true;
+      }
+    }
+  }
+  const dudas = abiertos.flatMap(({ fijo, opciones }) => {
+    const libres = enlaces.has(fijo.id) ? [] : opciones.filter((entry) => !usadas.has(entry.opcion.clave));
+    libres.sort((a, b) => b.nivel - a.nivel || Math.abs(a.opcion.monto - fijo.amount) - Math.abs(b.opcion.monto - fijo.amount) || dias(a.opcion.fecha ?? fijo.date, fijo.date) - dias(b.opcion.fecha ?? fijo.date, fijo.date));
+    return libres.length > 0 ? [{ fijo, opciones: libres.slice(0, 3).map((entry) => entry.opcion) }] : [];
+  });
+  return { enlaces, dudas };
+}
+function ordenarPagos(todos, cards, statements) {
+  const movements = descontarCompras(todos.map(comoEstaba), cards);
+  const { enlaces } = resolver(movements, cards, statements);
+  if (enlaces.size === 0) return movements;
+  const pagadoPor = /* @__PURE__ */ new Map();
+  const enResumen = /* @__PURE__ */ new Map();
+  for (const fijo of movements) {
+    const opcion = enlaces.get(fijo.id);
+    if (!opcion) continue;
+    if (opcion.tarjeta) {
+      const clave = opcion.tarjeta.cardId + "|" + opcion.tarjeta.month;
+      enResumen.set(clave, (enResumen.get(clave) ?? 0) + opcion.monto);
+    } else pagadoPor.set(opcion.clave, fijo);
+  }
+  return movements.map((item) => {
+    const opcion = enlaces.get(item.id);
+    if (opcion) return { ...item, amount: opcion.monto, unido: { clave: opcion.clave, texto: opcion.texto, monto: item.amount, tarjeta: opcion.tarjeta } };
+    const fijo = pagadoPor.get("mov:" + item.id);
+    if (fijo) return { ...item, mismoQue: { id: fijo.id, nombre: fijo.description } };
+    const ya = item.pagoDe && !item.excluded ? Math.min(item.amount, enResumen.get(item.pagoDe.cardId + "|" + item.pagoDe.month) ?? 0) : 0;
+    return ya > 0 ? { ...item, amount: Math.round((item.amount - ya) * 100) / 100, yaSumado: item.yaSumado + ya } : item;
+  });
 }
 
 // shared/tarjetas.ts
@@ -432,7 +614,7 @@ var MARGEN_INGRESO = 1.1;
 var AHORRO = 0.1;
 var suma = (list) => list.reduce((total2, item) => total2 + item.amount, 0);
 var promedioDe = (list) => list.length ? list.reduce((total2, value) => total2 + value, 0) / list.length : null;
-var dias = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+var dias2 = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 var sumarDias = (day, count) => new Date(Date.parse(day) + count * 864e5).toISOString().slice(0, 10);
 var redondo = (value) => Math.max(1e3, Math.ceil(value / 1e3) * 1e3);
 var cortoDia = (day) => Number(day.slice(8, 10)) + "/" + Number(day.slice(5, 7));
@@ -440,11 +622,12 @@ var esDiaADia = (item) => item.type === "gasto" && item.source !== "fijo" && ite
 function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobro, inflacion, today, ...extra }) {
   const goals = extra.metas ?? [];
   const ingresoDeclarado = extra.ingresoDeclarado ?? null;
-  const movements = descontarCompras(todos, tarjetas.cards);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const plata = extra.plata ?? null;
   const month = currentCycle(cobro, today);
   const { from, to } = cycleRange(month, cobro);
-  const diasTotal = dias(from, to) + 1;
-  const dia = Math.min(diasTotal, Math.max(1, dias(from, today) + 1));
+  const diasTotal = dias2(from, to) + 1;
+  const dia = Math.min(diasTotal, Math.max(1, dias2(from, today) + 1));
   const diasQuedan = diasTotal - dia + 1;
   const suman = movements.filter(counts);
   const delMes = suman.filter((item) => inCycle(item.date, month, cobro));
@@ -469,7 +652,7 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
   });
   const inicio = primero !== null && primero < today ? primero : today;
   const arranque = anteriores.length === 0 && inicio > sumarDias(from, 3) ? inicio : null;
-  const previos = arranque === null ? 0 : dias(from, arranque);
+  const previos = arranque === null ? 0 : dias2(from, arranque);
   const diaUsado = dia - previos;
   const diasUsados = diasTotal - previos;
   const promedio = promedioDe(anteriores.map((past) => suma(past.variables)));
@@ -483,22 +666,28 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
   const filas = countedFixedRows(fijos, tarjetas.statements, month);
   const plasticos = tarjetas.cards.map((card) => {
     const { total: total2, payment } = cardMonthSummary(tarjetas.items, tarjetas.statements, card.id, month, tarjetas.payments);
-    return { total: total2, pagada: Boolean(payment), ya: yaSumadoDelResumen(movements, tarjetas.cards, card.id, month, total2) };
+    const ya = yaSumadoDelResumen(movements, tarjetas.cards, card.id, month, total2);
+    const deMas = suma(fijosDelResumen(movements, card.id, month).filter((item) => !filas.some((row) => row.item.id === item.fijoDe?.fixedId)));
+    return { total: total2, pagada: Boolean(payment), ya, reservar: total2 - Math.max(0, ya - deMas) };
   });
-  const reservado = filas.reduce((total2, row) => total2 + row.amount, 0) + plasticos.reduce((total2, entry) => total2 + entry.total - entry.ya, 0);
+  const reservado = filas.reduce((total2, row) => total2 + row.amount, 0) + plasticos.reduce((total2, entry) => total2 + entry.reservar, 0);
   const faltaPagar = filas.filter((row) => !row.paid).reduce((total2, row) => total2 + row.amount, 0) + plasticos.filter((entry) => !entry.pagada).reduce((total2, entry) => total2 + entry.total, 0);
-  const yaDescontado = plasticos.filter((entry) => !entry.pagada).reduce((total2, entry) => total2 + entry.ya, 0);
-  const disponible = ingreso - gastoTotal;
+  const yaDescontado = plata?.real ? 0 : plasticos.filter((entry) => !entry.pagada).reduce((total2, entry) => total2 + entry.ya, 0);
+  const disponible = loQueQueda(plata, ingreso - gastoTotal);
+  const apartado = plata && !plata.real ? plata.apartadoEsteMes : 0;
   const estados = goals.map((goal) => estadoDeMeta(goal, month));
   const conPlan = estados.some((item) => !item.completa && item.goal.plan && item.goal.plan.from <= month);
   const planDelMes = reservaDelMes(estados);
   const ahorroSugerido = conPlan ? ahorrado + planDelMes : Math.max(ahorrado, ingresoBase * AHORRO);
   const faltaAhorrar = conPlan || arranque === null ? Math.max(0, ahorroSugerido - ahorrado) : 0;
-  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor((ingresoBase - reservado - ahorroSugerido) * diasUsados / diasTotal / 1e3) * 1e3) : null;
+  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor((ingresoBase - reservado - ahorroSugerido - apartado) * diasUsados / diasTotal / 1e3) * 1e3) : null;
   const limiteSugerido = porIngresos ?? (promedio !== null ? redondo(promedio) : null);
   const propio = limites.find((entry) => entry.category === DIA_A_DIA)?.amount ?? null;
-  const limite = propio ?? limiteSugerido;
-  const limiteOrigen = propio !== null ? "tuyo" : porIngresos !== null ? "ingresos" : limiteSugerido !== null ? "historial" : null;
+  const hay = plata?.real && !plata.sinCotizar ? plata.libre - faltaPagar : null;
+  const tope = hay === null ? null : gastado + agendado + (hay > 0 && conPlan ? Math.max(0, hay - faltaAhorrar) : hay);
+  const porSaldo = tope !== null && tope < (propio ?? limiteSugerido ?? Infinity);
+  const limite = porSaldo ? Math.max(0, tope) : propio ?? limiteSugerido;
+  const limiteOrigen = porSaldo ? "saldo" : propio !== null ? "tuyo" : porIngresos !== null ? "ingresos" : limiteSugerido !== null ? "historial" : null;
   const queda = limite === null ? null : limite - gastado - agendado;
   const esperado = limite === null ? null : limite * diaUsado / diasUsados;
   const proyeccion = diaUsado >= 5 ? gastado + agendado + gastado / diaUsado * (diasTotal - dia) : null;
@@ -511,16 +700,16 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
     const media = promedioDe(anteriores.map((past) => suma(past.variables.filter((item) => item.category === id))));
     const mediaHoy = promedioDe(anteriores.map((past) => suma(past.alMismoDia.filter((item) => item.category === id))));
     const sugerido = media ? redondo(media * escala) : null;
-    const tope = propioCategoria ?? sugerido;
+    const tope2 = propioCategoria ?? sugerido;
     return {
       category: findCategory(categories, "gasto", id),
       gastado: total2,
-      limite: tope,
+      limite: tope2,
       limiteOrigen: propioCategoria !== null ? "tuyo" : sugerido !== null ? "auto" : null,
       promedio: media,
       habitualHoy: mediaHoy,
       sugerido,
-      estado: estadoDe(total2, tope, diaUsado, diasUsados, 0)
+      estado: estadoDe(total2, tope2, diaUsado, diasUsados, 0)
     };
   }).filter((entry) => entry.gastado > 0 || entry.limite !== null || (entry.promedio ?? 0) > 0).sort((a, b) => b.gastado - a.gastado || (b.promedio ?? 0) - (a.promedio ?? 0));
   const pendiente = [...filas.filter((row) => !row.paid).map((row) => ({ key: renglonDe(FIXED_EXPENSE_CATEGORY[row.item.category]), amount: row.amount })), ...plasticos.filter((entry) => !entry.pagada).map((entry) => ({ key: "deudas", amount: entry.total - entry.ya }))];
@@ -550,6 +739,7 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
     planDelMes,
     conPlan,
     faltaAhorrar,
+    saldo: plata?.real ? { total: plata.total - plata.sinCuenta, apartado: plata.apartado, sinCotizar: plata.sinCotizar } : null,
     disponible,
     faltaPagar,
     yaDescontado,
@@ -602,6 +792,7 @@ function estadoDe(gastado, limite, dia, diasTotal, agendado) {
 function titular(data) {
   const fin = cortoDia(data.to);
   if (data.limite === null) return { titulo: "Todavía me faltan datos", detalle: "Cargá tus ingresos del mes, o poné un límite, y te digo cuánto podés gastar este mes." };
+  if (data.limiteOrigen === "saldo" && (data.queda ?? 0) <= 0) return { titulo: "No queda margen este mes", detalle: "Entre lo que hay en tus cuentas y lo que falta pagar, no sobra para gastar hasta el " + fin + "." };
   if (data.queda !== null && data.queda < 0) return { titulo: "Te pasaste del límite", detalle: "Gastaste " + money(-data.queda) + " más de lo que convenía. Lo que puedas dejar para después del " + fin + " te ayuda." };
   if (data.limite === 0) return { titulo: "No queda margen este mes", detalle: "Entre fijos, tarjetas y ahorro ya se va todo lo que entra. Cuidá cada gasto hasta el " + fin + "." };
   const podes = "Podés gastar " + money(data.queda ?? 0) + " hasta el " + fin + ".";
@@ -618,9 +809,9 @@ function alertasDe(data, movements, hastaHoy, fijos, cobro, today, extra, diaUsa
   const fin = cortoDia(data.to);
   const meta = data.metas.filter((item) => item.goal.plan && !item.completa && item.falta > 0).sort((a, b) => a.goal.plan.due.localeCompare(b.goal.plan.due))[0];
   const cuida = meta ? " Así peligra lo de «" + meta.goal.name + "»." : "";
-  if (data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + " más de los que entraron.", "/movimientos");
-  else if (data.ingreso > 0 && data.disponible < data.faltaPagar - data.yaDescontado) add("no-alcanza", "mal", "No te alcanza para lo que falta pagar", "Te quedan " + money(data.disponible) + " y faltan pagar " + money(data.faltaPagar - data.yaDescontado) + " de fijos y tarjetas" + (data.yaDescontado > 0 ? ", sin contar las compras que ya se descontaron." : "."), "/gastos-fijos");
-  if (data.queda !== null && data.queda < 0) add("limite", "mal", "Te pasaste del límite del mes", "Llevás " + money(data.gastado + data.agendado) + " en el día a día y el límite era " + money(data.limite ?? 0) + "." + cuida, "/asistente");
+  if (data.saldo === null && data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + " más de los que entraron.", "/movimientos");
+  else if ((data.saldo !== null || data.ingreso > 0) && !data.saldo?.sinCotizar && data.faltaPagar > 0 && data.disponible < data.faltaPagar - data.yaDescontado) add("no-alcanza", "mal", "No te alcanza para lo que falta pagar", "Te quedan " + money(data.disponible) + " y faltan pagar " + money(data.faltaPagar - data.yaDescontado) + " de fijos y tarjetas" + (data.yaDescontado > 0 ? ", sin contar las compras que ya se descontaron." : "."), "/gastos-fijos");
+  if (data.limiteOrigen !== "saldo" && data.queda !== null && data.queda < 0) add("limite", "mal", "Te pasaste del límite del mes", "Llevás " + money(data.gastado + data.agendado) + " en el día a día y el límite era " + money(data.limite ?? 0) + "." + cuida, "/asistente");
   else if (data.estado === "mucho" && data.proyeccion !== null && data.limite !== null && data.proyeccion > data.limite) add("ritmo", "ojo", "A este ritmo no llegás al " + fin, "Terminarías el mes en " + money(data.proyeccion) + ", " + money(data.proyeccion - data.limite) + " arriba del límite." + cuida, "/asistente");
   for (const entry of data.categorias) {
     const nombre = entry.category.name;
@@ -652,11 +843,11 @@ function alertasDe(data, movements, hastaHoy, fijos, cobro, today, extra, diaUsa
     if (item.nuevo) add("meta-atras:" + goal.id, "ojo", "«" + goal.name + "»: hay que ajustar el plan", item.nuevo.due === goal.plan.due ? "Para llegar en " + mesEnTexto(goal.plan.due) + " ahora son " + money(item.nuevo.monthly) + " por mes." : "Llegó la fecha y faltan " + money(goal.target - goal.saved) + ". Con el mismo ritmo llegás en " + mesEnTexto(item.nuevo.due) + ".", "/ahorro");
     else if (item.falta > 0 && (data.dia >= data.diasTotal / 3 || data.ingreso > 0 && !data.ingresoEstimado)) add("meta-mes:" + goal.id, "info", "Separá " + money(item.falta) + " para «" + goal.name + "»", "Es lo de este mes para llegar en " + mesEnTexto(goal.plan.due) + ".", "/ahorro");
   }
-  const grande = data.limite ? hastaHoy.filter((item) => dias(item.date, today) <= 2 && item.amount >= data.limite * 0.2).sort((a, b) => b.amount - a.amount)[0] : void 0;
+  const grande = data.limite ? hastaHoy.filter((item) => dias2(item.date, today) <= 2 && item.amount >= data.limite * 0.2).sort((a, b) => b.amount - a.amount)[0] : void 0;
   if (grande && data.limite) add("grande:" + grande.id, "ojo", "Un gasto grande: " + money(grande.amount), grande.description + " se llevó el " + Math.round(grande.amount / data.limite * 100) + " % de lo que tenías para el mes.", "/movimientos");
   for (const row of fijos.filter((entry) => !entry.paid && entry.amount > 0)) {
     const due = dueDateIn(data.month, row.item.dueDay, cobro);
-    const faltan = dias(today, due);
+    const faltan = dias2(today, due);
     if (faltan >= 0 && faltan <= 2) add("vence:" + row.item.id, "ojo", row.item.name + " vence " + (faltan === 0 ? "hoy" : faltan === 1 ? "mañana" : "en 2 días"), "Son " + money(row.amount) + ". Si ya lo pagaste, marcalo.", "/gastos-fijos");
     else if (faltan < 0 && faltan >= -10) add("vencio:" + row.item.id, "mal", row.item.name + " venció el " + cortoDia(due), "Figura sin pagar (" + money(row.amount) + "). Si ya lo pagaste, marcalo.", "/gastos-fijos");
   }
@@ -670,7 +861,7 @@ function alertaParaAvisar(data, enviadas) {
   return data.alertas.filter((alerta) => turno(alerta) >= 0 && !enviadas.has(data.month + "|" + alerta.clave)).sort((a, b) => turno(a) - turno(b))[0] ?? null;
 }
 function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }) {
-  const movements = descontarCompras(todos, tarjetas.cards);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
   const n = (value) => value === null ? null : Math.round(value);
   const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
   const nombre = (item) => item.source === "fijo" ? "Gasto fijo" : item.source === "tarjeta" ? "Tarjeta" : data.categorias.find((entry) => entry.category.id === item.category)?.category.name ?? "Otros";
@@ -686,6 +877,8 @@ function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }
     empezo_a_usar_la_app_este_mes_el: data.arranque,
     gasto_total_del_mes: n(data.gastoTotal),
     disponible_ahora: n(data.disponible),
+    disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : "ingresos menos gastos del mes",
+    ...data.saldo ? { saldo_de_sus_cuentas: n(data.saldo.total), apartado_como_reserva: n(data.saldo.apartado) } : {},
     fijos_y_tarjetas_del_mes: n(data.reservado),
     falta_pagar_de_fijos_y_tarjetas: n(data.faltaPagar),
     de_eso_ya_descontado_compra_por_compra: n(data.yaDescontado),
@@ -694,7 +887,7 @@ function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }
       gastado: n(data.gastado),
       ya_cargado_a_futuro: n(data.agendado),
       limite_del_mes: n(data.limite),
-      limite_puesto_por: data.limiteOrigen === "tuyo" ? "la persona" : data.limiteOrigen === "ingresos" ? "sugerido: ingresos menos fijos, tarjetas y ahorro" : data.limiteOrigen === "historial" ? "sugerido: promedio de meses anteriores" : null,
+      limite_puesto_por: data.limiteOrigen === "tuyo" ? "la persona" : data.limiteOrigen === "ingresos" ? "sugerido: ingresos menos fijos, tarjetas y ahorro" : data.limiteOrigen === "historial" ? "sugerido: promedio de meses anteriores" : data.limiteOrigen === "saldo" ? "lo que hay en sus cuentas menos lo que falta pagar" : null,
       puede_gastar_hasta_fin_de_mes: n(data.queda),
       tocaria_llevar_gastado: n(data.esperado),
       proyeccion_a_fin_de_mes: n(data.proyeccion),
@@ -739,6 +932,9 @@ async function getDollarQuote() {
   if (quote) cached = { at: Date.now(), quote };
   return quote;
 }
+
+// shared/preguntas.ts
+var descripcionDelSueldo = (source) => "Sueldo (" + nombreDeCuenta(source) + ")";
 export {
   COMPRA_POR_COMPRA,
   DEFAULT_CATEGORIES,
@@ -751,8 +947,12 @@ export {
   cardPaymentFromRow,
   categoryFromRow,
   cobroFromRow,
+  conDestino,
+  cuentaFromRow,
   currentCycle,
   cycleRange,
+  descripcionDelSueldo,
+  diaDelSueldo,
   dueDateIn,
   fixedFromRow,
   fixedPaymentFromRow,
@@ -764,6 +964,8 @@ export {
   limiteFromRow,
   loadAllRows,
   metasConMovimientos,
+  ordenarPagos,
+  plataDe,
   resumenParaIA,
   shiftMonth,
   statementFromRow

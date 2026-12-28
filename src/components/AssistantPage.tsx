@@ -119,6 +119,7 @@ function ComoLlegar({ analisis, meta }: { analisis: Analisis; meta: EstadoMeta }
 // De dónde sale el límite, en una oración.
 function explicacion({ arranque, limiteOrigen, ingresoBase, ingresoEstimado, ingresoDeclarado, reservado, ahorroSugerido, planDelMes, metas }: Analisis) {
   if (limiteOrigen === "tuyo") return "Es el límite que pusiste vos.";
+  if (limiteOrigen === "saldo") return "Es lo que hay en tus cuentas, sin lo apartado ni lo que falta pagar.";
   if (limiteOrigen === "historial") return "Es tu promedio de los últimos meses. Si indicás tu ingreso mensual, lo calculo mejor.";
   const conPlan = planDelMes > 0 || metas.some((item) => item.goal.plan && !item.completa);
   return (ingresoEstimado ? (ingresoDeclarado !== null ? "Tu ingreso mensual (" : "Tu ingreso de otros meses (") : "Lo que entró este mes (") + money(ingresoBase) + "), menos " + money(reservado) + " de fijos y tarjetas, menos " + money(ahorroSugerido) + (conPlan ? " para tu meta" : " para ahorrar") + (arranque ? ". Como empezaste a mitad de mes, cuento solo desde el " + Number(arranque.slice(8)) + "/" + Number(arranque.slice(5, 7)) + "." : ".");

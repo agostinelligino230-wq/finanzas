@@ -19,7 +19,13 @@ export type Movement = {
   counterpartyName: string | null; counterpartyRef: string | null; // Con quién fue y su CBU, CVU o alias, si el aviso lo trae.
   excluded: boolean; // «No es un gasto» (pase entre cuentas propias): se ve, pero no suma.
   pagoDe: { cardId: string; month: string } | null; // Es el pago del resumen de una tarjeta.
-  yaSumado: number; // De ese pago, lo que ya había entrado compra por compra: «amount» es solo la diferencia (ver shared/compras-tarjeta.ts).
+  yaSumado: number; // De ese pago, lo que ya estaba sumado (compras y fijos): «amount» es solo la diferencia (ver shared/compras-tarjeta.ts).
+  fijoDe: { fixedId: string; month: string } | null; // Es el pago de un gasto fijo, marcado en la app.
+  pagoCon: string | null; // Lo que contestó la persona sobre ese pago: «mov:<id>», «linea:<…>» o NINGUNO (ver shared/un-pago.ts).
+  mismoQue: { id: string; nombre: string } | null; // Es el pago de ese fijo, que ya suma: este no suma otra vez (se calcula al mostrar).
+  unido: { clave: string; texto: string; monto: number; tarjeta: { cardId: string; month: string } | null } | null; // En el fijo: con qué se pagó (se calcula al mostrar). monto: el que tenía cargado.
+  propio: boolean; // Pase entre cuentas propias que avisó el banco.
+  cuenta: string | null; // En un pase propio, a qué cuenta entró. En lo cargado a mano, de qué cuenta salió. null: no se sabe.
 };
 export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null };
 export type MovementRow = {
@@ -27,6 +33,7 @@ export type MovementRow = {
   currency?: string | null; original_amount?: number | string | null; exchange_rate?: number | string | null; source?: string | null; external_id?: string | null;
   note?: string | null; photo_path?: string | null; lat?: number | null; lng?: number | null; accuracy_m?: number | null; place_name?: string | null; place_address?: string | null; located_at?: string | null;
   op_ref?: string | null; counterparty_name?: string | null; counterparty_ref?: string | null; excluded?: boolean | null;
+  paid_via?: string | null; own_transfer?: boolean | null; account?: string | null;
   trust?: string | null; confirmed_at?: string | null; incoming_notices?: { channel: string; parser?: string | null }[] | null;
 };
 
@@ -51,6 +58,9 @@ const TRUSTS: Trust[] = ["manual", "legacy", "verified", "doubtful"];
 // «tarjeta:<id>:2026-12» → de qué tarjeta y mes es el pago (lo arma cardExternalId en obligaciones.ts).
 const pagoDe = (externalId?: string | null) => { const data = (externalId ?? "").match(/^tarjeta:(.+):(\d{4}-\d{2})$/); return data ? { cardId: data[1], month: data[2] } : null; };
 
+// «fijo:<id>:2026-12» → de qué gasto fijo y mes es el pago (lo arma fixedExternalId en obligaciones.ts).
+const fijoDe = (externalId?: string | null) => { const data = (externalId ?? "").match(/^fijo:(.+):(\d{4}-\d{2})$/); return data ? { fixedId: data[1], month: data[2] } : null; };
+
 export const fromRow = (row: MovementRow): Movement => ({
   id: row.id, description: row.description, amount: Number(row.amount), category: row.category, date: row.movement_date, createdAt: row.created_at, type: row.movement_type, paid: row.paid,
   currency: row.currency === "USD" ? "USD" : "ARS", original: numberOrNull(row.original_amount), rate: numberOrNull(row.exchange_rate), source: row.source ?? null,
@@ -59,6 +69,7 @@ export const fromRow = (row: MovementRow): Movement => ({
   readByAI: (row.incoming_notices ?? []).some((notice) => notice.parser === "ai") && !(row.incoming_notices ?? []).some((notice) => notice.parser === "rule"),
   fromMail: (row.incoming_notices ?? []).some((notice) => notice.channel === "mail") || (row.external_id ?? "").startsWith("mail:"),
   note: row.note ?? null, photoPath: row.photo_path ?? null, opRef: row.op_ref ?? null, counterpartyName: row.counterparty_name ?? null, counterpartyRef: row.counterparty_ref ?? null, excluded: Boolean(row.excluded), pagoDe: pagoDe(row.external_id), yaSumado: 0,
+  fijoDe: fijoDe(row.external_id), pagoCon: row.paid_via ?? null, mismoQue: null, unido: null, propio: Boolean(row.own_transfer), cuenta: row.account ?? null,
   place: { lat: row.lat ?? null, lng: row.lng ?? null, accuracy: row.accuracy_m ?? null, name: row.place_name ?? null, address: row.place_address ?? null, at: row.located_at ?? null },
 });
 
@@ -83,9 +94,14 @@ export function rereadText(result: { movimientos?: number; corregidos?: number }
 
 // Lo dudoso no suma (ni al saldo, ni a los gráficos, ni a la descarga) hasta que lo confirmes.
 // Lo marcado «no es un gasto» tampoco suma, pero sigue en la lista para poder deshacerlo.
-export const counts = (item: Movement) => !item.excluded && (item.trust !== "doubtful" || item.confirmedAt !== null);
-export const needsReview = (item: Movement) => !item.excluded && !counts(item);
-export const isListed = (item: Movement) => counts(item) || item.excluded;
+// Lo que es el pago de un fijo que ya suma, lo mismo: se ve, y no cuenta dos veces.
+export const esSeguro = (item: Movement) => item.trust !== "doubtful" || item.confirmedAt !== null;
+export const counts = (item: Movement) => !item.excluded && !item.mismoQue && esSeguro(item);
+export const needsReview = (item: Movement) => !item.excluded && !item.mismoQue && !esSeguro(item);
+// En la lista, por qué algo no suma (o que falta pagarlo). Vacío si suma como siempre.
+export const notaCorta = (item: Movement) => (item.mismoQue ? "Pago de " + item.mismoQue.nombre : item.excluded ? (item.propio ? "Pase entre tus cuentas" : "No cuenta") : item.type === "gasto" && !item.paid ? "Pendiente" : "");
+export const noSuma = (item: Movement) => item.excluded || Boolean(item.mismoQue);
+export const isListed = (item: Movement) => counts(item) || item.excluded || Boolean(item.mismoQue);
 
 // De dónde se leyó, para el detalle: «Mail y aviso del celular», «Carga manual»…
 export function readFrom(item: Movement) {

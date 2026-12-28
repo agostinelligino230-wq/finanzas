@@ -14,12 +14,13 @@ export type Aviso = {
   ubicacion?: { lat: number; lng: number; precision: number | null }; // push: dónde estaba el celular cuando llegó el aviso
 };
 
-export type Movimiento = { tipo: "gasto" | "ingreso"; monto: number; moneda: "ARS" | "USD"; descripcion: string; categoria: string; opRef?: string; idExterno?: string; contraparte?: { nombre?: string; ref?: string } };
+export type Movimiento = { tipo: "gasto" | "ingreso"; monto: number; moneda: "ARS" | "USD"; descripcion: string; categoria: string; opRef?: string; idExterno?: string; contraparte?: { nombre?: string; ref?: string };
+  propia?: true; aCuenta?: string }; // Pase a otra cuenta de la misma persona y, si el aviso lo dice, a cuál.
 export type Resumen = { provider: string; card: string; color: string; month: string; due_date: string; total: number; total_usd: number };
 
 export type Lectura =
   | Movimiento
-  | { descartar: string } // promo, recordatorio, transferencia a uno mismo…
+  | { descartar: string } // promo, recordatorio, código de seguridad…
   | { resumen: Resumen }  // resumen de tarjeta (no es un movimiento)
   | null;                 // no reconocido
 

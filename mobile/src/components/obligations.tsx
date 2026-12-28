@@ -19,8 +19,8 @@ import { Button, Numero, T, TituloSeccion, styles } from "./ui";
 const A_LA_VISTA = 4;
 
 // Lo que falta pagar del mes en Inicio: gastos fijos y tarjetas sin marcar como pagados.
-// Con «available» (el disponible del mes) muestra cuánto queda si se paga todo, como la web.
-export function PendingPayments({ userId, month, available }: { userId: string; month: string; available?: number }) {
+// Con «available» (el disponible del mes) muestra cuánto queda si se paga todo, como la web. conSaldos: sale de los saldos de las cuentas.
+export function PendingPayments({ userId, month, available, conSaldos = false }: { userId: string; month: string; available?: number; conSaldos?: boolean }) {
   const colors = useColors();
   const fixed = useFixed(userId, month);
   const cobro = useMiCobro(userId);
@@ -34,8 +34,8 @@ export function PendingPayments({ userId, month, available }: { userId: string; 
   if (pendingTotal === 0) return null;
 
   const pay = (tipo: "fijo" | "tarjeta", id: string) => router.push({ pathname: "/pagar", params: { tipo, id, mes: month } });
-  // Lo que falta pagar de Naranja X que ya se descontó, compra por compra.
-  const yaDescontado = pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
+  // Lo que falta pagar de Naranja X que ya se descontó, compra por compra. Con saldos, todavía no salió de ninguna cuenta.
+  const yaDescontado = conSaldos ? 0 : pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
   const left = available !== undefined ? available - pendingTotal + yaDescontado : null;
 
   const filas = [

@@ -65,12 +65,13 @@ export function useFixed(userId: string, month: string) {
   const fail = (message: string) => { setError(message); return false; };
 
   // Pagar: guarda el monto de ese mes y (si se elige) lo suma a los gastos del mes.
-  const pay = async (row: FixedRowView, amount: number, addToExpenses: boolean) => {
+  // con: el movimiento con el que se pagó, si la persona lo eligió: así suma una sola vez.
+  const pay = async (row: FixedRowView, amount: number, addToExpenses: boolean, con?: string) => {
     if (!supabase) return false;
     const { error: saveError } = await supabase.from("fixed_expense_payments").upsert({ user_id: userId, fixed_expense_id: row.item.id, month, amount }, { onConflict: "fixed_expense_id,month" });
     if (saveError) return fail("No se pudo marcar como pagado.");
     if (addToExpenses) {
-      const ok = await addLinkedExpense(userId, { externalId: fixedExternalId(row.item.id, month), description: row.item.name, amount, category: EXPENSE_CATEGORY[row.item.category], date: payDate(month, row.item.dueDay, cobro), source: "fijo" });
+      const ok = await addLinkedExpense(userId, { externalId: fixedExternalId(row.item.id, month), description: row.item.name, amount, category: EXPENSE_CATEGORY[row.item.category], date: payDate(month, row.item.dueDay, cobro), source: "fijo", paidVia: con });
       if (!ok) return fail("Se marcó como pagado, pero no se pudo sumar a tus gastos.");
     }
     setMonthPayments((current) => [...current.filter((entry) => entry.fixedId !== row.item.id), { fixedId: row.item.id, amount }]);

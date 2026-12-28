@@ -277,6 +277,8 @@ async function rereadMovement(link: Link, id: string) {
 async function applyReading(userId: string, id: string, leido: Leido | null, mail: Mail, cotizacion: (dia: string) => Promise<number | null>, noticeId: string | null) {
   const lectura = leido?.lectura;
   if (!leido || !lectura || !("tipo" in lectura)) return { error: "no-se-pudo-leer" };
+  // Un pase propio ya se leyó bien, y puede que la persona haya dicho que es su sueldo: no se toca.
+  if (lectura.propia) return { ok: true, cambio: false };
   let pesos = lectura.monto;
   let original: number | null = null;
   let rate: number | null = null;

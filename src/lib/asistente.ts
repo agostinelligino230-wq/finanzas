@@ -7,6 +7,7 @@ import { supabase } from "./supabase";
 import { readCache, writeCache } from "./cache";
 import { useCards } from "./cards";
 import { useCategories } from "./categories";
+import { useCuentas } from "./cuentas";
 import { useFixed } from "./fixed";
 import { todayISO } from "./format";
 import { useMetas } from "./metas";
@@ -110,13 +111,15 @@ export function useAsistente() {
   const limits = useLimites(user.id);
   const inflacion = useInflacion();
   const metas = useMetas(user.id, all, cobro);
-  const analisis = useMemo(() => analizar({ movements: all, categories, fijos: fixed.rows, tarjetas: { cards, items, statements, payments }, limites: limits.limites, cobro, inflacion, today, metas: metas.metas, ingresoDeclarado: limits.ingreso }),
+  const { plata, listas } = useCuentas(user.id, all, cobro);
+  const analisis = useMemo(() => analizar({ movements: all, categories, fijos: fixed.rows, tarjetas: { cards, items, statements, payments }, limites: limits.limites, cobro, inflacion, today, metas: metas.metas, ingresoDeclarado: limits.ingreso, plata }),
     // categories se arma de nuevo en cada render: alcanza con mirar cuántas hay.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [all, categories.length, fixed.rows, cards, items, statements, payments, limits.limites, cobro, inflacion, today, metas.metas, limits.ingreso]);
-  useEffect(() => { if (loaded) publicarAnalisis(user.id, analisis); }, [loaded, analisis, user.id]);
+    [all, categories.length, fixed.rows, cards, items, statements, payments, limits.limites, cobro, inflacion, today, metas.metas, limits.ingreso, plata]);
+  const listo = loaded && listas;
+  useEffect(() => { if (listo) publicarAnalisis(user.id, analisis); }, [listo, analisis, user.id]);
   const hoy: Hoy = { month: analisis.month, dia: analisis.dia, diasTotal: analisis.diasTotal };
-  return { analisis, loaded, error: error || limits.error || metas.error, limits, metas, hoy, cobro, agregar: add };
+  return { analisis, loaded: listo, error: error || limits.error || metas.error, limits, metas, hoy, cobro, agregar: add };
 }
 
 // Una pregunta al asistente, con la charla hasta ahora. Devuelve la respuesta o el problema para mostrar.

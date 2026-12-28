@@ -8,6 +8,7 @@ import { findCategory } from "../../../../shared/categorias";
 import { compararConElAnterior } from "../../../../shared/comparar";
 import { monthTotals, type MovementType } from "../../../../shared/movimientos";
 import { repartir } from "../../../../shared/prisma";
+import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../../../shared/saldos";
 import { useAuth } from "../../lib/auth";
 import { useMiCobro } from "../../lib/cobro";
 import { useCategories } from "../../lib/categories";
@@ -24,6 +25,7 @@ import { MesAMes } from "../../components/MesAMes";
 import { MovementRow, ReviewList } from "../../components/movements";
 import { PendingPayments } from "../../components/obligations";
 import { Cabecera } from "../../components/Perfil";
+import { PreguntaEnInicio } from "../../components/PreguntaEnInicio";
 import { PrismaInicio } from "../../components/PrismaInicio";
 import { Seccion } from "../../components/Seccion";
 import { StatementSources } from "../../components/statements";
@@ -43,7 +45,7 @@ export default function Home() {
   const cobro = useMiCobro(userId);
   const [month, setMonth] = useState(() => currentCycle(cobro));
   const [tab, setTab] = useState<MovementType>("gasto");
-  const { analisis, ingreso } = useAsistente(userId);
+  const { analisis, ingreso, cuentas: saldos } = useAsistente(userId);
   const fase = useFase();
 
   const totals = useMemo(() => monthTotals(data.movements, month, cobro), [data.movements, month, cobro]);
@@ -53,7 +55,12 @@ export default function Home() {
   const dollarTotal = dollars.reduce((sum, item) => sum + (item.original ?? 0), 0);
 
   // Sin datos todavía (cargando, o falló la primera carga): nunca $ 0 ni «no hay gastos».
-  const known = data.loaded;
+  const known = data.loaded && saldos.listas;
+  // Este mes, lo que queda sale de los saldos de las cuentas, si los puso. Los meses que ya cerraron, de sus movimientos.
+  const enCurso = month === currentCycle(cobro);
+  const plata = enCurso ? saldos.plata : null;
+  const available = loQueQueda(plata, totals.available);
+  const aviso = notaDeLoQueQueda(plata);
   const waiting = !known && !data.error;
   const agrupar = useMemo(() => (type: MovementType) => {
     const map = new Map<string, number>();
@@ -62,20 +69,20 @@ export default function Home() {
   }, [totals.items, categories]);
   const grupos = useMemo(() => agrupar(tab), [agrupar, tab]);
   // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
-  const partes = useMemo(() => (known ? repartir(agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), totals.income) : null), [known, agrupar, totals.income]);
+  const partes = useMemo(() => (known ? repartir(agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), totals.expense + Math.max(0, available)) : null), [known, agrupar, totals.expense, available]);
   useEffect(() => { if (data.error && !data.loaded) despedirEntrada(); }, [data.error, data.loaded]);
   useAvisoDePlata(userId, data.movements, data.loaded, { cobro, ingreso });
 
   // El mes en curso se compara hasta hoy; uno cerrado, entero.
-  const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (month === currentCycle(cobro) ? " a esta altura" : "");
-  const enRojo = known && totals.available < 0;
+  const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (enCurso ? " a esta altura" : "");
+  const enRojo = known && available < 0;
   // Un monto muy largo se achica para entrar entero en un renglón.
   const { width } = useWindowDimensions();
-  const grande = Math.min(58, Math.floor((width - MARGEN * 2) / (money(totals.available).length * 0.56)));
+  const grande = Math.min(58, Math.floor((width - MARGEN * 2) / (money(available).length * 0.56)));
   const nota = (texto: string) => <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{texto}</T>;
 
   return (
-    <Screen margen={MARGEN} refreshing={data.refreshing} onRefresh={data.reload}>
+    <Screen margen={MARGEN} refreshing={data.refreshing} onRefresh={() => { data.reload(); saldos.reload(); }}>
       <Cabecera saludo title="Inicio" />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: -12 }}>
         <IconButton icon="ChevronLeft" label="Mes anterior" color={colors.text} onPress={() => setMonth(shiftMonth(month, -1))} />
@@ -88,12 +95,17 @@ export default function Home() {
       <View style={{ marginHorizontal: -MARGEN, marginTop: -10 }}><PrismaInicio partes={partes} entro={totals.income} /></View>
 
       <View style={{ marginTop: 10 }}>
-        <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.text }}>{enRojo ? "Salió más de lo que entró" : "Te queda de este mes"}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.text }}>{tituloDeLoQueQueda(plata, known ? available : 0)}</Text>
         <View style={{ minHeight: 61, justifyContent: "center" }}>
           {waiting ? <View style={{ alignItems: "flex-start" }} accessibilityLabel="Cargando lo que te queda"><ActivityIndicator color={colors.muted} /></View>
             : !known ? <Text accessibilityLabel="Sin datos" style={{ color: colors.muted, fontSize: 58, lineHeight: 61, fontWeight: "600" }}>—</Text>
-            : <Numero value={fase === "entrando" ? 0 : totals.available} style={{ color: enRojo ? colors.expense : colors.text, fontSize: grande, lineHeight: 64, fontWeight: "600", letterSpacing: grande * -0.035 }} />}
+            : <Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? colors.expense : colors.text, fontSize: grande, lineHeight: 64, fontWeight: "600", letterSpacing: grande * -0.035 }} />}
         </View>
+        {known && enCurso ? (
+          <Pressable accessibilityRole="link" onPress={() => router.push("/saldos")} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{aviso.texto} <Text style={{ fontWeight: "600", color: colors.primaryText }}>{aviso.enlace}</Text></T>
+          </Pressable>
+        ) : null}
         {known && totals.pending > 0 ? nota("Incluye " + money(totals.pending) + " que todavía no pagaste") : null}
         {dollarTotal > 0 ? nota("Tus ingresos incluyen " + usd(dollarTotal)) : null}
       </View>
@@ -108,12 +120,13 @@ export default function Home() {
       </View>
 
       <ErrorBox message={data.error} onRetry={data.reload} />
+      {enCurso ? <PreguntaEnInicio userId={userId} month={month} saldos={saldos} /> : null}
       <CargaSola userId={userId} />
       <UbicacionAlAbrir userId={userId} />
       {known && month === analisis.month ? <><PrisEnInicio analisis={analisis} /><MetaEnInicio analisis={analisis} /></> : null}
       {data.toReview.length > 0 ? <View style={{ marginTop: 14 }}><ReviewList cerrada items={data.toReview} onConfirm={data.confirm} onRemove={data.remove} /></View> : null}
       <StatementSources userId={userId} onlyPending />
-      <PendingPayments userId={userId} month={month} available={totals.available} />
+      <PendingPayments userId={userId} month={month} available={known ? available : undefined} conSaldos={plata?.real} />
 
       {waiting ? <Loading label="Cargando tus movimientos…" /> : !known ? null : (
         <>

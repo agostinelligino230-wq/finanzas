@@ -114,7 +114,7 @@ export default function TransactionsPage() {
         <Link to="/importar" className="toca flex min-h-11 items-center gap-2 rounded-full px-4 hover:text-[var(--text)]" title="Importar el archivo de movimientos de tu banco o billetera"><Upload size={16} />Importar</Link>
         <button type="button" onClick={() => downloadCsv(visible, categories, "movimientos-" + month + ".csv")} disabled={visible.length === 0} className="toca flex min-h-11 items-center gap-2 rounded-full px-4 hover:text-[var(--text)] disabled:opacity-50" title="Descargar en Excel / CSV"><Download size={16} />Descargar</button>
       </div>
-      {open && <MovementDetail key={open.id} item={open} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
+      {open && <MovementDetail key={open.id + open.type} item={open} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
     </div>
   );
 }

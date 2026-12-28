@@ -8,10 +8,15 @@ import { dayLabel, money, parseAmount, timeLabel, usd } from "../../../shared/fo
 import { findCategory, type Category } from "../../../shared/categorias";
 import { findPayee, payeeKey } from "../../../shared/destinatarios";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../../shared/mapa";
-import { hasDetail, needsReview, originLabel, readFrom, type Movement } from "../../../shared/movimientos";
+import { hasDetail, needsReview, noSuma, originLabel, readFrom, type Movement } from "../../../shared/movimientos";
+import { esIngreso, noEsIngreso, notaDelSueldo, separarPago, volverAUnir, type Respuesta } from "../../../shared/preguntas";
 import { findProvider } from "../../../shared/providers";
+import { nombreDeCuenta } from "../../../shared/saldos";
+import { NINGUNO, notaDelFijo } from "../../../shared/un-pago";
 import { useAuth } from "../lib/auth";
 import { useCategories } from "../lib/categories";
+import { useMiCobro } from "../lib/cobro";
+import { guardarDondeCobra } from "../lib/cuentas";
 import { useMovements } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { radius, useColors } from "../lib/theme";
@@ -30,7 +35,7 @@ export default function MovementScreen() {
   if (!session) return <Redirect href="/login" />;
   const item = movements.all.find((entry) => entry.id === id);
   if (!item) return <SheetPending title="Movimiento" loaded={movements.loaded} missing="Ese movimiento ya no está: puede que lo hayas borrado desde otro lado." />;
-  return <Detail key={item.id} userId={session.user.id} item={item} movements={movements} />;
+  return <Detail key={item.id + item.type} userId={session.user.id} item={item} movements={movements} />;
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -77,6 +82,7 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
   const colors = useColors();
   const { categories } = useCategories(userId);
   const { payees, savePayee } = usePayees(userId);
+  const cobro = useMiCobro(userId);
   const payee = findPayee(payees, item);
   const category = findCategory(categories, item.type, item.category);
   const provider = findProvider(item.source);
@@ -170,6 +176,12 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
     if (ok) setStyling(false); else toast("No se pudo guardar. Revisá tu conexión.");
   };
 
+  const responder = async ({ cambios, cobraEn }: Respuesta) => {
+    setBusy(true);
+    if (await movements.responder(cambios) && cobraEn) await guardarDondeCobra(userId, cobraEn);
+    setBusy(false);
+  };
+
   const remove = () => confirmAction("¿Eliminar este movimiento?", item.description || undefined, "Eliminar", () => { movements.remove(item); close(); });
 
   return (
@@ -187,11 +199,12 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
 
       <View style={{ alignItems: "center", gap: 6 }}>
         {payee?.icon ? <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? "#607D8B" }} size={56} /> : provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={56} /> : <CategoryIcon category={category} size={56} />}
-        <Text style={{ fontSize: 32, fontWeight: "700", color: incoming ? colors.income : colors.text, fontVariant: ["tabular-nums"], textDecorationLine: item.excluded ? "line-through" : "none" }}>{incoming ? "+" : "−"}{money(item.amount)}</Text>
+        <Text style={{ fontSize: 32, fontWeight: "700", color: incoming ? colors.income : colors.text, fontVariant: ["tabular-nums"], textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{incoming ? "+" : "−"}{money(item.amount)}</Text>
         {item.currency === "USD" && item.original !== null ? <T variant="small">{usd(item.original)} a {money(item.rate ?? 0)}</T> : null}
         <T style={{ textAlign: "center", fontWeight: "600" }}>{item.counterpartyName ? (incoming ? "Recibiste de " : "Enviaste a ") + who : who}</T>
         {notaDelPago(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelPago(item)}. Acá se suma solo la diferencia.</T> : null}
-        {item.excluded ? <T variant="small">No es un gasto: no suma</T> : null}
+        {notaDelFijo(item) || notaDelSueldo(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelFijo(item) || notaDelSueldo(item)}.</T> : null}
+        {item.excluded ? <T variant="small">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</T> : null}
       </View>
 
       <Block title="Cuándo"><T>{dayLabel(item.date)} · {timeLabel(item.createdAt)} hs</T></Block>
@@ -203,7 +216,8 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         </Block>
       ) : null}
 
-      <Block title={incoming ? "Entró en" : "Salió de"}><T>{provider?.name ?? "Sin cuenta asociada"}</T></Block>
+      <Block title={incoming && !item.propio ? "Entró en" : "Salió de"}><T>{provider?.name ?? "Sin cuenta asociada"}</T></Block>
+      {item.cuenta ? <Block title={item.propio ? "Entró en" : "Cuenta"}><T>{nombreDeCuenta(item.cuenta)}</T></Block> : null}
 
       <Block title="Comprobante">
         {item.opRef ? <Line label="Número de operación" value={item.opRef} /> : null}
@@ -261,7 +275,11 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
       ) : null}
 
       <View style={{ gap: 8 }}>
-        {item.type === "gasto" ? <Button label={item.excluded ? "Volver a contarlo como gasto" : "No es un gasto"} variant="secondary" disabled={busy} onPress={() => movements.setExcluded(item, !item.excluded)} /> : null}
+        {item.mismoQue || item.unido ? <Button label="Son dos gastos distintos" variant="secondary" disabled={busy} onPress={() => responder(separarPago(item.mismoQue?.id ?? item.id))} />
+          : item.fijoDe && item.pagoCon === NINGUNO ? <Button label="Volver a buscar con qué se pagó" variant="secondary" disabled={busy} onPress={() => responder(volverAUnir(item.id))} /> : null}
+        {!item.propio ? null : incoming ? <Button label="No es un ingreso (pase entre mis cuentas)" variant="secondary" disabled={busy} onPress={() => responder(noEsIngreso(item))} />
+          : <Button label="Es un ingreso (mi sueldo)" variant="secondary" disabled={busy} onPress={() => responder(esIngreso(item, cobro))} />}
+        {item.type === "gasto" && !item.mismoQue && !item.propio ? <Button label={item.excluded ? "Volver a contarlo como gasto" : "No es un gasto"} variant="secondary" disabled={busy} onPress={() => movements.setExcluded(item, !item.excluded)} /> : null}
         {item.currency === "ARS" && !splitting ? <Button label="Dividir en dos categorías" variant="secondary" onPress={() => setSplitting(true)} /> : null}
         <Button label="Corregir monto o fecha" icon="Pencil" variant="secondary" onPress={() => router.push({ pathname: "/agregar", params: { id: item.id } })} />
         <Button label="Borrar" icon="Trash2" variant="danger" onPress={remove} />

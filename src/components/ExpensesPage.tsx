@@ -24,13 +24,17 @@ import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
 import MesAMes from "./MesAMes";
 import CargaSola from "./CargaSola";
+import PreguntaEnInicio from "./PreguntaEnInicio";
 import CategoriasDelMes from "./CategoriasDelMes";
 import Seccion, { TituloSeccion, VerMas } from "./Seccion";
 import { MetaEnInicio, PrisEnInicio } from "./AssistantCard";
 import { PrismaInicio } from "./PrismaInicio";
 import { despedirEntrada, useFase } from "../lib/entrada";
 import { analizar, publicarAnalisis, useInflacion, useLimites } from "../lib/asistente";
+import { useCuentas } from "../lib/cuentas";
 import { useMetas } from "../lib/metas";
+import { preguntasDe, type Respuesta } from "../../shared/preguntas";
+import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../shared/saldos";
 
 const PENDIENTES = 4; // Cuántos pagos se ven antes de «Ver todos».
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
@@ -54,9 +58,13 @@ export default function ExpensesPage() {
   const monthItems = useMemo(() => movements.filter((item) => inCycle(item.date, month, cobro)), [movements, month, cobro]);
   const income = monthItems.filter((item) => item.type === "ingreso").reduce((sum, item) => sum + item.amount, 0);
   const expense = monthItems.filter((item) => item.type === "gasto").reduce((sum, item) => sum + item.amount, 0);
-  const available = income - expense;
+  // Este mes, lo que queda sale de los saldos de las cuentas, si los puso. Los meses que ya cerraron, de sus movimientos.
+  const enCurso = month === currentCycle(cobro);
+  const saldos = useCuentas(user.id, all, cobro);
+  const plata = enCurso ? saldos.plata : null;
+  const available = loQueQueda(plata, income - expense);
   const cambio = useMemo(() => compararConElAnterior(movements, month, cobro), [movements, month, cobro]);
-  const sinDatos = !loaded && all.length === 0; // La primera carga: nunca $ 0 antes de saberlo.
+  const sinDatos = (!loaded && all.length === 0) || !saldos.listas; // La primera carga: nunca $ 0 antes de saberlo.
   const fase = useFase();
   const [todosLosPagos, setTodosLosPagos] = useState(false);
   useEffect(() => { if (error && !loaded) despedirEntrada(); }, [error, loaded]);
@@ -71,12 +79,21 @@ export default function ExpensesPage() {
   const { metas } = useMetas(user.id, all, cobro);
   const inflacion = useInflacion();
   const { cards, items: cardItems, statements, payments } = cardsData;
-  const analisis = useMemo(() => (loaded && month === currentCycle(cobro) ? analizar({ movements: all, categories, fijos: fixed.rows, tarjetas: { cards, items: cardItems, statements, payments }, limites, cobro, inflacion, today: todayISO(), metas, ingresoDeclarado }) : null),
+  const analisis = useMemo(() => (loaded && enCurso && saldos.listas ? analizar({ movements: all, categories, fijos: fixed.rows, tarjetas: { cards, items: cardItems, statements, payments }, limites, cobro, inflacion, today: todayISO(), metas, ingresoDeclarado, plata }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [loaded, month, all, categories.length, fixed.rows, cards, cardItems, statements, payments, limites, cobro, inflacion, metas, ingresoDeclarado]);
+    [loaded, enCurso, saldos.listas, plata, all, categories.length, fixed.rows, cards, cardItems, statements, payments, limites, cobro, inflacion, metas, ingresoDeclarado]);
   useEffect(() => { if (analisis) publicarAnalisis(user.id, analisis); }, [analisis, user.id]);
-  // Lo que falta pagar de Naranja X que ya se descontó, compra por compra.
-  const yaDescontado = pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
+  const preguntas = useMemo(() => (loaded && enCurso && saldos.listas ? preguntasDe({ movements: all, rows: countedFixedRows(fixed.rows, statements, month), month, cards, statements, cuentas: saldos.cuentas, cobraEn: saldos.cobraEn, cobro, today: todayISO() }) : []),
+    [loaded, enCurso, saldos.listas, all, fixed.rows, statements, month, cards, saldos.cuentas, saldos.cobraEn, cobro]);
+  const responder = async ({ cambios, cobraEn, pagar }: Respuesta) => {
+    if (pagar && !(await fixed.pay(pagar.row, pagar.amount, true, pagar.con))) return false;
+    if (cambios.length > 0 && !(await data.responder(cambios))) return false;
+    if (cobraEn && !(await saldos.cobrarEn(cobraEn))) return false;
+    if (pagar) reload();
+    return true;
+  };
+  // Lo que falta pagar de Naranja X que ya se descontó, compra por compra. Con saldos, todavía no salió de ninguna cuenta.
+  const yaDescontado = plata?.real ? 0 : pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
   const dollarIncome = monthItems.filter((item) => item.type === "ingreso" && item.currency === "USD");
   const dollarTotal = dollarIncome.reduce((sum, item) => sum + (item.original ?? 0), 0);
   const dollarPesos = dollarIncome.reduce((sum, item) => sum + item.amount, 0);
@@ -100,14 +117,15 @@ export default function ExpensesPage() {
     if (sinDatos) return null;
     const map = new Map<string, number>();
     monthItems.forEach((item) => { if (item.type === "gasto") map.set(item.category, (map.get(item.category) ?? 0) + item.amount); });
-    return repartir([...map.entries()].map(([id, total]) => ({ id, nombre: findCategory(categories, "gasto", id).name, total })), income);
-  }, [sinDatos, monthItems, categories, income]);
+    return repartir([...map.entries()].map(([id, total]) => ({ id, nombre: findCategory(categories, "gasto", id).name, total })), expense + Math.max(0, available));
+  }, [sinDatos, monthItems, categories, expense, available]);
 
   const abierto = groups.find((group) => group.category.id === open);
   const nombreDelMes = (id: string) => monthLabel(id).replace(/ de \d+$/, "").toLowerCase();
   // El mes en curso se compara hasta hoy; uno cerrado, entero.
   const contra = "que en " + nombreDelMes(shiftMonth(month, -1)) + (month === currentCycle(cobro) ? " a esta altura" : "");
   const enRojo = !sinDatos && available < 0;
+  const nota = notaDeLoQueQueda(plata);
   const pagos = [
     ...pendingFixed.map((row) => ({ id: row.item.id, icono: null, titulo: row.item.name, detalle: cuandoVence(month, row.item.dueDay, todayISO(), cobro) + (row.usd !== null ? " · " + usd(row.usd) : ""), monto: row.amount, pagar: () => setPaying({ kind: "fijo", row }) })),
     ...pendingCards.map(({ card, summary }) => ({ id: card.id, icono: <ProviderIcon name={card.name} color={card.color} provider={card.provider} size={28} />, titulo: "Tarjeta " + card.name, detalle: card.dueDay ? cuandoVence(month, card.dueDay, todayISO(), cobro) : "", monto: summary.total, pagar: () => setPaying({ kind: "tarjeta", card, amount: summary.total }) })),
@@ -126,9 +144,10 @@ export default function ExpensesPage() {
           </div>
           <div className="-mx-5 sm:-ml-6 sm:mr-0 sm:w-[468px]"><PrismaInicio partes={partes} entro={income} /></div>
 
-          <p className="mt-5 font-medium leading-6">{enRojo ? "Salió más de lo que entró" : "Te queda de este mes"}</p>
+          <p className="mt-5 font-medium leading-6">{tituloDeLoQueQueda(plata, sinDatos ? 0 : available)}</p>
           {sinDatos ? <span className="cargando mt-1 block h-14 w-60" role="status" aria-label="Cargando lo que te queda" />
             : <p className="whitespace-nowrap font-semibold leading-[61px] tracking-[-0.035em]" style={{ fontSize: "min(58px, calc((100vw - 40px) / " + (money(available).length * 0.56).toFixed(2) + "))" }}><Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? "var(--expense)" : undefined }} /></p>}
+          {!sinDatos && enCurso && <Link to="/saldos" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{nota.texto} <span className="font-semibold text-[var(--primary-text)]">{nota.enlace}</span></span></Link>}
           {pending > 0 && <p className="text-sm text-[var(--muted)]">Incluye {money(pending)} que todavía no pagaste</p>}
           {dollarTotal > 0 && <p className="text-sm text-[var(--muted)]">Tus ingresos incluyen {usd(dollarTotal)} ≈ {money(dollarPesos)}</p>}
 
@@ -142,7 +161,7 @@ export default function ExpensesPage() {
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 empty:hidden"><CargaSola userId={user.id} /></div>
+          <div className="mt-6 space-y-3 empty:hidden"><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /><CargaSola userId={user.id} /></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">
@@ -206,7 +225,7 @@ export default function ExpensesPage() {
 
       {paying?.kind === "fijo" && <PaySheet title={paying.row.item.name} month={month} suggested={paying.row.amount} onConfirm={async (amount, addToExpenses) => { const ok = await fixed.pay(paying.row, amount, addToExpenses); if (ok) reload(); return ok; }} onClose={() => setPaying(null)} />}
       {paying?.kind === "tarjeta" && <PaySheet provider={paying.card.provider} title={"tarjeta " + paying.card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={paying.amount} onConfirm={async (amount, addToExpenses) => { const ok = await cardsData.payCard(paying.card, month, amount, addToExpenses); if (ok) reload(); return ok; }} onClose={() => setPaying(null)} />}
-      {openItem && <MovementDetail key={openItem.id} item={openItem} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
+      {openItem && <MovementDetail key={openItem.id + openItem.type} item={openItem} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
       {fase === "lista" && <LocationPrompt userId={user.id} movements={movements} onSave={setPlace} />}
       <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} categories={categories} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
     </div>

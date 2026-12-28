@@ -7,7 +7,7 @@ import { findCategory, type Category } from "../../../shared/categorias";
 import { notaDelPago } from "../../../shared/compras-tarjeta";
 import { findPayee } from "../../../shared/destinatarios";
 import { findProvider } from "../../../shared/providers";
-import { hasDetail, originLabel, type Movement } from "../../../shared/movimientos";
+import { hasDetail, noSuma, notaCorta, originLabel, type Movement } from "../../../shared/movimientos";
 import { useAuth } from "../lib/auth";
 import { usePayees } from "../lib/payees";
 import { useColors } from "../lib/theme";
@@ -64,12 +64,12 @@ export function MovementRow({ item, categories, onTogglePaid, showDay }: { item:
       <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
         style={[styles.row, { flex: 1, minWidth: 0 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{item.excluded ? " · no cuenta" : ""}</T>
+          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) ? " · " + notaCorta(item).toLowerCase() : ""}</T>
           <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{item.currency === "USD" && item.original !== null ? " · " + usd(item.original) + " a " + money(item.rate ?? 0) : ""}</T>
           {notaDelPago(item) ? <T variant="small" numberOfLines={2}>{notaDelPago(item)}</T> : null}
           <Origin item={item} />
         </View>
-        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.excluded ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: item.excluded ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
+        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
       </Pressable>
     </View>
   );
@@ -80,16 +80,15 @@ export function MovementLine({ item, categories }: { item: Movement; categories:
   const colors = useColors();
   const category = findCategory(categories, item.type, item.category);
   const conDetalle = hasDetail(item, category.name);
-  const nota = item.excluded ? "No cuenta" : item.type === "gasto" && !item.paid ? "Pendiente" : "";
   return (
     <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
       style={({ pressed }) => [styles.row, { minHeight: 64, paddingVertical: 10, opacity: pressed ? 0.7 : 1 }]}>
       <Leading item={item} category={category} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{conDetalle ? item.description : category.name}</T>
-        <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle ? category.name : "", nota].filter(Boolean).join(" · ")}</T>
+        <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle && !noSuma(item) ? category.name : "", notaCorta(item)].filter(Boolean).join(" · ")}</T>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.excluded ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: item.excluded ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
+      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
     </Pressable>
   );
 }
