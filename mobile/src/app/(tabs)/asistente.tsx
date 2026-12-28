@@ -123,9 +123,9 @@ function Resumen({ analisis, onIngreso }: { analisis: Analisis; onIngreso: () =>
   const barra = analisis.estado === "mucho" ? "#ff8c9b" : analisis.estado === "atencion" ? "#ffc24d" : "#4be0ab";
   return (
     <Hero style={{ gap: 10 }}>
-      <View style={[styles.row, { marginLeft: -4 }]}>
-        <Cara size={58} gesto={GESTO[analisis.estado]} />
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.heroText, fontSize: 22, lineHeight: 27, fontWeight: "700", letterSpacing: -0.4 }}>{analisis.titulo}</Text>
+      <View style={[styles.row, { gap: 14, marginLeft: -6, marginBottom: 6 }]}>
+        <Cara size={96} gesto={GESTO[analisis.estado]} />
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.heroText, fontSize: 26, lineHeight: 31, fontWeight: "600", letterSpacing: -0.6 }}>{analisis.titulo}</Text>
       </View>
       {limite !== null && (queda ?? 0) > 0 ? (
         <View>

@@ -22,7 +22,7 @@ export function PrisEnInicio({ analisis }: { analisis: Analisis }) {
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Abre Pris" onPress={() => router.navigate("/asistente")} style={({ pressed }) => ({ marginTop: 8, opacity: pressed ? 0.75 : 1 })}>
       <Card style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 20 }}>
-        <Cara size={72} gesto={GESTO[analisis.estado]} />
+        <Cara size={80} gesto={GESTO[analisis.estado]} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ fontSize: 22, lineHeight: 28, fontWeight: "600", letterSpacing: -0.4, color: colors.text }}>{conPunto(analisis.titulo)}</Text>
           {queda !== null && queda > 0 ? (

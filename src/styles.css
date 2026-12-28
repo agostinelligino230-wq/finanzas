@@ -164,6 +164,8 @@ select option { background: var(--surface); color: var(--text); }
 .barra-svg { transform-box: fill-box; transform-origin: bottom; animation: crece-y .7s cubic-bezier(.2, .8, .2, 1) backwards; }
 
 /* Pris: parpadea, mira a los costados cuando piensa y se alegra cuando venís bien. Los colores de adentro dan una vuelta cada tanto y, mientras piensa, seguido. */
+.cara[data-grande] { animation: flota 3.8s ease-in-out infinite; }
+@keyframes flota { 50% { transform: translateY(-4.5%); } }
 .cara .ojos { transform-box: fill-box; transform-origin: center; animation: parpadea 5.2s infinite; }
 .cara .colores { transform-origin: 180px 300px; animation: vuelta 16s cubic-bezier(.45, 0, .55, 1) infinite; }
 .cara[data-estado="piensa"] .ojos { animation: mira 1.5s ease-in-out infinite; }

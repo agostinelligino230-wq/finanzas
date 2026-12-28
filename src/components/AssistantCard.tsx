@@ -35,7 +35,7 @@ export function PrisEnInicio({ analisis }: { analisis: Analisis }) {
   const monto = (value: number) => <strong className="tabular-nums text-[var(--text)]">{money(value)}</strong>;
   return (
     <Link to="/asistente" className="toca block"><Card className="flex items-center gap-4 !py-5">
-      <Cara size={72} gesto={GESTO[analisis.estado]} />
+      <Cara size={80} gesto={GESTO[analisis.estado]} />
       <span className="min-w-0 flex-1">
         <span className="block text-[22px] font-semibold leading-7 tracking-[-0.02em]">{conPunto(analisis.titulo)}</span>
         {queda !== null && queda > 0 ? (

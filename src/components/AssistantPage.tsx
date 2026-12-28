@@ -131,7 +131,7 @@ function Resumen({ analisis, onEdit, onIngreso }: { analisis: Analisis; onEdit: 
   const marca = limite && esperado !== null ? Math.min(100, (esperado / limite) * 100) : null;
   return (
     <Hero>
-      <div className="flex items-center gap-3"><Cara size={58} gesto={GESTO[analisis.estado]} className="-ml-1" /><h2 className="text-2xl font-bold leading-7 tracking-tight">{analisis.titulo}</h2></div>
+      <div className="flex items-center gap-3.5"><Cara size={96} gesto={GESTO[analisis.estado]} className="-ml-1.5" /><h2 className="text-[26px] font-semibold leading-[31px] tracking-tight">{analisis.titulo}</h2></div>
       {limite === null ? (
         <>
           <p className="mt-2 opacity-90">{analisis.detalle}</p>

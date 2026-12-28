@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
-import { Animated, Easing, StyleSheet, View, useAnimatedValue, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Animated, Easing, StyleSheet, useAnimatedValue, type StyleProp, type ViewStyle } from "react-native";
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
+import { BORDE, CAJA, CARA, FILO, FORMA, GIRO, NUBES, OJOS_Y, REFLEJO, TINTE, type Gesto, type Trazo } from "../../../shared/pris";
 import type { Estado } from "../lib/asistente";
 import { quieto } from "../lib/movimiento";
 import { useIdSvg } from "./Fondo";
 
-// Pris: el prisma negro con cara, igual que en la web. Cambia de gesto según cómo venís, y mira a los costados mientras piensa.
-// Es el único prisma con cara, y no le entra ni le sale luz. El del logo y el de Inicio llevan el $.
-export type Gesto = "tranquilo" | "contento" | "atento" | "piensa";
+// Pris. Cambia de gesto según cómo venís, y mira a los costados mientras piensa.
+export type { Gesto };
 export const GESTO: Record<Estado, Gesto> = { "sin-datos": "tranquilo", poco: "contento", bien: "contento", atencion: "atento", mucho: "atento" };
 
-const FORMA = "M169.2 133.4Q180 112 190.8 133.4L313.2 376.6Q324 398 300 398L60 398Q36 398 46.8 376.6Z";
-const CAJA = "8 90 344 330";
-const BOCA: Record<Gesto, string> = { tranquilo: "M166 337q14 10 28 0", contento: "M160 328q20.5 23 41 0", atento: "M168 340h24", piensa: "M182 335h19" };
+const trazo = ({ d, relleno, linea }: Trazo) => <Path key={d} d={d} fill={relleno ?? "none"} stroke={linea ? "#ffffff" : undefined} strokeWidth={linea} strokeLinecap="round" strokeLinejoin="round" />;
 
 export function Cara({ size = 40, gesto = "tranquilo", style }: { size?: number; gesto?: Gesto; style?: StyleProp<ViewStyle> }) {
   const ojos = useAnimatedValue(0);
+  const flota = useAnimatedValue(0);
   const u = size / 344;
+  const grande = size >= 56;
 
   useEffect(() => {
     ojos.setValue(0);
@@ -33,22 +33,28 @@ export function Cara({ size = 40, gesto = "tranquilo", style }: { size?: number;
     return () => { clearInterval(reloj); animacion?.stop(); };
   }, [gesto, ojos]);
 
+  // Cuando se ve en grande, flota apenas. En la barra de abajo queda en su lugar.
+  useEffect(() => {
+    if (!grande || quieto()) return;
+    const ir = (toValue: number) => Animated.timing(flota, { toValue, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
+    const vaiven = Animated.loop(Animated.sequence([ir(1), ir(0)]));
+    vaiven.start();
+    return () => { vaiven.stop(); flota.setValue(0); };
+  }, [grande, flota]);
+
   const movimiento = gesto === "piensa" ? [{ translateX: Animated.multiply(ojos, 14 * u) }]
     : gesto === "contento" ? [{ translateY: Animated.multiply(ojos, -12 * u) }]
     : [{ scaleY: ojos.interpolate({ inputRange: [0, 1], outputRange: [1, 0.08] }) }];
 
   return (
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" style={[{ width: size, height: size }, style]}>
+    <Animated.View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" style={[{ width: size, height: size, transform: [{ translateY: Animated.multiply(flota, -size * 0.045) }] }, style]}>
       <Cuerpo size={size} gesto={gesto} />
-      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ["50%", size / 2 + 34 * u, 0], transform: movimiento }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ["50%", (OJOS_Y - 72) * u, 0], transform: movimiento }]}>
         <Svg width={size} height={size} viewBox={CAJA}>
-          {gesto === "contento" ? <Path d="M128 303q19.5-37 39 0M193 303q19.5-37 39 0" fill="none" stroke="#ffffff" strokeWidth={20} strokeLinecap="round" />
-            : gesto === "atento" ? <>{[148, 213].map((x) => <G key={x}><Circle cx={x} cy="288" r="24" fill="#ffffff" /><Circle cx={x} cy="288" r="11" fill="#05090a" /></G>)}</>
-            : gesto === "piensa" ? <><Rect x="145" y="256" width="30" height="49" rx="15" fill="#ffffff" /><Rect x="208" y="256" width="30" height="49" rx="15" fill="#ffffff" /></>
-            : <><Rect x="133" y="261" width="31" height="56" rx="15.5" fill="#ffffff" /><Rect x="196" y="261" width="31" height="56" rx="15.5" fill="#ffffff" /></>}
+          {CARA[gesto].ojos.map(trazo)}
         </Svg>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -81,26 +87,29 @@ function useGiro(piensa: boolean) {
 function Cuerpo({ size, gesto }: { size: number; gesto: Gesto }) {
   const id = useIdSvg();
   const giro = useGiro(gesto === "piensa");
-  const nube = (nombre: string, color: string, fuerza: number) => <RadialGradient id={id + nombre} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={color} stopOpacity={fuerza} /><Stop offset="1" stopColor={color} stopOpacity={0} /></RadialGradient>;
+  const nube = (nombre: string, x: number, y: number, r: number, color: string, fuerza: number) => (
+    <RadialGradient key={nombre} id={id + nombre} gradientUnits="userSpaceOnUse" cx={x} cy={y} fx={x} fy={y} r={r}><Stop offset="0" stopColor={color} stopOpacity={fuerza} /><Stop offset="0.5" stopColor={color} stopOpacity={fuerza * 0.45} /><Stop offset="1" stopColor={color} stopOpacity={0} /></RadialGradient>
+  );
   return (
     <Svg width={size} height={size} viewBox={CAJA}>
       <Defs>
-        <LinearGradient id={id + "borde"} x1="120" y1="110" x2="260" y2="400" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#ffffff" /><Stop offset="0.5" stopColor="#b8f5e2" /><Stop offset="0.8" stopColor="#d9d0ff" /><Stop offset="1" stopColor="#ffffff" /></LinearGradient>
-        <LinearGradient id={id + "canto"} x1="180" y1="120" x2="300" y2="400" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#ffffff" stopOpacity={0.22} /><Stop offset="1" stopColor="#ffffff" stopOpacity={0.03} /></LinearGradient>
-        {nube("verde", "#35dba0", 0.5)}{nube("violeta", "#8a5bff", 0.62)}{nube("rosa", "#ff8fc8", 0.32)}
+        <LinearGradient id={id + "tinte"} gradientUnits="userSpaceOnUse" x1="180" y1="90" x2="180" y2="404"><Stop offset="0" stopColor={TINTE.arriba} /><Stop offset="0.5" stopColor={TINTE.medio} /><Stop offset="1" stopColor={TINTE.abajo} /></LinearGradient>
+        <LinearGradient id={id + "borde"} gradientUnits="userSpaceOnUse" x1="70" y1="120" x2="300" y2="400"><Stop offset="0" stopColor={BORDE[0]} /><Stop offset="0.35" stopColor={BORDE[1]} /><Stop offset="0.65" stopColor={BORDE[2]} /><Stop offset="1" stopColor={BORDE[3]} /></LinearGradient>
+        <LinearGradient id={id + "brillo"} gradientUnits="userSpaceOnUse" x1="90" y1="130" x2="190" y2="250"><Stop offset="0" stopColor="#ffffff" stopOpacity={0.26} /><Stop offset="1" stopColor="#ffffff" stopOpacity={0} /></LinearGradient>
+        {NUBES.map(({ id: nombre, x, y, r, color, fuerza }) => nube(nombre, x, y, r, color, fuerza))}
+        {nube("reflejo", REFLEJO.x, REFLEJO.y, REFLEJO.r, "#dfe6ff", REFLEJO.fuerza)}
         <ClipPath id={id + "forma"}><Path d={FORMA} /></ClipPath>
       </Defs>
-      <Path d={FORMA} fill="#05090a" />
+      <Path d={FORMA} fill={`url(#${id}tinte)`} />
       <G clipPath={`url(#${id}forma)`}>
-        <Path d="M180 122L262 392H310Z" fill={`url(#${id}canto)`} />
-        <G transform={`rotate(${giro.toFixed(1)} 180 300)`}>
-          <Circle cx="106" cy="321" r="93" fill={`url(#${id}verde)`} />
-          <Circle cx="254" cy="330" r="98" fill={`url(#${id}violeta)`} />
-          <Circle cx="189" cy="219" r="60" fill={`url(#${id}rosa)`} />
+        <G transform={`rotate(${giro.toFixed(1)} ${GIRO.x} ${GIRO.y})`}>
+          {NUBES.map(({ id: nombre, x, y, r }) => <Circle key={nombre} cx={x} cy={y} r={r} fill={`url(#${id}${nombre})`} />)}
         </G>
+        <Circle cx={REFLEJO.x} cy={REFLEJO.y} r={REFLEJO.r} fill={`url(#${id}reflejo)`} />
+        <Path d={FORMA} fill="none" stroke={`url(#${id}brillo)`} strokeWidth={FILO * 2} />
       </G>
-      <Path d={FORMA} fill="none" stroke={`url(#${id}borde)`} strokeWidth={15} strokeLinejoin="round" />
-      <Path d={BOCA[gesto]} fill="none" stroke="#ffffff" strokeWidth={11} strokeLinecap="round" />
+      <Path d={FORMA} fill="none" stroke={`url(#${id}borde)`} strokeWidth={FILO / 2} />
+      {CARA[gesto].quieto.map(trazo)}
     </Svg>
   );
 }
