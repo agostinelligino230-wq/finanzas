@@ -7,8 +7,8 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { enviarPush } from "../_shared/avisos.ts";
 import {
-  alertaParaAvisar, amountFromRow, analizar, cardFromRow, cardItemFromRow, cardPaymentFromRow, categoryFromRow, cobroFromRow, COMPRA_POR_COMPRA, currentCycle, cycleRange, DEFAULT_CATEGORIES,
-  fixedFromRow, fixedPaymentFromRow, fixedRowsFor, fromRow, getDollarQuote, getInflacion, goalFromRow, limiteFromRow, loadAllRows, MAX_PREGUNTA, metasConMovimientos, resumenParaIA, shiftMonth, statementFromRow,
+  alertaParaAvisar, amountFromRow, analizar, cardFromRow, cardItemFromRow, cardPaymentFromRow, categoryFromRow, cobroFromRow, COMPRA_POR_COMPRA, conDestino, cuentaFromRow, currentCycle, cycleRange, DEFAULT_CATEGORIES,
+  fixedFromRow, fixedPaymentFromRow, fixedRowsFor, fromRow, getDollarQuote, getInflacion, goalFromRow, limiteFromRow, loadAllRows, MAX_PREGUNTA, metasConMovimientos, ordenarPagos, plataDe, resumenParaIA, shiftMonth, statementFromRow,
 } from "../_shared/motor.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -56,32 +56,36 @@ function sameText(a: string, b: string) {
 
 // ---------- Datos de una persona ----------
 
-const MOVIMIENTOS = "id, description, amount, category, movement_type, movement_date, paid, created_at, currency, original_amount, exchange_rate, source, external_id, counterparty_name, counterparty_ref, excluded, trust, confirmed_at";
+const MOVIMIENTOS = "id, description, amount, category, movement_type, movement_date, paid, created_at, currency, original_amount, exchange_rate, source, external_id, counterparty_name, counterparty_ref, excluded, trust, confirmed_at, paid_via, own_transfer, account";
 
 // Todo se pide filtrado por persona: acá se usa la clave del servidor, que no pasa por las reglas de la base.
 async function datosDe(client: SupabaseClient, userId: string, today: string) {
   const de = (table: string, columns = "*") => client.from(table).select(columns).eq("user_id", userId);
-  const { data: ajustes } = await client.from("user_settings").select("pay_day, pay_last_business_day, monthly_income").eq("user_id", userId).maybeSingle();
+  const [{ data: ajustes }, saldos] = await Promise.all([client.from("user_settings").select("pay_day, pay_last_business_day, monthly_income").eq("user_id", userId).maybeSingle(), de("account_balances")]);
+  if (saldos.error) throw saldos.error;
+  const cuentas = (saldos.data ?? []).map((row) => cuentaFromRow(row as never));
   const cobro = ajustes ? cobroFromRow(ajustes) : null;
   const month = currentCycle(cobro, today);
   // Este mes y los tres anteriores, y unos días más para saber si el más viejo está completo.
+  // Si algún saldo se puso antes, desde ese día: se calcula con todo lo que se movió después.
   // De antes, solo lo que hace falta entero: compras y pagos de las tarjetas que avisan cada compra, y lo ahorrado.
-  const desde = new Date(Date.parse(cycleRange(shiftMonth(month, -3), cobro).from) - 10 * 86400000).toISOString().slice(0, 10);
+  const desde = new Date(Math.min(Date.parse(cycleRange(shiftMonth(month, -3), cobro).from), ...cuentas.map((cuenta: { saldoAl: string }) => Date.parse(cuenta.saldoAl))) - 10 * 86400000).toISOString().slice(0, 10);
   const [movimientos, categorias, fijos, montos, pagos, plasticos, items, resumenes, pagosTarjeta, metas, limites] = await Promise.all([
     loadAllRows((from: number, to: number) => de("movements", MOVIMIENTOS).or("movement_date.gte." + desde + ",source.in.(" + [...COMPRA_POR_COMPRA, "tarjeta"].join(",") + "),category.eq.ahorro").order("movement_date", { ascending: false }).order("id").range(from, to)),
     de("categories"), de("fixed_expenses"), de("fixed_expense_amounts"), de("fixed_expense_payments").eq("month", month),
-    de("credit_cards"), de("card_items"), de("card_statements", "id, card_id, month, total, total_usd, due_date, paid, source").eq("month", month), de("card_payments").eq("month", month), de("savings_goals"), de("spending_limits"),
+    de("credit_cards"), de("card_items"), de("card_statements", "id, card_id, month, total, total_usd, due_date, paid, source, details").gte("month", shiftMonth(month, -3)), de("card_payments").eq("month", month), de("savings_goals"), de("spending_limits"),
   ]);
   const falla = [movimientos, categorias, fijos, montos, pagos, plasticos, items, resumenes, pagosTarjeta, metas, limites].find((result) => result.error);
   if (falla) throw falla.error;
   const lista = (result: { data: unknown }) => (result.data ?? []) as never[];
   const fijosDe = lista(fijos).map(fixedFromRow);
-  const dolar = fijosDe.some((item: { currency: string }) => item.currency === "USD") ? await getDollarQuote() : null;
-  const movements = lista(movimientos).map(fromRow);
+  const dolar = fijosDe.some((item: { currency: string }) => item.currency === "USD") || cuentas.some((cuenta: { currency: string }) => cuenta.currency === "USD") ? await getDollarQuote() : null;
+  const tarjetas = { cards: lista(plasticos).map(cardFromRow), items: lista(items).map(cardItemFromRow), statements: lista(resumenes).map(statementFromRow), payments: lista(pagosTarjeta).map(cardPaymentFromRow) };
+  const movements = conDestino(ordenarPagos(lista(movimientos).map(fromRow), tarjetas.cards, tarjetas.statements));
   return {
     movements, categories: [...DEFAULT_CATEGORIES, ...lista(categorias).map((row) => categoryFromRow(row, () => true))],
     fijos: fixedRowsFor(fijosDe, lista(pagos).map(fixedPaymentFromRow), lista(montos).map(amountFromRow), month, dolar?.sell ?? null),
-    tarjetas: { cards: lista(plasticos).map(cardFromRow), items: lista(items).map(cardItemFromRow), statements: lista(resumenes).map(statementFromRow), payments: lista(pagosTarjeta).map(cardPaymentFromRow) },
+    tarjetas, plata: cuentas.length > 0 ? plataDe(cuentas, movements, { today, cobro, dolar: dolar?.buy ?? null }) : null,
     metas: metasConMovimientos(lista(metas).map(goalFromRow), movements, cobro).metas, limites: lista(limites).map(limiteFromRow), cobro, inflacion: await getInflacion(), today, ingresoDeclarado: ajustes?.monthly_income ? Number(ajustes.monthly_income) : null,
   };
 }
@@ -95,6 +99,7 @@ Reglas:
 - Usá solo los números de DATOS, que ya están calculados. No inventes montos ni supongas gastos que no figuran. Si algo no está, decilo y explicá qué tendría que cargar.
 - Los montos son pesos argentinos: escribilos así: $ 12.500.
 - Para «¿puedo gastar X?», comparalo con dia_a_dia.puede_gastar_hasta_fin_de_mes y decí cuánto le quedaría.
+- disponible_ahora es lo que le queda, según disponible_segun. Lo de apartado_como_reserva está en sus cuentas, pero lo separó: no lo cuentes como plata para gastar.
 - Hablá en totales del mes («podés gastar $ 100.000 hasta el 31/12», «este mes te falta ahorrar $ 50.000»). No des montos por día ni por semana, salvo que la persona lo pida.
 - Para recortar, nombrá las categorías donde más se pasa de su límite o de su promedio y proponé un monto concreto. Los límites con limite_puesto_por "el asistente" se calculan solos: no digas que los puso la persona.
 - Si promedios_a_precios_de_hoy es true, los promedios de otros meses ya están ajustados por inflación (INDEC): no los ajustes de nuevo. Si es false, no están ajustados: aclaralo si la diferencia es chica.

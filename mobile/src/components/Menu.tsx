@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, StyleSheet, View, useAnimatedValue, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
-import { quieto } from "../lib/movimiento";
+import { quieto, suave } from "../lib/movimiento";
 import { useColors } from "../lib/theme";
 import { Icon } from "./Icon";
 import { Text } from "./Texto";
@@ -10,6 +10,7 @@ import { IconButton, T, styles } from "./ui";
 
 // Lo que no está en la barra de abajo. El orden es el mismo que en la web.
 const SECCIONES: { href: Href; icon: string; title: string }[] = [
+  { href: "/saldos", icon: "Wallet", title: "Saldos y reserva" },
   { href: "/ahorro", icon: "Target", title: "Metas" },
   { href: "/graficos", icon: "ChartColumn", title: "Gráficos" },
   { href: "/sugerencias", icon: "Percent", title: "Guía de presupuesto" },
@@ -48,7 +49,7 @@ function Panel({ cerrar }: { cerrar: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(5,9,10,0.6)", opacity: parte }]}><Pressable accessibilityRole="button" accessibilityLabel="Cerrar menú" onPress={salir} style={{ flex: 1 }} /></Animated.View>
-      <Animated.View accessibilityViewIsModal style={{ width: ancho, height: "100%", paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 16, borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: colors.surface, transform: [{ translateX: parte.interpolate({ inputRange: [0, 1], outputRange: [-ancho, 0] }) }] }}>
+      <Animated.View accessibilityViewIsModal style={{ width: ancho, height: "100%", paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 16, borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: colors.surface, ...(suave() ? { opacity: parte } : { transform: [{ translateX: parte.interpolate({ inputRange: [0, 1], outputRange: [-ancho, 0] }) }] }) }}>
         <View style={[styles.row, { marginBottom: 16 }]}>
           <Image source={require("../../assets/icon.png")} style={{ width: 40, height: 40, borderRadius: 10 }} accessibilityIgnoresInvertColors />
           <View style={{ flex: 1 }}>

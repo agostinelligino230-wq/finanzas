@@ -1,8 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LUZ_DESCANSA, LUZ_DURA } from "../../shared/prisma";
 
-// Si la persona pidió menos movimiento en su teléfono, los números aparecen directo.
-export const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Cuánto se mueve la app. Lo define index.html antes de dibujar nada: lo que eligió la persona (Tu perfil → Animaciones)
+// o, si no eligió, «suave» cuando el teléfono pide menos movimiento y «completo» cuando no.
+// suave: está todo, pero sin vaivenes ni deslizamientos (styles.css). sin: todo aparece directo en su lugar.
+export type Movimiento = "completo" | "suave" | "sin";
+export const movimiento = (): Movimiento => { const valor = document.documentElement.dataset.movimiento; return valor === "suave" || valor === "sin" ? valor : "completo"; };
+export const quieto = () => movimiento() === "sin";
+
+export function useMovimiento() {
+  const [actual, setActual] = useState(movimiento);
+  const elegir = useCallback((valor: Movimiento) => {
+    document.documentElement.dataset.movimiento = valor;
+    try { localStorage.setItem("finanzas-movimiento", valor); } catch { /* sin almacenamiento: vale hasta cerrar */ }
+    setActual(valor);
+  }, []);
+  return [actual, elegir] as const;
+}
 
 // Un número que llega contando hasta su valor. Si la pestaña está de fondo, igual termina en el valor justo.
 export function useContador(value: number, ms = 750) {

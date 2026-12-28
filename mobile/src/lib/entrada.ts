@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Parte } from "../../../shared/prisma";
 import { quieto } from "./movimiento";
 
@@ -21,5 +21,14 @@ export const publicarInicio = (cambio: { partes?: Parte[] | null; arriba?: numbe
 export const despedirEntrada = () => { if (estado.fase === "entrando") poner({ aOtraPantalla: true }); };
 export function useEntradaCorta() { useEffect(despedirEntrada, []); }
 
-// Con menos movimiento no hay entrada: Inicio aparece directo.
+// La pantalla de ingreso: al entrar, la entrada arranca de nuevo y termina sobre el dibujo de quien ingresó.
+export function useEntradaDeIngreso(adentro: boolean) {
+  const seMostro = useRef(false);
+  useEffect(() => {
+    if (!adentro) { seMostro.current = true; despedirEntrada(); }
+    else if (seMostro.current && !quieto()) poner({ fase: "entrando", partes: null, arriba: null, aOtraPantalla: false });
+  }, [adentro]);
+}
+
+// Sin animaciones no hay entrada: Inicio aparece directo.
 export const saltearSiQuieto = () => { if (quieto() && estado.fase !== "lista") poner({ fase: "lista" }); };

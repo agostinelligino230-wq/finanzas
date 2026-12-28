@@ -5,6 +5,7 @@ import { Entrada } from "./components/PrismaInicio";
 import ExpensesPage from "./components/ExpensesPage";
 import TransactionsPage from "./components/TransactionsPage";
 import ChartsPage from "./components/ChartsPage";
+import SaldosPage from "./components/SaldosPage";
 import SavingsPage from "./components/SavingsPage";
 import SuggestionsPage from "./components/SuggestionsPage";
 import FixedExpensesPage from "./components/FixedExpensesPage";
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="graficos" element={<ChartsPage />} />
           <Route path="gastos-fijos" element={<FixedExpensesPage />} />
           <Route path="tarjetas" element={<CardsPage />} />
+          <Route path="saldos" element={<SaldosPage />} />
           <Route path="conectar" element={<ConnectPage />} />
           <Route path="conectar-uala" element={<ConnectPage />} />
           <Route path="ahorro" element={<SavingsPage />} />

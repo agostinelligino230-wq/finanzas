@@ -36,6 +36,10 @@ export const ENTIDADES: Entidad[] = [
 
 export const entidad = (id: string | null | undefined) => ENTIDADES.find((item) => item.id === id) ?? null;
 
+// «Banco de la Nación Argentina», «MERCADO PAGO»: la entidad que nombra un aviso, por la palabra que la distingue.
+const enLimpio = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ");
+export const entidadPorNombre = (text: string) => ENTIDADES.find((item) => (" " + enLimpio(text) + " ").includes(" " + enLimpio(item.nombre).replace(/^banco /, "").trim() + " ")) ?? null;
+
 export const entidadDePaquete = (paquete: string) => ENTIDADES.find((item) => item.paquetes.includes(paquete)) ?? null;
 
 // Lista que baja el celular (GET /notificaciones). Subir la versión cuando cambie.

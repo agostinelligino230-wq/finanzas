@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ExternalLink, MapPin, Pencil, Scissors, Trash2, Undo2, X } from "lucide-react";
+import { Camera, Check, ExternalLink, MapPin, Pencil, Scissors, Split, Trash2, Undo2, X } from "lucide-react";
+import { useAuth } from "./AuthGate";
 import IconColorPicker from "./IconColorPicker";
 import { CategoryIcon, sheetField as field, sheetLabel as label } from "./ui";
 import { ProviderIcon } from "./sheets";
 import { RereadButton } from "./ReviewCard";
 import { COLORS, findCategory, type Category } from "../lib/categories";
+import { guardarDondeCobra } from "../lib/cuentas";
 import { dayLabel, money, parseAmount, timeLabel, usd } from "../lib/format";
 import { currentPosition, nearbyPlaces, type Point } from "../lib/location";
 import { notaDelPago, photoUrl, readFrom, type useMovements, type Movement } from "../lib/movements";
 import { findPayee, payeeKey, type usePayees } from "../lib/payees";
 import { findProvider } from "../lib/providers";
+import { esIngreso, noEsIngreso, notaDelSueldo, separarPago, volverAUnir, type Respuesta } from "../../shared/preguntas";
+import { nombreDeCuenta } from "../../shared/saldos";
+import { NINGUNO, notaDelFijo } from "../../shared/un-pago";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../shared/mapa";
 
+const accion = "flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] px-3 text-sm font-semibold disabled:opacity-60";
 const isTransfer = (item: Movement) => item.category === "transferencias";
 
 function Row({ title, children }: { title: string; children: React.ReactNode }) {
@@ -124,6 +130,7 @@ function PhotoBlock({ item, onUpload, onRemove }: { item: Movement; onUpload: (f
 
 // Detalle de un movimiento: panel lateral en pantallas grandes y hoja desde abajo en las chicas.
 export default function MovementDetail({ item, categories, data, payees, onClose }: { item: Movement; categories: Category[]; data: ReturnType<typeof useMovements>; payees: ReturnType<typeof usePayees>; onClose: () => void }) {
+  const { user, cobro } = useAuth();
   const category = findCategory(categories, item.type, item.category);
   const payee = findPayee(payees.payees, item);
   const provider = findProvider(item.source);
@@ -161,6 +168,13 @@ export default function MovementDetail({ item, categories, data, payees, onClose
     if (ok) { setSplitting(false); setSplitAmount(""); setError(""); } else setError("No se pudo dividir el movimiento.");
   };
 
+  const responder = async ({ cambios, cobraEn }: Respuesta) => {
+    setSaving(true);
+    const ok = (await data.responder(cambios)) && (!cobraEn || (await guardarDondeCobra(user.id, cobraEn)));
+    setSaving(false);
+    setError(ok ? "" : "No se pudo guardar. Probá de nuevo.");
+  };
+
   const savePlace = async (point: Point | null, name: string, address: string) => {
     const ok = await data.setPlace(item, point, name, address);
     if (ok && payeeKey(item)) await payees.save(item, { placeName: name });
@@ -177,7 +191,8 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           {item.currency === "USD" && item.original !== null && <p className="text-sm text-[var(--muted)]">{usd(item.original)} a {money(item.rate ?? 0)}</p>}
           <p className="mt-1 font-semibold">{heading}</p>
           {notaDelPago(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelPago(item)}. Acá se suma solo la diferencia.</p>}
-          {item.excluded && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">No es un gasto: no suma</p>}
+          {(notaDelFijo(item) || notaDelSueldo(item)) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelFijo(item) || notaDelSueldo(item)}.</p>}
+          {item.excluded && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</p>}
         </div>
 
         {item.trust === "doubtful" && !item.confirmedAt && !item.excluded && (
@@ -195,6 +210,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           <Row title="Cuándo">{dayLabel(item.date)} · {timeLabel(item.createdAt)} hs</Row>
           {(person || item.counterpartyRef) && <Row title={item.type === "gasto" ? "Destino" : "De quién"}>{person}{person && item.counterpartyRef && <br />}{item.counterpartyRef}</Row>}
           {provider && <Row title="Origen">{provider.name}</Row>}
+          {item.cuenta && <Row title={item.propio ? "Entró en" : "Cuenta"}>{nombreDeCuenta(item.cuenta)}</Row>}
           {item.opRef && <Row title="Operación">{item.opRef}</Row>}
           <Row title="Se leyó de"><span className="flex items-center justify-end gap-1">{readFrom(item)}{item.fromMail && <span className="-my-3 -mr-3"><RereadButton item={item} onReread={data.reread} /></span>}</span></Row>
         </div>
@@ -237,7 +253,11 @@ export default function MovementDetail({ item, categories, data, payees, onClose
         {error && <p role="alert" className="mt-4 text-sm text-[var(--expense)]">{error}</p>}
 
         <div className="mt-5 grid gap-2">
-          {item.type === "gasto" && <button type="button" onClick={() => data.setExcluded(item, !item.excluded)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Undo2 size={16} />{item.excluded ? "Volver a contarlo como gasto" : "No es un gasto (pase entre mis cuentas)"}</button>}
+          {item.mismoQue || item.unido ? <button type="button" disabled={saving} onClick={() => responder(separarPago(item.mismoQue?.id ?? item.id))} className={accion}><Split size={16} />Son dos gastos distintos</button>
+            : item.fijoDe && item.pagoCon === NINGUNO && <button type="button" disabled={saving} onClick={() => responder(volverAUnir(item.id))} className={accion}><Undo2 size={16} />Volver a buscar con qué se pagó</button>}
+          {item.propio && (item.type === "gasto" ? <button type="button" disabled={saving} onClick={() => responder(esIngreso(item, cobro))} className={accion}><Undo2 size={16} />Es un ingreso (mi sueldo)</button>
+            : <button type="button" disabled={saving} onClick={() => responder(noEsIngreso(item))} className={accion}><Undo2 size={16} />No es un ingreso (pase entre mis cuentas)</button>)}
+          {item.type === "gasto" && !item.mismoQue && !item.propio && <button type="button" onClick={() => data.setExcluded(item, !item.excluded)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Undo2 size={16} />{item.excluded ? "Volver a contarlo como gasto" : "No es un gasto (pase entre mis cuentas)"}</button>}
           {item.currency === "ARS" && !splitting && <button type="button" onClick={() => setSplitting(true)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Scissors size={16} />Dividir en dos categorías</button>}
           <button type="button" onClick={() => { if (window.confirm("¿Eliminar este movimiento?")) { data.remove(item); onClose(); } }} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold text-[var(--expense)]"><Trash2 size={16} />Borrar</button>
         </div>

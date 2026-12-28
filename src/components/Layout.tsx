@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, X } from "lucide-react";
+import { BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, Wallet, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { prefetchAll } from "../lib/cache";
 import { useUltimoAnalisis } from "../lib/asistente";
@@ -19,6 +19,7 @@ const mainItems = [
   { to: "/tarjetas", label: "Tarjetas", icon: CreditCard },
 ];
 const menuItems = [
+  { to: "/saldos", label: "Saldos y reserva", icon: Wallet },
   { to: "/ahorro", label: "Metas", icon: Target },
   { to: "/graficos", label: "Gráficos", icon: BarChart3 },
   { to: "/sugerencias", label: "Guía de presupuesto", icon: Percent },

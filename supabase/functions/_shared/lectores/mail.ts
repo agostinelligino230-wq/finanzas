@@ -1,8 +1,8 @@
 // Lectores de mails: los mismos de siempre (misma regex, mismo id externo), ahora compartidos
 // entre la lectura diaria (gmail) y la lectura al instante (gmail-push).
-import type { Aviso, Lector, Lectura } from "./tipos.ts";
+import type { Aviso, Lector, Lectura, Movimiento } from "./tipos.ts";
 import { amount, isOwn, MONTHS, titleCase } from "./texto.ts";
-import { ENTIDADES } from "./entidades.ts";
+import { ENTIDADES, entidadPorNombre } from "./entidades.ts";
 
 // Dos búsquedas en Gmail para todas las cuentas (Gmail cobra cada búsqueda; los mails repetidos se bajan una vez):
 // 1) los asuntos que leen los lectores de abajo (aunque Gmail los haya mandado a Promociones);
@@ -16,6 +16,11 @@ export const LEIDOS_POR_MAIL = ENTIDADES.filter((item) => item.dominios.length).
 
 const de = (aviso: Aviso, from: RegExp, subject: RegExp) => from.test(aviso.remitente) && subject.test(aviso.titulo);
 
+// Un pase a otra cuenta de la misma persona: no es un gasto, pero mueve el saldo de las dos (y puede ser el sueldo que se pasa).
+const pasePropio = (monto: number, desde: string, { ref, ...extra }: { ref?: string; opRef?: string; idExterno?: string; aCuenta?: string } = {}): Movimiento => ({
+  tipo: "gasto", monto, moneda: "ARS", descripcion: "Pase a otra cuenta tuya (" + desde + ")", categoria: "transferencias", propia: true, ...extra, ...(ref ? { contraparte: { ref } } : {}),
+});
+
 export const LECTORES_MAIL: Lector[] = [
   {
     proveedor: "uala", canal: "mail",
@@ -27,7 +32,7 @@ export const LECTORES_MAIL: Lector[] = [
       const name = to ? to[1].trim() : "";
       const ref = aviso.texto.match(/(?:CBU|CVU|Alias):?\s+([\w.-]{6,})/i);
       if (!value || !op) return null;
-      if (isOwn(ctx.nombre, name)) return { descartar: "transferencia a vos mismo" };
+      if (isOwn(ctx.nombre, name)) return pasePropio(amount(value[1]), "Ualá", { opRef: op[1], idExterno: "uala:" + op[1], ref: ref?.[1] });
       return { tipo: "gasto", monto: amount(value[1]), moneda: "ARS", descripcion: name ? "Transferencia a " + titleCase(name) : "Transferencia", categoria: "transferencias", opRef: op[1], idExterno: "uala:" + op[1], contraparte: { nombre: name ? titleCase(name) : undefined, ref: ref?.[1] } };
     },
   },
@@ -77,9 +82,12 @@ export const LECTORES_MAIL: Lector[] = [
       if (!value) return null;
       const to = aviso.texto.match(/Nombre y apellido:?\s*(.+?)\s+(?:Entidad|CUIT|CUIL|CVU|CBU|Alias|N[uú]mero de cuenta)\b/i);
       const raw = to ? to[1].trim() : "";
-      if (raw && isOwn(ctx.nombre, raw)) return { descartar: "transferencia a vos mismo" };
-      const name = raw.includes(",") ? raw.split(",").slice(1).join(" ").trim() + " " + raw.split(",")[0].trim() : raw;
       const ref = aviso.texto.match(/(?:CBU|CVU|Alias):?\s+([\w.-]{6,})/i);
+      if (raw && isOwn(ctx.nombre, raw)) {
+        const banco = aviso.texto.match(/Entidad:?\s*(.+?)\s+(?:CUIT|CUIL|CVU|CBU|Alias|N[uú]mero de cuenta)\b/i);
+        return pasePropio(amount(value[1]), "Mercado Pago", { ref: ref?.[1], aCuenta: banco ? entidadPorNombre(banco[1])?.id : undefined });
+      }
+      const name = raw.includes(",") ? raw.split(",").slice(1).join(" ").trim() + " " + raw.split(",")[0].trim() : raw;
       return { tipo: "gasto", monto: amount(value[1]), moneda: "ARS", descripcion: name ? "Transferencia a " + titleCase(name) : "Transferencia (Mercado Pago)", categoria: "transferencias", contraparte: { nombre: name ? titleCase(name) : undefined, ref: ref?.[1] } };
     },
   },
@@ -89,7 +97,7 @@ export const LECTORES_MAIL: Lector[] = [
     leer(aviso, ctx) {
       const data = aviso.texto.match(/transferencia a (.+?) por \$\s*([\d.,]+)/i);
       if (!data) return null;
-      if (isOwn(ctx.nombre, data[1])) return { descartar: "transferencia a vos mismo" };
+      if (isOwn(ctx.nombre, data[1])) return pasePropio(amount(data[2]), "Nación");
       return { tipo: "gasto", monto: amount(data[2]), moneda: "ARS", descripcion: "Transferencia a " + titleCase(data[1].trim()) + " (Nación)", categoria: "transferencias", contraparte: { nombre: titleCase(data[1].trim()) } };
     },
   },
@@ -99,7 +107,7 @@ export const LECTORES_MAIL: Lector[] = [
     leer(aviso, ctx) {
       const data = aviso.texto.match(/transferencia al CBU\/CVU\/alias\s+(\S+)\s+por\s+\$\s*([\d.,]+)/i);
       if (!data) return null;
-      if (isOwn(ctx.nombre, data[1])) return { descartar: "transferencia a vos mismo" };
+      if (isOwn(ctx.nombre, data[1])) return pasePropio(amount(data[2]), "Macro", { ref: data[1] });
       return { tipo: "gasto", monto: amount(data[2]), moneda: "ARS", descripcion: "Transferencia a " + data[1] + " (Macro)", categoria: "transferencias", contraparte: { ref: data[1] } };
     },
   },

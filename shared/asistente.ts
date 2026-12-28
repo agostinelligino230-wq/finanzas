@@ -9,7 +9,9 @@ import { money, monthLabel, shiftMonth } from "./format";
 import { factorInflacion, type Inflacion } from "./inflacion";
 import { estadoDeMeta, guiaConPlan, mesEnTexto, planPara, reservaDelMes, textoDelPlan, type EstadoMeta } from "./metas";
 import { counts, needsReview, type Movement } from "./movimientos";
-import { descontarCompras, yaSumadoDelResumen } from "./compras-tarjeta";
+import { fijosDelResumen, yaSumadoDelResumen } from "./compras-tarjeta";
+import { loQueQueda, type Plata } from "./saldos";
+import { ordenarPagos } from "./un-pago";
 import { cardMonthSummary, type CardsState } from "./tarjetas";
 
 // category: el id de la categoría, o DIA_A_DIA para el límite general del mes.
@@ -34,9 +36,10 @@ export type Analisis = {
   ingresoHabitual: number; ingresoDeclarado: number | null; ingresoExtra: number; // Lo de siempre (lo que dijo, o el promedio) y cuánto entró de más este mes.
   gastoTotal: number; ahorrado: number; ahorroSugerido: number; metas: EstadoMeta[]; planDelMes: number; // planDelMes: lo que falta separar este mes para las metas con plan.
   conPlan: boolean; faltaAhorrar: number; // Lo que falta separar este mes: lo que piden los planes o, si no hay, el 10 % de la guía.
+  saldo: { total: number; apartado: number; sinCotizar: boolean } | null; // Lo que hay de verdad en las cuentas, si cargó los saldos: de ahí sale «disponible».
   disponible: number; faltaPagar: number; yaDescontado: number; reservado: number;
   // El «día a día»: gastos sin contar fijos, tarjetas ni ahorro. Es lo que se puede manejar.
-  gastado: number; agendado: number; limite: number | null; limiteOrigen: "tuyo" | "ingresos" | "historial" | null; limiteSugerido: number | null;
+  gastado: number; agendado: number; limite: number | null; limiteOrigen: "tuyo" | "ingresos" | "historial" | "saldo" | null; limiteSugerido: number | null;
   queda: number | null; esperado: number | null; proyeccion: number | null; promedio: number | null; habitualHoy: number | null;
   arranque: string | null; // Si la persona empezó a usar la app a mitad de este mes: desde qué día se cuenta.
   ajustado: boolean; // Los promedios están a precios de hoy (con la inflación del INDEC).
@@ -47,6 +50,7 @@ export type Entrada = {
   categories: Category[]; fijos: FixedRowView[]; tarjetas: CardsState; limites: Limite[]; cobro?: Cobro | null; inflacion?: Inflacion | null; today: string;
   metas?: Goal[]; // Ya con los aportes sumados (metasConMovimientos).
   ingresoDeclarado?: number | null; // Lo que dijo que le entra por mes, más o menos.
+  plata?: Plata | null; // Los saldos de las cuentas y lo apartado (shared/saldos.ts).
 };
 
 const MESES_ATRAS = 3;
@@ -65,7 +69,8 @@ export const esDiaADia = (item: Movement) => item.type === "gasto" && item.sourc
 export function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobro, inflacion, today, ...extra }: Entrada): Analisis {
   const goals = extra.metas ?? [];
   const ingresoDeclarado = extra.ingresoDeclarado ?? null;
-  const movements = descontarCompras(todos, tarjetas.cards);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const plata = extra.plata ?? null;
   const month = currentCycle(cobro, today);
   const { from, to } = cycleRange(month, cobro);
   const diasTotal = dias(from, to) + 1;
@@ -118,15 +123,20 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
 
   // Lo que ya tiene destino: gastos fijos y tarjetas del mes, pagados o no.
   const filas = countedFixedRows(fijos, tarjetas.statements, month);
-  // ya: la parte del resumen que ya se contó, compra por compra, cuando se hizo cada una.
+  // ya: la parte del resumen que ya se contó: compra por compra, y los fijos que vinieron adentro.
+  // deMas: los fijos que se sabe que van con esa tarjeta no están en «filas», así que no hay que descontarlos de lo reservado.
   const plasticos = tarjetas.cards.map((card) => {
     const { total, payment } = cardMonthSummary(tarjetas.items, tarjetas.statements, card.id, month, tarjetas.payments);
-    return { total, pagada: Boolean(payment), ya: yaSumadoDelResumen(movements, tarjetas.cards, card.id, month, total) };
+    const ya = yaSumadoDelResumen(movements, tarjetas.cards, card.id, month, total);
+    const deMas = suma(fijosDelResumen(movements, card.id, month).filter((item) => !filas.some((row) => row.item.id === item.fijoDe?.fixedId)));
+    return { total, pagada: Boolean(payment), ya, reservar: total - Math.max(0, ya - deMas) };
   });
-  const reservado = filas.reduce((total, row) => total + row.amount, 0) + plasticos.reduce((total, entry) => total + entry.total - entry.ya, 0);
+  const reservado = filas.reduce((total, row) => total + row.amount, 0) + plasticos.reduce((total, entry) => total + entry.reservar, 0);
   const faltaPagar = filas.filter((row) => !row.paid).reduce((total, row) => total + row.amount, 0) + plasticos.filter((entry) => !entry.pagada).reduce((total, entry) => total + entry.total, 0);
-  const yaDescontado = plasticos.filter((entry) => !entry.pagada).reduce((total, entry) => total + entry.ya, 0);
-  const disponible = ingreso - gastoTotal;
+  // Con los saldos de verdad, las compras con tarjeta todavía no salieron de la cuenta: hay que pagar el resumen entero.
+  const yaDescontado = plata?.real ? 0 : plasticos.filter((entry) => !entry.pagada).reduce((total, entry) => total + entry.ya, 0);
+  const disponible = loQueQueda(plata, ingreso - gastoTotal);
+  const apartado = plata && !plata.real ? plata.apartadoEsteMes : 0;
   // Con un plan aceptado, se reserva lo que pide el plan. Si no, el 10 % de la guía.
   const estados = goals.map((goal) => estadoDeMeta(goal, month));
   const conPlan = estados.some((item) => !item.completa && item.goal.plan && item.goal.plan.from <= month);
@@ -137,11 +147,15 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
   const faltaAhorrar = conPlan || arranque === null ? Math.max(0, ahorroSugerido - ahorrado) : 0;
 
   // Cuánto conviene gastar en el día a día: lo que entra, menos lo reservado, menos el ahorro. Sin ingresos cargados, tu promedio.
-  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor(((ingresoBase - reservado - ahorroSugerido) * diasUsados) / diasTotal / 1000) * 1000) : null;
+  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor(((ingresoBase - reservado - ahorroSugerido - apartado) * diasUsados) / diasTotal / 1000) * 1000) : null;
   const limiteSugerido = porIngresos ?? (promedio !== null ? redondo(promedio) : null);
   const propio = limites.find((entry) => entry.category === DIA_A_DIA)?.amount ?? null;
-  const limite = propio ?? limiteSugerido;
-  const limiteOrigen = propio !== null ? "tuyo" : porIngresos !== null ? "ingresos" : limiteSugerido !== null ? "historial" : null;
+  // Con los saldos cargados, nunca más de lo que hay: lo de las cuentas menos lo que falta pagar (y lo del plan de ahorro, si alcanza).
+  const hay = plata?.real && !plata.sinCotizar ? plata.libre - faltaPagar : null;
+  const tope = hay === null ? null : gastado + agendado + (hay > 0 && conPlan ? Math.max(0, hay - faltaAhorrar) : hay);
+  const porSaldo = tope !== null && tope < (propio ?? limiteSugerido ?? Infinity);
+  const limite = porSaldo ? Math.max(0, tope!) : propio ?? limiteSugerido;
+  const limiteOrigen = porSaldo ? "saldo" : propio !== null ? "tuyo" : porIngresos !== null ? "ingresos" : limiteSugerido !== null ? "historial" : null;
 
   const queda = limite === null ? null : limite - gastado - agendado;
   const esperado = limite === null ? null : (limite * diaUsado) / diasUsados;
@@ -174,7 +188,7 @@ export function analizar({ movements: todos, categories, fijos, tarjetas, limite
   });
 
   const base = {
-    month, from, to, dia, diasTotal, diasQuedan, mesesComparados: anteriores.length, ingreso, ingresoBase, ingresoEstimado, ingresoHabitual, ingresoDeclarado, ingresoExtra, gastoTotal, ahorrado, ahorroSugerido, metas: estados, planDelMes, conPlan, faltaAhorrar, disponible, faltaPagar, yaDescontado, reservado,
+    month, from, to, dia, diasTotal, diasQuedan, mesesComparados: anteriores.length, ingreso, ingresoBase, ingresoEstimado, ingresoHabitual, ingresoDeclarado, ingresoExtra, gastoTotal, ahorrado, ahorroSugerido, metas: estados, planDelMes, conPlan, faltaAhorrar, saldo: plata?.real ? { total: plata.total - plata.sinCuenta, apartado: plata.apartado, sinCotizar: plata.sinCotizar } : null, disponible, faltaPagar, yaDescontado, reservado,
     gastado, agendado, limite, limiteOrigen, limiteSugerido, queda, esperado, proyeccion, promedio, habitualHoy, arranque, ajustado: anteriores.length > 0 && factorInflacion(inflacion, shiftMonth(month, -1), month) !== 1, estado, categorias, guia, consejos: consejosDe(guia, diaUsado, estados),
   } satisfies Omit<Analisis, "titulo" | "detalle" | "alertas">;
   return { ...base, ...titular(base), alertas: alertasDe(base, movements, hastaHoy, fijos, cobro, today, ingresosDelMes(delMes, ingresoHabitual), diaUsado) };
@@ -221,7 +235,7 @@ export function pasosParaLlegar(data: Analisis, { goal, falta, nuevo }: EstadoMe
   else if (exceso) add("Reducí gastos en " + exceso.fila.label.toLowerCase(), "Ahí va el " + Math.round(exceso.fila.parte ?? 0) + " % de tus ingresos y lo recomendado es " + exceso.fila.percentage + " %. Son " + money(exceso.deMas) + " de más.");
   else add("Mantené tus gastos como están", "Vienen dentro de lo recomendado para tus ingresos.");
 
-  if (data.queda !== null && data.queda > 0) add("Podés gastar hasta " + money(data.queda), data.limiteOrigen === "ingresos" ? "Es lo que te queda hasta el " + fin + ", con el ahorro ya descontado." : "Es lo que te queda de tu límite hasta el " + fin + ".");
+  if (data.queda !== null && data.queda > 0) add("Podés gastar hasta " + money(data.queda), data.limiteOrigen === "ingresos" ? "Es lo que te queda hasta el " + fin + ", con el ahorro ya descontado." : data.limiteOrigen === "saldo" ? "Es lo que hay en tus cuentas hasta el " + fin + ", sin lo que falta pagar." : "Es lo que te queda de tu límite hasta el " + fin + ".");
   else if (data.queda !== null) add("Evitá gastos nuevos hasta el " + fin, "Ya usaste lo previsto para este mes.");
   return pasos;
 }
@@ -242,6 +256,7 @@ function estadoDe(gastado: number, limite: number | null, dia: number, diasTotal
 function titular(data: Omit<Analisis, "titulo" | "detalle" | "alertas">) {
   const fin = cortoDia(data.to);
   if (data.limite === null) return { titulo: "Todavía me faltan datos", detalle: "Cargá tus ingresos del mes, o poné un límite, y te digo cuánto podés gastar este mes." };
+  if (data.limiteOrigen === "saldo" && (data.queda ?? 0) <= 0) return { titulo: "No queda margen este mes", detalle: "Entre lo que hay en tus cuentas y lo que falta pagar, no sobra para gastar hasta el " + fin + "." };
   if (data.queda !== null && data.queda < 0) return { titulo: "Te pasaste del límite", detalle: "Gastaste " + money(-data.queda) + " más de lo que convenía. Lo que puedas dejar para después del " + fin + " te ayuda." };
   if (data.limite === 0) return { titulo: "No queda margen este mes", detalle: "Entre fijos, tarjetas y ahorro ya se va todo lo que entra. Cuidá cada gasto hasta el " + fin + "." };
   const podes = "Podés gastar " + money(data.queda ?? 0) + " hasta el " + fin + ".";
@@ -262,10 +277,10 @@ function alertasDe(data: Omit<Analisis, "titulo" | "detalle" | "alertas">, movem
   const meta = data.metas.filter((item) => item.goal.plan && !item.completa && item.falta > 0).sort((a, b) => a.goal.plan!.due.localeCompare(b.goal.plan!.due))[0] as EstadoMeta | undefined;
   const cuida = meta ? " Así peligra lo de «" + meta.goal.name + "»." : "";
 
-  if (data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + " más de los que entraron.", "/movimientos");
-  else if (data.ingreso > 0 && data.disponible < data.faltaPagar - data.yaDescontado) add("no-alcanza", "mal", "No te alcanza para lo que falta pagar", "Te quedan " + money(data.disponible) + " y faltan pagar " + money(data.faltaPagar - data.yaDescontado) + " de fijos y tarjetas" + (data.yaDescontado > 0 ? ", sin contar las compras que ya se descontaron." : "."), "/gastos-fijos");
+  if (data.saldo === null && data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + " más de los que entraron.", "/movimientos");
+  else if ((data.saldo !== null || data.ingreso > 0) && !data.saldo?.sinCotizar && data.faltaPagar > 0 && data.disponible < data.faltaPagar - data.yaDescontado) add("no-alcanza", "mal", "No te alcanza para lo que falta pagar", "Te quedan " + money(data.disponible) + " y faltan pagar " + money(data.faltaPagar - data.yaDescontado) + " de fijos y tarjetas" + (data.yaDescontado > 0 ? ", sin contar las compras que ya se descontaron." : "."), "/gastos-fijos");
 
-  if (data.queda !== null && data.queda < 0) add("limite", "mal", "Te pasaste del límite del mes", "Llevás " + money(data.gastado + data.agendado) + " en el día a día y el límite era " + money(data.limite ?? 0) + "." + cuida, "/asistente");
+  if (data.limiteOrigen !== "saldo" && data.queda !== null && data.queda < 0) add("limite", "mal", "Te pasaste del límite del mes", "Llevás " + money(data.gastado + data.agendado) + " en el día a día y el límite era " + money(data.limite ?? 0) + "." + cuida, "/asistente");
   else if (data.estado === "mucho" && data.proyeccion !== null && data.limite !== null && data.proyeccion > data.limite) add("ritmo", "ojo", "A este ritmo no llegás al " + fin, "Terminarías el mes en " + money(data.proyeccion) + ", " + money(data.proyeccion - data.limite) + " arriba del límite." + cuida, "/asistente");
 
   for (const entry of data.categorias) {
@@ -328,7 +343,7 @@ export function alertaParaAvisar(data: Analisis, enviadas: ReadonlySet<string>) 
 
 // Lo que ve la IA: totales y nombres de categorías. Nunca con quién fue una transferencia, ni CBU, notas, fotos o lugares.
 export function resumenParaIA(data: Analisis, { fijos, movements: todos, tarjetas, cobro, today }: Pick<Entrada, "fijos" | "movements" | "tarjetas" | "cobro" | "today">) {
-  const movements = descontarCompras(todos, tarjetas.cards);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
   const n = (value: number | null) => (value === null ? null : Math.round(value));
   const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
   const nombre = (item: Movement) => (item.source === "fijo" ? "Gasto fijo" : item.source === "tarjeta" ? "Tarjeta" : data.categorias.find((entry) => entry.category.id === item.category)?.category.name ?? "Otros");
@@ -337,10 +352,11 @@ export function resumenParaIA(data: Analisis, { fijos, movements: todos, tarjeta
     resumen: data.titulo + ". " + data.detalle,
     ingresos: { este_mes: n(data.ingreso), base_para_el_limite: n(data.ingresoBase), es_estimado: data.ingresoEstimado, habitual_por_mes: n(data.ingresoHabitual), habitual_segun: data.ingresoDeclarado !== null ? "lo que dijo la persona" : "promedio de meses anteriores", extra_este_mes: n(data.ingresoExtra) },
     empezo_a_usar_la_app_este_mes_el: data.arranque,
-    gasto_total_del_mes: n(data.gastoTotal), disponible_ahora: n(data.disponible), fijos_y_tarjetas_del_mes: n(data.reservado), falta_pagar_de_fijos_y_tarjetas: n(data.faltaPagar), de_eso_ya_descontado_compra_por_compra: n(data.yaDescontado),
+    gasto_total_del_mes: n(data.gastoTotal), disponible_ahora: n(data.disponible), disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : "ingresos menos gastos del mes",
+    ...(data.saldo ? { saldo_de_sus_cuentas: n(data.saldo.total), apartado_como_reserva: n(data.saldo.apartado) } : {}), fijos_y_tarjetas_del_mes: n(data.reservado), falta_pagar_de_fijos_y_tarjetas: n(data.faltaPagar), de_eso_ya_descontado_compra_por_compra: n(data.yaDescontado),
     dia_a_dia: {
       aclaracion: "gastos sin contar fijos, tarjetas ni ahorro", gastado: n(data.gastado), ya_cargado_a_futuro: n(data.agendado), limite_del_mes: n(data.limite),
-      limite_puesto_por: data.limiteOrigen === "tuyo" ? "la persona" : data.limiteOrigen === "ingresos" ? "sugerido: ingresos menos fijos, tarjetas y ahorro" : data.limiteOrigen === "historial" ? "sugerido: promedio de meses anteriores" : null,
+      limite_puesto_por: data.limiteOrigen === "tuyo" ? "la persona" : data.limiteOrigen === "ingresos" ? "sugerido: ingresos menos fijos, tarjetas y ahorro" : data.limiteOrigen === "historial" ? "sugerido: promedio de meses anteriores" : data.limiteOrigen === "saldo" ? "lo que hay en sus cuentas menos lo que falta pagar" : null,
       puede_gastar_hasta_fin_de_mes: n(data.queda), tocaria_llevar_gastado: n(data.esperado), proyeccion_a_fin_de_mes: n(data.proyeccion),
       promedio_meses_anteriores: n(data.promedio), promedio_a_esta_altura: n(data.habitualHoy), meses_comparados: data.mesesComparados, promedios_a_precios_de_hoy: data.ajustado,
     },

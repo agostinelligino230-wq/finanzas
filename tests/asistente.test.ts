@@ -18,7 +18,7 @@ let id = 0;
 const mov = (date: string, amount: number, category = "comida", extra: Partial<Movement> = {}): Movement => ({
   id: String(++id), description: category, amount, category, date, createdAt: date + "T12:00:00Z", type: "gasto", paid: true, currency: "ARS", original: null, rate: null, source: null,
   trust: "manual", confirmedAt: null, channels: [], readByAI: false, fromMail: false, note: null, photoPath: null, place: { lat: null, lng: null, accuracy: null, name: null, address: null, at: null },
-  opRef: null, counterpartyName: null, counterpartyRef: null, excluded: false, pagoDe: null, yaSumado: 0, ...extra,
+  opRef: null, counterpartyName: null, counterpartyRef: null, excluded: false, pagoDe: null, yaSumado: 0, fijoDe: null, pagoCon: null, mismoQue: null, unido: null, propio: false, cuenta: null, ...extra,
 });
 const sueldo = (date: string, amount: number) => mov(date, amount, "salario", { type: "ingreso" });
 const fijo = (name: string, amount: number, dueDay: number, reminderDays: number | null = 3): Fixed => ({ id: name, name, amount, category: "alquiler", dueDay, startMonth: null, endMonth: null, provider: null, icon: null, color: null, currency: "ARS", paymentMethod: null, cardId: null, reminderDays, variable: false, note: null });

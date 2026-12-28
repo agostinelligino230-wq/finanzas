@@ -8,6 +8,7 @@ import { toast } from "../components/Toast";
 import { useCards } from "./cards";
 import { useCategories } from "./categories";
 import { useMiCobro } from "./cobro";
+import { useCuentas } from "./cuentas";
 import { useFixed } from "./fixed";
 import { useMovements } from "./movements";
 import { useSavings } from "./savings";
@@ -37,6 +38,8 @@ export function useAsistente(userId: string) {
   const savings = useSavings(userId);
   const { metas, sinMeta } = useMemo(() => metasConMovimientos(savings.goals, movements.movements, cobro), [savings.goals, movements.movements, cobro]);
   const inflacion = inflacionStore.useValue("todos");
+  const cuentas = useCuentas(userId, movements.all, cobro);
+  const { plata } = cuentas;
   const [refreshing, setRefreshing] = useState(false);
 
   const loadAjustes = useCallback(async () => {
@@ -58,14 +61,14 @@ export function useAsistente(userId: string) {
   // Mientras llega la inflación, o si no se pudo traer, se compara sin ajustar.
   useEffect(() => { getInflacion().then((data) => { if (data) inflacionStore.set("todos", () => data); }); }, []);
 
-  const analisis = useMemo(() => analizar({ movements: movements.all, categories, fijos: fixed.rows, tarjetas: { cards, items, statements, payments }, limites, cobro, inflacion, today, metas, ingresoDeclarado: ingreso }),
+  const analisis = useMemo(() => analizar({ movements: movements.all, categories, fijos: fixed.rows, tarjetas: { cards, items, statements, payments }, limites, cobro, inflacion, today, metas, ingresoDeclarado: ingreso, plata }),
     // categories se arma de nuevo en cada render: alcanza con mirar cuántas hay.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [movements.all, categories.length, fixed.rows, cards, items, statements, payments, limites, cobro, inflacion, today, metas, ingreso]);
+    [movements.all, categories.length, fixed.rows, cards, items, statements, payments, limites, cobro, inflacion, today, metas, ingreso, plata]);
 
   const reload = async () => {
     setRefreshing(true);
-    await Promise.all([movements.reload(), fixed.reload(), reloadCards(), loadAjustes(), savings.reload()]);
+    await Promise.all([movements.reload(), fixed.reload(), reloadCards(), loadAjustes(), savings.reload(), cuentas.reload()]);
     setRefreshing(false);
   };
 
@@ -78,7 +81,7 @@ export function useAsistente(userId: string) {
   };
 
   return {
-    analisis, loaded: movements.loaded, error: movements.error || savings.error, refreshing, reload, ia, avisos, ingreso, sinMeta, metas: savings,
+    analisis, cuentas, loaded: movements.loaded && cuentas.listas, error: movements.error || savings.error, refreshing, reload, ia, avisos, ingreso, sinMeta, metas: savings,
     setIa: (value: boolean) => guardar({ assistant_ai: value }, { ia: value }),
     setAvisos: (value: boolean) => guardar({ assistant_alerts: value }, { avisos: value }),
     guardarIngreso: (value: number | null) => guardar({ monthly_income: value }, { ingreso: value }),

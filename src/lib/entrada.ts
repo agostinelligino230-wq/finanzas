@@ -11,13 +11,16 @@ const yaPaso = () => { try { return sessionStorage.getItem(CLAVE) === "si"; } ca
 let estado: Estado = { fase: quieto() || yaPaso() ? "lista" : "entrando", partes: null, caja: null, aOtraPantalla: false };
 const oyentes = new Set<() => void>();
 const poner = (cambio: Partial<Estado>) => { estado = { ...estado, ...cambio }; oyentes.forEach((avisar) => avisar()); };
+// Mientras se está ingresando la entrada no cuenta como vista: la completa va después, sobre el dibujo de quien entró.
+let ingresando = false;
+const olvidar = () => { try { sessionStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ } };
 const suscribir = (avisar: () => void) => { oyentes.add(avisar); return () => { oyentes.delete(avisar); }; };
 
 export const leerEntrada = () => estado;
 export const useFase = () => useSyncExternalStore(suscribir, () => estado.fase);
 export const usePartesDeEntrada = () => useSyncExternalStore(suscribir, () => estado.partes);
 export function avanzarEntrada(fase: "nombres" | "lista") {
-  if (fase === "lista") try { sessionStorage.setItem(CLAVE, "si"); } catch { /* sin almacenamiento, se repite */ }
+  if (fase === "lista" && !ingresando) try { sessionStorage.setItem(CLAVE, "si"); } catch { /* sin almacenamiento, se repite */ }
   poner({ fase });
 }
 export const publicarInicio = (cambio: { partes?: Parte[] | null; caja?: HTMLElement | null }) => { if (estado.fase === "entrando") poner(cambio); };
@@ -25,3 +28,16 @@ export const publicarInicio = (cambio: { partes?: Parte[] | null; caja?: HTMLEle
 // Cuando no va a haber dibujo (login, bienvenida, otra sección, sin conexión): la entrada arma el logo y se despide, sin esperar datos.
 export const despedirEntrada = () => { if (estado.fase === "entrando") poner({ aOtraPantalla: true }); };
 export function useEntradaCorta() { useEffect(despedirEntrada, []); }
+
+// La pantalla de ingreso: al entrar (acá mismo, o volviendo de Google con la página recargada) la entrada arranca de nuevo.
+export function useEntradaDeIngreso() {
+  useEffect(() => {
+    ingresando = true;
+    olvidar();
+    despedirEntrada();
+    return () => {
+      ingresando = false;
+      if (!quieto()) poner({ fase: "entrando", partes: null, aOtraPantalla: false });
+    };
+  }, []);
+}

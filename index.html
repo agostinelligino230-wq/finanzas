@@ -9,7 +9,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Prismy</title>
-  <script>try{var t=localStorage.getItem("finanzas-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){}if("serviceWorker" in navigator){var hadController=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadController&&!window.__swReloaded){window.__swReloaded=true;location.reload();}});}</script>
+  <script>try{var t=localStorage.getItem("finanzas-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){}var m=null;try{m=localStorage.getItem("finanzas-movimiento")}catch(e){}document.documentElement.dataset.movimiento=m==="completo"||m==="suave"||m==="sin"?m:matchMedia("(prefers-reduced-motion: reduce)").matches?"suave":"completo";if("serviceWorker" in navigator){var hadController=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadController&&!window.__swReloaded){window.__swReloaded=true;location.reload();}});}</script>
   </head>
   <body>
     <div id="root"></div>

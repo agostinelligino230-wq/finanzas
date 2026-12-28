@@ -8,6 +8,7 @@ import { leerConIA } from "./ia.ts";
 import { entidad, entidadDeMail, entidadDePaquete, type Entidad } from "./entidades.ts";
 import { officialSignature } from "./autenticidad.ts";
 import { day } from "./texto.ts";
+import { cobroFromRow, descripcionDelSueldo, diaDelSueldo } from "../motor.js";
 import { avisarApp } from "../avisos.ts";
 import type { Aviso, Lectura, Resumen } from "./tipos.ts";
 import type { Mail } from "../gmail.ts";
@@ -92,10 +93,19 @@ export async function procesarAviso(admin: SupabaseClient, aviso: Aviso, ctx: Co
     counterparty_name: lectura.contraparte?.nombre ?? null, counterparty_ref: lectura.contraparte?.ref ?? null,
     lat: aviso.ubicacion?.lat ?? null, lng: aviso.ubicacion?.lng ?? null, accuracy_m: aviso.ubicacion?.precision ?? null,
   };
+  if (lectura.propia) Object.assign(movement, { own_transfer: true, account: lectura.aCuenta ?? null }, await sueldoOPase(admin, ctx.userId, ent.id, movement.date));
   const saved = await ingest(admin, ctx.userId, movement, notice);
-  // Movimiento nuevo por mail: aviso propio de la app (si llegó por notificación, el banco ya avisó).
-  if (saved.estado === "new" && aviso.canal === "mail") await avisarApp(admin, ctx.userId, movement, ent.nombre, aviso.recibido);
+  // Movimiento nuevo por mail: aviso propio de la app (si llegó por notificación, el banco ya avisó). De un pase entre cuentas propias no se avisa.
+  if (saved.estado === "new" && aviso.canal === "mail" && !("excluded" in movement)) await avisarApp(admin, ctx.userId, movement, ent.nombre, aviso.recibido);
   return { ...base, leido: true, ...saved };
+}
+
+// Un pase entre cuentas propias no suma. Salvo que salga de la cuenta en la que la persona dijo que cobra (su banco no avisa cuando entra):
+// ese es el sueldo y, si lo pasa unos días antes de que empiece su mes, es del mes que empieza.
+async function sueldoOPase(admin: SupabaseClient, userId: string, desde: string, date: string): Promise<Record<string, unknown>> {
+  const { data } = await admin.from("user_settings").select("pay_day, pay_last_business_day, pay_account").eq("user_id", userId).maybeSingle();
+  if (data?.pay_account !== desde) return { excluded: true };
+  return { type: "ingreso", category: "salario", description: descripcionDelSueldo(desde), date: diaDelSueldo(date, cobroFromRow(data)) };
 }
 
 async function ingest(admin: SupabaseClient, userId: string, movement: Record<string, unknown> | null, notice: Record<string, unknown>): Promise<{ estado: Estado; movimiento?: string | null }> {

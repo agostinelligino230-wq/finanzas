@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MOVEMENT_COLUMNS, counts, fromRow, isListed, loadAllRows, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../../shared/movimientos";
-import { descontarCompras } from "../../../shared/compras-tarjeta";
-import { cardFromRow, type CardRow, type CreditCard } from "../../../shared/tarjetas";
+import { conCambio, type CambioDeMovimiento } from "../../../shared/preguntas";
+import { conDestino } from "../../../shared/saldos";
+import { cardFromRow, statementFromRow, type CardRow, type CardStatementRow, type CardsState } from "../../../shared/tarjetas";
+import { ordenarPagos } from "../../../shared/un-pago";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
 
 // Memoria entre pestañas: cada pantalla abre con lo último que se cargó y se actualiza sola.
 const cache = new Map<string, Movement[]>();
-const tarjetas = new Map<string, CreditCard[]>();
+const tarjetas = new Map<string, Pick<CardsState, "cards" | "statements">>();
 const VACIO: Movement[] = [];
-const SIN_TARJETAS: CreditCard[] = [];
+const SIN_TARJETAS: Pick<CardsState, "cards" | "statements"> = { cards: [], statements: [] };
 const listeners = new Set<() => void>();
 const publish = (userId: string, list: Movement[]) => { cache.set(userId, list); listeners.forEach((listener) => listener()); };
 
@@ -25,9 +27,9 @@ export function useMovements(userId: string) {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const crudos = cache.get(userId) ?? VACIO;
-  const cards = tarjetas.get(userId) ?? SIN_TARJETAS;
-  // El pago del resumen de Naranja X suma solo lo que no había entrado compra por compra.
-  const all = useMemo(() => descontarCompras(crudos, cards), [crudos, cards]);
+  const { cards, statements } = tarjetas.get(userId) ?? SIN_TARJETAS;
+  // Cada pago suma una sola vez: el del resumen, solo lo que no había entrado compra por compra; el de un fijo, sin repetir la transferencia.
+  const all = useMemo(() => conDestino(ordenarPagos(crudos, cards, statements)), [crudos, cards, statements]);
   const loaded = cache.has(userId);
   const set = (update: (current: Movement[]) => Movement[]) => publish(userId, update(cache.get(userId) ?? []));
 
@@ -39,9 +41,9 @@ export function useMovements(userId: string) {
 
   const reload = useCallback(async () => {
     setRefreshing(true);
-    const [{ data, error: loadError }, credit] = await Promise.all([loadRows(), supabase ? supabase.from("credit_cards").select("*") : null]);
+    const [{ data, error: loadError }, credit, resumenes] = await Promise.all([loadRows(), supabase ? supabase.from("credit_cards").select("*") : null, supabase ? supabase.from("card_statements").select("*") : null]);
     setRefreshing(false);
-    if (credit && !credit.error) tarjetas.set(userId, ((credit.data ?? []) as CardRow[]).map(cardFromRow));
+    if (credit && resumenes && !credit.error && !resumenes.error) tarjetas.set(userId, { cards: ((credit.data ?? []) as CardRow[]).map(cardFromRow), statements: ((resumenes.data ?? []) as CardStatementRow[]).map(statementFromRow) });
     if (loadError) { setError("No se pudieron cargar los movimientos. Revisá tu conexión."); return; }
     setError("");
     publish(userId, data.map(fromRow));
@@ -147,6 +149,16 @@ export function useMovements(userId: string) {
     return true;
   };
 
+  // Lo que contestó la persona sobre uno o más movimientos (shared/preguntas.ts).
+  const responder = async (cambios: CambioDeMovimiento[]) => {
+    const client = supabase;
+    if (!client) return false;
+    const guardados = await Promise.all(cambios.map(({ id, values }) => client.from("movements").update(values).eq("id", id)));
+    if (guardados.some(({ error: saveError }) => saveError)) { toast("No se pudo guardar. Revisá tu conexión."); return false; }
+    set((current) => sortMovements(current.map((entry) => { const cambio = cambios.find(({ id }) => id === entry.id); return cambio ? conCambio(entry, cambio) : entry; })));
+    return true;
+  };
+
   // «No es un gasto» (pase entre cuentas propias): sigue en la lista, pero no suma.
   const setExcluded = async (item: Movement, excluded: boolean) => {
     if (!supabase) return false;
@@ -214,5 +226,5 @@ export function useMovements(userId: string) {
     set((current) => current.filter((entry) => entry.id !== item.id));
   };
 
-  return { all, loaded, movements, toReview, listed, saveDetail, setExcluded, setPlace, split, attachPhoto, removePhoto, photoLink, error, refreshing, add, update, reread, togglePaid, confirm, remove, reload };
+  return { all, loaded, movements, toReview, listed, responder, saveDetail, setExcluded, setPlace, split, attachPhoto, removePhoto, photoLink, error, refreshing, add, update, reread, togglePaid, confirm, remove, reload };
 }

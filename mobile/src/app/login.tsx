@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../lib/auth";
-import { useEntradaCorta } from "../lib/entrada";
+import { useEntradaDeIngreso } from "../lib/entrada";
 import { supabase } from "../lib/supabase";
 import { useColors } from "../lib/theme";
 import { Icon } from "../components/Icon";
@@ -11,8 +11,8 @@ import { Button, Card, ErrorBox, Field, Notice, Screen, T } from "../components/
 type Mode = "login" | "register" | "forgot";
 
 export default function Login() {
-  useEntradaCorta();
   const auth = useAuth();
+  useEntradaDeIngreso(!!auth.session);
   const colors = useColors();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");

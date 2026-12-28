@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Camera, ChevronRight, Landmark, LogOut } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ErrorBox, Sheet, Tabs, sheetField as field, sheetLabel as label } from "./ui";
+import { useMovimiento } from "../lib/movimiento";
 import { achicarFoto, type Perfil } from "../lib/perfil";
 import { MAX_NOMBRE, inicial } from "../../shared/perfil";
 
@@ -19,6 +20,7 @@ export default function PerfilSheet({ perfil, email, dark, onTheme, onSignOut, o
   const [nombre, setNombre] = useState(perfil.nombre.slice(0, MAX_NOMBRE));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [animaciones, elegirAnimaciones] = useMovimiento();
   const input = useRef<HTMLInputElement>(null);
   const guardar = async (cambio: Parameters<Perfil["guardar"]>[0]) => {
     setBusy(true);
@@ -61,6 +63,8 @@ export default function PerfilSheet({ perfil, email, dark, onTheme, onSignOut, o
       {error && <div className="mt-3"><ErrorBox message={error} /></div>}
       <p className={label + " mt-5"}>Cómo se ve</p>
       <Tabs suave value={dark ? "oscuro" : "claro"} onChange={(value) => onTheme(value === "oscuro")} options={[{ value: "oscuro", label: "Oscuro" }, { value: "claro", label: "Claro" }]} />
+      <p className={label + " mt-5"}>Animaciones</p>
+      <Tabs suave value={animaciones} onChange={elegirAnimaciones} options={[{ value: "completo", label: "Completas" }, { value: "suave", label: "Suaves" }, { value: "sin", label: "Ninguna" }]} />
       <div className="mt-5 divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface-2)] px-4">
         <Link to="/conectar" onClick={onClose} className="flex min-h-14 items-center gap-3 font-semibold"><Landmark size={19} className="text-[var(--primary-text)]" /><span className="flex-1">Conectar cuentas</span><ChevronRight size={18} className="text-[var(--muted)]" /></Link>
         <button type="button" onClick={onSignOut} className="flex min-h-14 w-full items-center gap-3 font-semibold text-[var(--expense)]"><LogOut size={19} />Cerrar sesión</button>

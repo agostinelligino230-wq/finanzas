@@ -49,7 +49,7 @@ Usa los secretos que ya existen (`GEMINI_API_KEY` y `CRON_SECRET`). Opcionales: 
 - **Oscuro de entrada.** Se pasa a claro desde el perfil (arriba a la derecha) y queda guardado en cada dispositivo.
 - **Perfil:** nombre y foto en `user_settings` (`019_perfil.sql`). La foto se achica a 256 × 256 antes de subirla. Sin foto propia se usa la de Google, o la inicial.
 - **Comparaciones:** el mes en curso se compara con el anterior a la misma altura, no contra el mes entero (`shared/comparar.ts`).
-- **Movimiento:** si el teléfono pide menos animaciones, no se anima nada.
+- **Movimiento:** desde el perfil se elige «Completas», «Suaves» o «Ninguna». Hasta que la persona elige, si el teléfono pide menos movimiento van las suaves.
 
 ## Bienvenida y metas
 
@@ -62,6 +62,9 @@ Todo se dice en totales del mes, nunca por día.
 ## Lo que se hace solo
 
 - **Naranja X** avisa cada compra: el pago del resumen suma solo la diferencia (`shared/compras-tarjeta.ts`). Se calcula al mostrar, así que también corrige lo ya cargado; en la base queda lo que se pagó.
+- **Un pago, un solo gasto:** si una transferencia o un consumo es el pago de un fijo ya marcado, suma una sola vez (`shared/un-pago.ts`). También se calcula al mostrar. Si hay más de una posibilidad, Inicio lo pregunta (`shared/preguntas.ts`) y la respuesta queda en `movements.paid_via`.
+- **Saldos y reserva:** la persona pone una vez cuánto hay en cada cuenta y desde ahí se mueve con cada aviso (`shared/saldos.ts`, `account_balances`). Lo que queda sale de esos saldos, sin lo apartado. Al corregir un saldo, lo que no se puede explicar entra como «Sin identificar».
+- **Pases entre cuentas propias:** no suman. La primera vez se pregunta si es el sueldo; con el sí, los próximos entran solos y uno hecho hasta 7 días antes cuenta para el mes que empieza.
 - **Ahorro:** lo que entra en la categoría Ahorro va a las metas, en orden, o a la que nombre el movimiento (`metasConMovimientos`).
 - **Límites y sugerencias:** salen de los ingresos y gastos reales. Un límite puesto a mano manda sobre el automático.
 - **Inflación:** los promedios de otros meses se pasan a precios de hoy con el índice del INDEC (`shared/inflacion.ts`). Sin ese dato, se compara sin ajustar.
