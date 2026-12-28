@@ -151,9 +151,12 @@ async function responder(userId: string, body: { mensajes?: Mensaje[] } | null) 
 
 async function avisar() {
   const today = hoyArgentina();
-  const { data: tokens, error } = await loadAllRows((from: number, to: number) => admin.from("push_tokens").select("user_id").order("token").range(from, to));
-  if (error) throw error;
-  const personas = [...new Set((tokens as { user_id: string }[]).map((row) => row.user_id))];
+  const [celulares, navegadores] = await Promise.all([
+    loadAllRows((from: number, to: number) => admin.from("push_tokens").select("user_id").order("token").range(from, to)),
+    loadAllRows((from: number, to: number) => admin.from("web_push_subscriptions").select("user_id").order("endpoint").range(from, to)),
+  ]);
+  if (celulares.error || navegadores.error) throw celulares.error ?? navegadores.error;
+  const personas = [...new Set(([...celulares.data, ...navegadores.data] as { user_id: string }[]).map((row) => row.user_id))];
   let enviados = 0;
   for (const userId of personas) {
     try {

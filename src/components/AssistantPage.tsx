@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Banknote, BarChart3, BellRing, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
+import { Banknote, BarChart3, ChevronRight, Lightbulb, Pencil, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import { AhorroDelMes, AlertRow, metaEnCurso, otrasAlertas } from "./AssistantCard";
 import AssistantChat from "./AssistantChat";
+import AvisosWeb from "./AvisosWeb";
 import Cara, { GESTO } from "./Cara";
 import { Barra, CategoryIcon, Card, Desplegable, ErrorBox, Hero, MontoInput, Numero, Sheet, sheetField as field, sheetLabel as label } from "./ui";
 import { conPuntos, money, parseAmount } from "../lib/format";
@@ -75,15 +76,7 @@ export default function AssistantPage() {
         </div>
       </Desplegable>
 
-      {limits.ajustes && (
-        <Card className="!py-1">
-          <label className="flex min-h-16 cursor-pointer items-center gap-3 py-3">
-            <BellRing size={20} className="shrink-0 text-[var(--primary-text)]" />
-            <span className="min-w-0 flex-1"><span className="block font-semibold">Avisarme en el celular</span><span className="block text-sm text-[var(--muted)]">Si gastás de más, si entra algo extra y para cumplir tu meta. Uno por día como mucho, en la app.</span></span>
-            <input type="checkbox" checked={limits.ajustes.avisos} onChange={(event) => limits.ajustar({ avisos: event.target.checked })} role="switch" className="interruptor" />
-          </label>
-        </Card>
-      )}
+      {limits.ajustes && <AvisosWeb activas={limits.ajustes.avisos} onActivar={() => limits.ajustar({ avisos: true })} />}
 
       {editing && <LimitSheet key={editing.id} {...editing} onSave={(amount) => limits.guardar([{ category: editing.id, amount }])} onRemove={() => limits.quitar(editing.id)} onClose={() => setEditing(null)} />}
       {ingreso && <IngresoSheet actual={limits.ingreso} onSave={limits.guardarIngreso} onClose={() => setIngreso(false)} />}

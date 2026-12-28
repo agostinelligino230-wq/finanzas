@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
+import { apagarAvisosAlSalir } from "../lib/avisosWeb";
 import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
 import Bienvenida from "./Bienvenida";
 
@@ -237,6 +238,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     clearCache();
+    await apagarAvisosAlSalir();
     await supabase?.auth.signOut();
   };
 

@@ -66,6 +66,16 @@ Todo se dice en totales del mes, nunca por día.
 - **Límites y sugerencias:** salen de los ingresos y gastos reales. Un límite puesto a mano manda sobre el automático.
 - **Inflación:** los promedios de otros meses se pasan a precios de hoy con el índice del INDEC (`shared/inflacion.ts`). Sin ese dato, se compara sin ajustar.
 
+## Alertas en el celular
+
+Se prenden con «Avisarme en el celular», en Asistente. Avisan si la persona gasta de más, cuando entra un movimiento por mail y antes de un vencimiento.
+
+- **iPhone:** funcionan desde la web agregada a la pantalla de inicio (iOS 16.4 o más nuevo). Hay que abrirla desde ese ícono.
+- **Android y computadora:** funcionan desde el navegador.
+- **App instalada:** salen por Expo.
+
+En la web no hay que configurar nada: `avisos-web` crea sola la clave que firma los avisos y la guarda en `web_push_key`, que solo lee el servidor. No hay que borrarla: las alertas que ya están prendidas dejarían de llegar hasta que cada persona las prenda otra vez. Los avisos viajan cifrados (`_shared/webpush.ts`) y los recibe `public/avisos-sw.js`.
+
 ## Conectar Gmail y Mercado Pago
 
 Al volver de Google o Mercado Pago el permiso queda pendiente. La app lo confirma sola con un código y la sesión abierta, y el servidor lo guarda únicamente si es la misma persona que empezó (`supabase/functions/_shared/conexion.ts`). Así, pasarle el enlace a otro no sirve para leer su cuenta. Si la web se usa desde otro dominio, hay que sumarlo al secreto `APP_ORIGENES`.

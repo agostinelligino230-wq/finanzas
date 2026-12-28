@@ -30,7 +30,8 @@ export default defineConfig({
       // El lector de Excel (xlsx) se baja recién al importar un archivo: no se precarga para todos.
       workbox: {
         navigateFallback: '/index.html', cleanupOutdatedCaches: true, skipWaiting: true, clientsClaim: true,
-        manifestTransforms: [async (entries) => ({ manifest: entries.filter((entry) => !/\/xlsx-[^/]*\.js$/.test(entry.url)), warnings: [] })],
+        importScripts: ['/avisos-sw.js'], // Las alertas (public/avisos-sw.js).
+        manifestTransforms: [async (entries) => ({ manifest: entries.filter((entry) => !/\/xlsx-[^/]*\.js$|avisos-sw\.js$/.test(entry.url)), warnings: [] })],
       },
     }),
   ],
