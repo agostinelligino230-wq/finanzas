@@ -1,5 +1,8 @@
 // Qué avisa Prismy, con un ejemplo de cada aviso. Los textos son los que manda el servidor
 // (supabase/functions/_shared/avisos.ts, notificaciones y shared/asistente.ts); los datos son inventados.
+// Lo que dice Inicio en el celular a quien todavía no las prendió.
+export const PRENDER_AVISOS = { titulo: "Prendé las notificaciones", detalle: "Te avisamos cuando entra o sale plata y antes de un vencimiento." };
+
 export const QUE_AVISA = [
   { titulo: "Cuando entra o sale plata", detalle: "Apenas llega el mail de tu banco.", ejemplo: { titulo: "Gastaste $ 12.400", texto: "Farmacia del centro" } },
   { titulo: "A las 22, el repaso del día", detalle: "Para decir en qué fue lo que quedó sin categoría. Si está todo ordenado, no llega.", ejemplo: { titulo: "¿Para qué fueron estos $\u00a012.000?", texto: "A Alex. Tocá para elegir la categoría." } },

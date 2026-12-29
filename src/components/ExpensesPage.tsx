@@ -23,6 +23,7 @@ import LocationPrompt from "./LocationPrompt";
 import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
 import MesAMes from "./MesAMes";
+import AvisosEnInicio from "./AvisosEnInicio";
 import CargaSola from "./CargaSola";
 import PreguntaEnInicio from "./PreguntaEnInicio";
 import ReinicioEnInicio from "./ReinicioEnInicio";
@@ -84,7 +85,7 @@ export default function ExpensesPage() {
   const pendingCards = cardsData.cards.map((card) => ({ card, summary: cardMonthSummary(cardsData.items, cardsData.statements, card.id, month, cardsData.payments) })).filter((entry) => !entry.summary.payment && entry.summary.total > 0);
   const pendingTotal = pendingFixed.reduce((sum, row) => sum + row.amount, 0) + pendingCards.reduce((sum, entry) => sum + entry.summary.total, 0);
   // El asistente habla del mes en curso, no de los que ya cerraron.
-  const { limites, ingreso: ingresoDeclarado } = useLimites(user.id);
+  const { limites, ingreso: ingresoDeclarado, ajustes, ajustar } = useLimites(user.id);
   useAvisoDePlata(user.id, movements, loaded, { cobro, ingreso: ingresoDeclarado });
   const { metas } = useMetas(user.id, all, cobro);
   const inflacion = useInflacion();
@@ -189,7 +190,7 @@ export default function ExpensesPage() {
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id} /></div>
+          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">

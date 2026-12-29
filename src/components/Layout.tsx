@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { ArrowLeftRight, BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, Wallet, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { prefetchAll } from "../lib/cache";
@@ -61,6 +61,9 @@ export default function Layout() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     try { localStorage.setItem("finanzas-theme", dark ? "dark" : "light"); } catch { /* sin almacenamiento */ }
   }, [dark]);
+  // Cada pantalla se abre desde arriba, aunque el botón estuviera abajo. Al volver atrás, el navegador la deja donde estaba.
+  const vuelve = useNavigationType() === "POP";
+  useLayoutEffect(() => { if (!vuelve) window.scrollTo({ top: 0, behavior: "instant" }); }, [location.pathname]);
   useEffect(() => { setOpen(false); }, [location.pathname]);
   // Si se abre en otra sección no hay dibujo donde terminar la entrada.
   useEffect(() => { if (location.pathname !== "/") despedirEntrada(); }, [location.pathname]);

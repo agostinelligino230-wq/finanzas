@@ -64,6 +64,18 @@ export async function prenderAvisos(): Promise<{ problema?: string; prueba?: boo
   }
 }
 
+// Prende, manda la de prueba y devuelve lo que hay que decir ("" si dijo que no). Lo que se dice tiene que coincidir con cómo quedó de verdad.
+// activas: la persona puede haber apagado las del asistente desde la app del celular; al prender acá, vuelven.
+export async function prenderYContar({ activas, onActivar, refrescar }: { activas: boolean; onActivar: () => Promise<boolean>; refrescar: () => Promise<EstadoAvisos> }): Promise<string> {
+  const { problema, prueba } = await prenderAvisos();
+  const intento = !problema && prueba !== undefined;
+  const falta = intento && !activas && !(await onActivar());
+  const quedo = await refrescar();
+  if (!intento) return problema ?? "";
+  if (falta || quedo !== "prendidas") return NO_SE_PUDO;
+  return prueba ? "Listo. Te mandamos una alerta de prueba." : "Quedaron prendidas, pero la alerta de prueba no salió.";
+}
+
 // También al cerrar sesión: si no, seguirían llegando las alertas de esa cuenta.
 export async function apagarAvisos(): Promise<boolean> {
   if (!supabase || !puede()) return true;

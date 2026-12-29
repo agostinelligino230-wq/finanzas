@@ -21,6 +21,7 @@ import { useColors } from "../../lib/theme";
 import { useAsistente } from "../../lib/asistente";
 import { useAvisoDePlata } from "../../lib/plata";
 import { MetaEnInicio, PrisEnInicio } from "../../components/AsistenteEnInicio";
+import { AvisosEnInicio } from "../../components/AvisosEnInicio";
 import { CargaSola } from "../../components/CargaSola";
 import { CategoriasDelMes } from "../../components/CategoriasDelMes";
 import { Icon } from "../../components/Icon";
@@ -154,7 +155,7 @@ export default function Home() {
           <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{textoEnInicio(repaso.lista.length, repaso.deHoy)}</T><Text style={{ fontSize: 16, fontWeight: "600", color: colors.primaryText }}>Ordenar</Text>
         </Pressable>
       ) : null}
-      <CargaSola userId={userId} />
+      <CargaSola userId={userId}><AvisosEnInicio /></CargaSola>
       <UbicacionAlAbrir userId={userId} />
       {known && month === analisis.month ? <><PrisEnInicio analisis={analisis} /><MetaEnInicio analisis={analisis} /></> : null}
       {data.toReview.length > 0 ? <View style={{ marginTop: 14 }}><ReviewList cerrada items={data.toReview} onConfirm={data.confirm} onRemove={data.remove} /></View> : null}

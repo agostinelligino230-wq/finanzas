@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { BellRing } from "lucide-react";
 import { Card } from "./ui";
-import { apagarAvisos, esCelular, esIphone, NO_SE_PUDO, prenderAvisos, useAvisosWeb } from "../lib/avisosWeb";
+import { apagarAvisos, esCelular, esIphone, prenderYContar, useAvisosWeb } from "../lib/avisosWeb";
 
 // Un solo interruptor para todas las alertas de este navegador.
-// activas: la persona puede haber apagado las del asistente desde la app del celular; al prender acá, vuelven.
 export default function AvisosWeb({ activas, onActivar }: { activas: boolean; onActivar: () => Promise<boolean> }) {
   const { estado, refrescar } = useAvisosWeb();
   const [busy, setBusy] = useState(false);
@@ -15,18 +14,10 @@ export default function AvisosWeb({ activas, onActivar }: { activas: boolean; on
   const cambiar = async () => {
     setBusy(true);
     setNotice(prendidas ? "" : "Prendiendo…");
-    let mensaje = "";
-    if (prendidas) mensaje = await apagarAvisos() ? "" : "No se pudieron apagar. Probá de nuevo.";
-    else {
-      const { problema, prueba } = await prenderAvisos();
-      if (problema) mensaje = problema;
-      else if (prueba !== undefined && !activas && !(await onActivar())) mensaje = NO_SE_PUDO;
-      else if (prueba !== undefined) mensaje = prueba ? "Listo. Te mandamos una alerta de prueba." : "Quedaron prendidas, pero la alerta de prueba no salió.";
-      // Lo que se dice tiene que coincidir con cómo quedó de verdad.
-      if (await refrescar() !== "prendidas" && !problema && prueba !== undefined) mensaje = NO_SE_PUDO;
-    }
-    if (prendidas) await refrescar();
-    setNotice(mensaje);
+    if (prendidas) {
+      setNotice(await apagarAvisos() ? "" : "No se pudieron apagar. Probá de nuevo.");
+      await refrescar();
+    } else setNotice(await prenderYContar({ activas, onActivar, refrescar }));
     setBusy(false);
   };
 

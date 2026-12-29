@@ -102,7 +102,11 @@ function Ahorrado({ pasos, movements, cuentas, month, onGuardar, onVolver }: { p
   const colors = useColors();
   const conocidas = cuentasParaSeparar(movements, cuentas, daysAgoISO(60));
   const proxima = useRef(0);
-  const vacia = (): Linea => ({ id: proxima.current++, provider: conocidas[0], currency: monedaDeCobro(movements, conocidas[0]), texto: "" });
+  // Cada renglón nuevo propone una cuenta que todavía no esté, con su moneda.
+  const vacia = (puestas: Linea[] = []): Linea => {
+    const provider = conocidas.find((id) => !puestas.some((linea) => linea.provider === id)) ?? EFECTIVO;
+    return { id: proxima.current++, provider, currency: monedaDeCobro(movements, provider), texto: "" };
+  };
   // Mientras no haya escrito el monto, la moneda acompaña a la cuenta.
   const enOtraCuenta = (linea: Linea, provider: string) => cambiar(linea.id, linea.texto ? { provider } : { provider, currency: monedaDeCobro(movements, provider) });
   const [lineas, setLineas] = useState<Linea[]>(() => {
@@ -152,7 +156,7 @@ function Ahorrado({ pasos, movements, cuentas, month, onGuardar, onVolver }: { p
           ) : null}
         </Card>
       ))}
-      <Button label="Agregar otro" icon="Plus" variant="ghost" onPress={() => setLineas((current) => [...current, vacia()])} />
+      <Button label="Agregar otro" icon="Plus" variant="ghost" onPress={() => setLineas((current) => [...current, vacia(current)])} />
       <ErrorBox message={error} />
       <Button label={"Empezar " + nombreDeMes(month) + " de cero"} busy={busy} onPress={guardar} />
       <Button label="Volver" variant="secondary" disabled={busy} onPress={onVolver} />

@@ -105,7 +105,11 @@ type Linea = Omit<LineaDeAhorro, "monto"> & { id: number; texto: string };
 function Ahorrado({ movements, cuentas, month, onGuardar, onVolver }: { movements: Movement[]; cuentas: Cuenta[]; month: string; onGuardar: (lineas: LineaDeAhorro[]) => Promise<string>; onVolver: () => void }) {
   const conocidas = cuentasParaSeparar(movements, cuentas, daysAgoISO(60));
   const proxima = useRef(0);
-  const vacia = (): Linea => ({ id: proxima.current++, provider: conocidas[0], currency: monedaDeCobro(movements, conocidas[0]), texto: "" });
+  // Cada renglón nuevo propone una cuenta que todavía no esté, con su moneda.
+  const vacia = (puestas: Linea[] = []): Linea => {
+    const provider = conocidas.find((id) => !puestas.some((linea) => linea.provider === id)) ?? EFECTIVO;
+    return { id: proxima.current++, provider, currency: monedaDeCobro(movements, provider), texto: "" };
+  };
   // Mientras no haya escrito el monto, la moneda acompaña a la cuenta.
   const enOtraCuenta = (linea: Linea, provider: string) => cambiar(linea.id, linea.texto ? { provider } : { provider, currency: monedaDeCobro(movements, provider) });
   const [lineas, setLineas] = useState<Linea[]>(() => {
@@ -149,7 +153,7 @@ function Ahorrado({ movements, cuentas, month, onGuardar, onVolver }: { movement
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => setLineas((current) => [...current, vacia()])} className="toca flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--primary-text)]"><Plus size={18} />Agregar otro</button>
+      <button type="button" onClick={() => setLineas((current) => [...current, vacia(current)])} className="toca flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--primary-text)]"><Plus size={18} />Agregar otro</button>
       {error && <p role="alert" className="text-sm text-[var(--expense)]">{error}</p>}
       <button type="button" disabled={busy} onClick={guardar} className={principal}>{busy ? "Guardando…" : "Empezar " + nombreDeMes(month) + " de cero"}</button>
       <button type="button" disabled={busy} onClick={onVolver} className={segundo + " !mt-1"}>Volver</button>
