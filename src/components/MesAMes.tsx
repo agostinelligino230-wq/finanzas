@@ -6,6 +6,7 @@ import { money, monthLabel, shiftMonth, shortMonth } from "../lib/format";
 import { inCycle, type Cobro } from "../../shared/cobro";
 import { sinMesesVacios } from "../../shared/comparar";
 import { marcas, textoMarca } from "../../shared/escala";
+import { quedoAfuera, sobranteDe } from "../../shared/reinicio";
 import { totalesDe, type Movement } from "../lib/movements";
 
 const MESES = 6;
@@ -13,13 +14,12 @@ const ALTO = 168;
 const PIE = 34; // Donde va el nombre de cada mes.
 const TOPE = 161; // Hasta dónde llega la barra más alta.
 
-// Lo que entró y lo que salió en los últimos seis meses. Tocando un mes se ven sus montos; el detalle completo está en Gráficos.
+// Lo que entró y lo que salió en los últimos seis meses, o desde el mes en que empezó de cero. Tocando un mes se ven sus montos; el detalle completo está en Gráficos.
 export default function MesAMes({ movements, month, cobro }: { movements: Movement[]; month: string; cobro: Cobro }) {
   const [elegido, setElegido] = useState<string | null>(null);
-  const data = useMemo(() => sinMesesVacios(Array.from({ length: MESES }, (_, index) => {
-    const id = shiftMonth(month, index - MESES + 1);
+  const data = useMemo(() => sinMesesVacios(Array.from({ length: MESES }, (_, index) => shiftMonth(month, index - MESES + 1)).filter((id) => id === month || !quedoAfuera(id, cobro)).map((id) => {
     const { income, expense, available } = totalesDe(movements.filter((item) => inCycle(item.date, id, cobro)));
-    return { id, entro: income, salio: expense, quedo: available }; // Lo que quedó ya viene sin lo ahorrado.
+    return { id, entro: income, salio: expense, quedo: available + sobranteDe(id, movements, cobro) }; // Lo que quedó ya viene sin lo ahorrado.
   }), (row) => row.entro + row.salio > 0), [movements, month, cobro]);
   const encontrado = data.findIndex((row) => row.id === elegido);
   const lugar = encontrado === -1 ? data.length - 1 : encontrado;

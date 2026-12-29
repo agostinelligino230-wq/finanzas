@@ -1,10 +1,10 @@
 // Lo que la app no puede saber sola: se pregunta de a una cosa, con un toque, y la respuesta queda guardada.
 // Acá se decide qué preguntar, con qué palabras y qué se guarda; cada app solo lo muestra y lo guarda con su cliente.
-import type { Cobro } from "./cobro";
+import { cycleRange, type Cobro } from "./cobro";
 import type { FixedRowView } from "./fijos";
 import { diaCorto, money } from "./format";
 import { counts, type Movement } from "./movimientos";
-import { diaDe, diaDelSueldo, nombreDeCuenta, OTRA_CUENTA, type Cuenta } from "./saldos";
+import { diaDe, diaDelSueldo, DIAS_ANTES, nombreDeCuenta, OTRA_CUENTA, type Cuenta } from "./saldos";
 import { dudasDePago, NINGUNO, pendientesConPago, type OpcionDePago } from "./un-pago";
 import type { CardStatement, CreditCard } from "./tarjetas";
 
@@ -31,7 +31,9 @@ export type DatosDePreguntas = {
 };
 
 export function preguntasDe({ movements, rows, month, cards, statements, cuentas, cobraEn, cobro, today }: DatosDePreguntas): Pregunta[] {
-  const desde = haceDias(today, DIAS);
+  // Si empezó de cero, lo de antes ya no cambia nada: solo importa el sueldo que se pasó unos días antes de ese mes.
+  const arranque = cobro?.reinicio ? cycleRange(cobro.reinicio.month, cobro).from : null;
+  const desde = [haceDias(today, DIAS), ...(arranque ? [haceDias(arranque, DIAS_ANTES)] : [])].sort().at(-1)!;
 
   // 1) ¿Lo que pasaste desde esa cuenta es tu sueldo? Solo si la app nunca vio entrar plata ahí: si la vio, ya está contada.
   const pases = movements.filter((item) => item.propio && diaDe(item.createdAt) >= desde);
@@ -47,7 +49,7 @@ export function preguntasDe({ movements, rows, month, cards, statements, cuentas
   });
 
   // 2) Un fijo pagado y otro gasto que parecen lo mismo.
-  const dudas = dudasDePago(movements, cards, statements, today);
+  const dudas = dudasDePago(movements, cards, statements, today).filter(({ fijo }) => !arranque || fijo.date >= arranque);
   const pagos = dudas.map(({ fijo, opciones }): Pregunta => ({
     clave: "pago:" + fijo.id, titulo: opciones.length === 1 ? "¿Es el mismo pago?" : "¿Con cuál pagaste " + fijo.description + "?",
     detalle: opciones.length === 1 ? "Marcaste " + fijo.description + " (" + money(fijo.amount) + ") y también figura «" + opciones[0].texto + "», " + conMonto(opciones[0]) + "." : "Marcaste " + money(fijo.amount) + " y hay más de un gasto que puede ser ese pago.",

@@ -4,7 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { clearCache } from "../lib/cache";
 import { apagarAvisosAlSalir } from "../lib/avisosWeb";
-import { cobroFromRow, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
+import { cobroFromRow, COBRO_COLUMNS, COBRO_SIN_REINICIO, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
 import { despedirEntrada, useEntradaCorta, useEntradaDeIngreso } from "../lib/entrada";
 import Bienvenida from "./Bienvenida";
 
@@ -225,10 +225,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !userId) { setCobro(undefined); return; }
     let active = true;
-    supabase.from("user_settings").select("pay_day, pay_last_business_day").maybeSingle().then(({ data, error }) => {
+    const base = supabase;
+    const leer = (columnas: string) => base.from("user_settings").select(columnas).maybeSingle();
+    leer(COBRO_COLUMNS).then((todo) => (todo.error ? leer(COBRO_SIN_REINICIO) : todo)).then(({ data, error }) => {
       if (!active) return;
       // Si no se pudo leer (sin conexión, o falta la migración 013), se sigue con el mes de calendario sin trabar la entrada.
-      setCobro(error ? SIN_DIA : data ? cobroFromRow(data as CobroRow) : null);
+      setCobro(error ? SIN_DIA : data ? cobroFromRow(data as unknown as CobroRow) : null);
     });
     return () => { active = false; };
   }, [userId]);

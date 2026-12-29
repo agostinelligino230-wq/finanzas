@@ -10,10 +10,10 @@ import { cambioEnPesos, monedaDe, MONEDAS, montoEn, type Currency, type Extranje
 const A_LA_VISTA = 5;
 
 // En qué moneda. Es la lista del teléfono: con once monedas es más cómoda que una fila de botones.
-export function SelectorDeMoneda<T extends Currency>({ value, onChange, conPesos = false, className = "" }: { value: T; onChange: (value: T) => void; conPesos?: boolean; className?: string }) {
+export function SelectorDeMoneda<T extends Currency>({ value, onChange, conPesos = false, pesos = "Pesos argentinos", className = "" }: { value: T; onChange: (value: T) => void; conPesos?: boolean; pesos?: string; className?: string }) {
   return (
     <select value={value} onChange={(event) => onChange(event.target.value as T)} aria-label="Moneda" className={"min-h-11 max-w-full rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 text-base font-semibold outline-none focus:border-[var(--primary)] " + className}>
-      {conPesos && <option value="ARS">Pesos argentinos</option>}
+      {conPesos && <option value="ARS">{pesos}</option>}
       {MONEDAS.map((moneda) => <option key={moneda.id} value={moneda.id}>{moneda.nombre} ({moneda.simbolo})</option>)}
     </select>
   );

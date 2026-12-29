@@ -6,6 +6,7 @@ import { useCategories } from "../lib/categories";
 import { compactMoney, monthLabel, money, shiftMonth, shortMonth } from "../lib/format";
 import { currentCycle, inCycle } from "../../shared/cobro";
 import { sinMesesVacios } from "../../shared/comparar";
+import { acumuladoDe, nombreDeMes, sobranteDe } from "../../shared/reinicio";
 import { totalesDe, useMovements } from "../lib/movements";
 
 type Range = "6" | "12";
@@ -50,10 +51,10 @@ export default function ChartsPage() {
   const data = useMemo(() => sinMesesVacios(months.map((month) => {
     const items = movements.filter((item) => inCycle(item.date, month, cobro));
     const { income, expense, savings, available } = totalesDe(items);
-    return { month, income, expense, saving: savings, result: available };
+    return { month, income, expense, saving: savings, result: available + sobranteDe(month, movements, cobro) };
   }), (row) => row.income + row.expense + row.saving > 0), [months, movements, cobro]);
 
-  const accumulated = totalesDe(movements).available;
+  const accumulated = acumuladoDe(movements, cobro);
   const max = Math.max(1, ...data.flatMap((row) => [row.income, row.expense, row.saving]));
   const niceMax = (() => { const step = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / step) * step; })();
   const plotW = W - PAD.left - PAD.right;
@@ -112,7 +113,7 @@ export default function ChartsPage() {
           <p><span className="block text-[var(--muted)]">Ahorro</span><strong className="tabular-nums">{money(current.saving)}</strong></p>
           <p><span className="block text-[var(--muted)]">Te quedó</span><strong className="tabular-nums" style={{ color: current.result < 0 ? "var(--expense)" : "var(--income)" }}>{money(current.result)}</strong></p>
         </div>
-        <p className="mt-2 text-xs text-[var(--muted)]">Tocá un mes en el gráfico para ver el detalle. Saldo acumulado de todos los meses: <strong className="tabular-nums text-[var(--text)]">{money(accumulated)}</strong></p>
+        <p className="mt-2 text-xs text-[var(--muted)]">Tocá un mes en el gráfico para ver el detalle. Saldo acumulado {cobro.reinicio ? "desde " + nombreDeMes(cobro.reinicio.month) : "de todos los meses"}: <strong className="tabular-nums text-[var(--text)]">{money(accumulated)}</strong></p>
       </Card>
 
       <Dona meses={reparto} month={current.month} onMonth={setSelected} categories={categories} />

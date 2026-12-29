@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_CATEGORIES, ICON_NAMES, categoryFromRow, type Category, type CategoryRow } from "../../../shared/categorias";
+import { ICON_NAMES, categoryFromRow, todasLasCategorias, type Category, type CategoryRow } from "../../../shared/categorias";
 import type { MovementType } from "../../../shared/movimientos";
 import { supabase } from "./supabase";
 
@@ -31,5 +31,5 @@ export function useCategories(userId: string) {
     return created;
   };
 
-  return { categories: [...DEFAULT_CATEGORIES, ...custom], addCategory };
+  return { categories: todasLasCategorias(custom), addCategory };
 }

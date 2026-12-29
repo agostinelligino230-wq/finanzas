@@ -12,6 +12,7 @@ import FixedExpensesPage from "./components/FixedExpensesPage";
 import CardsPage from "./components/CardsPage";
 import CambiarPage from "./components/CambiarPage";
 import RepasoPage from "./components/RepasoPage";
+import ReinicioPage from "./components/ReinicioPage";
 import ConnectPage from "./components/ConnectPage";
 import ImportPage from "./components/ImportPage";
 import AssistantPage from "./components/AssistantPage";
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="saldos" element={<SaldosPage />} />
           <Route path="cambiar" element={<CambiarPage />} />
           <Route path="repaso" element={<RepasoPage />} />
+          <Route path="reinicio" element={<ReinicioPage />} />
           <Route path="conectar" element={<ConnectPage />} />
           <Route path="conectar-uala" element={<ConnectPage />} />
           <Route path="ahorro" element={<SavingsPage />} />

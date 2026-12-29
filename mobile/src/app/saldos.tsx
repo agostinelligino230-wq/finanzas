@@ -6,6 +6,7 @@ import { daysAgoISO, money, parseAmount, todayISO } from "../../../shared/format
 import { cambioSugerido } from "../../../shared/cambio";
 import type { Movement } from "../../../shared/movimientos";
 import { PROVIDERS } from "../../../shared/providers";
+import { nombreDeMes } from "../../../shared/reinicio";
 import { EFECTIVO, cambioDeSeparado, cambioDelIngreso, claveDeCuenta, cuentasQueFaltan, detalleDeSaldos, leerSaldo, montoEn, montoParaEditar, nombreDeCuenta, saldoDe, separadoEn, separados, textoDeDiferencia, type Cuenta, type MonedaDeCuenta } from "../../../shared/saldos";
 import { useAuth } from "../lib/auth";
 import { useMiCobro } from "../lib/cobro";
@@ -37,7 +38,8 @@ export default function BalancesScreen() {
 function Saldos({ userId }: { userId: string }) {
   const colors = useColors();
   const { all, loaded, error, refreshing, reload, add } = useMovements(userId);
-  const saldos = useCuentas(userId, all, useMiCobro(userId));
+  const cobro = useMiCobro(userId);
+  const saldos = useCuentas(userId, all, cobro);
   const [vista, setVista] = useState<Vista>({ tipo: "lista" });
   const volver = () => setVista({ tipo: "lista" });
   const editar = (elegida: Elegida) => setVista({ tipo: "editar", elegida });
@@ -152,6 +154,14 @@ function Saldos({ userId }: { userId: string }) {
               <Button variant="secondary" label="Quitar" onPress={() => { saldos.cobrarEn(null); }} style={{ minHeight: 44, paddingHorizontal: 12 }} />
             </Card>
           ) : null}
+
+          <Card style={[styles.row]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ fontWeight: "600" }}>{cobro.reinicio ? "Contás desde " + nombreDeMes(cobro.reinicio.month) : "Empezar de cero"}</T>
+              <T variant="small" style={{ fontSize: 13, lineHeight: 18 }}>{cobro.reinicio ? "Lo de antes queda para mirar, pero no suma." : "Decís cuánto te sobró y cuánto tenés ahorrado, y los números arrancan de ahí."}</T>
+            </View>
+            <Button variant="secondary" label={cobro.reinicio ? "Cambiar" : "Empezar"} accessibilityLabel={cobro.reinicio ? "Cambiar desde cuándo contás" : "Empezar de cero"} onPress={() => router.push("/reinicio")} style={{ minHeight: 44, paddingHorizontal: 12 }} />
+          </Card>
         </>
       )}
     </Screen>

@@ -43,6 +43,7 @@ function Root() {
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar" />
         <Stack.Screen name="repaso" />
+        <Stack.Screen name="reinicio" />
         <Stack.Screen name="cuentas" />
         <Stack.Screen name="avisos" />
         <Stack.Screen name="graficos" />

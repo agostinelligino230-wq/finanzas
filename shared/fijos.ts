@@ -34,7 +34,7 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = { debito: "Débito 
 export const REMINDER_OPTIONS: { value: number | null; label: string }[] = [{ value: null, label: "Sin aviso" }, { value: 0, label: "El mismo día" }, { value: 1, label: "1 día antes" }, { value: 3, label: "3 días antes" }, { value: 5, label: "5 días antes" }];
 export const FIXED_LABELS: Record<FixedKind, string> = { impuesto: "Impuesto", suscripcion: "Suscripción", alquiler: "Alquiler", servicio: "Servicio", otro: "Otro" };
 // En qué categoría de gastos cae cada gasto fijo cuando se paga.
-export const FIXED_EXPENSE_CATEGORY: Record<FixedKind, string> = { impuesto: "impuestos", suscripcion: "ocio", alquiler: "hogar", servicio: "hogar", otro: "otro" };
+export const FIXED_EXPENSE_CATEGORY: Record<FixedKind, string> = { impuesto: "impuestos", suscripcion: "suscripciones", alquiler: "hogar", servicio: "hogar", otro: "otro" };
 
 export const fixedFromRow = (row: FixedRow): Fixed => ({ id: row.id, name: row.name, amount: Number(row.amount), category: (FIXED_KINDS.includes(row.category as FixedKind) ? row.category : "otro") as FixedKind, dueDay: row.due_day, startMonth: row.start_month ?? null, endMonth: row.end_month ?? null,
   provider: row.provider ?? null, icon: row.icon ?? null, color: row.color ?? null, currency: row.currency === "USD" ? "USD" : "ARS", paymentMethod: PAYMENT_METHODS.includes(row.payment_method as PaymentMethod) ? (row.payment_method as PaymentMethod) : null,

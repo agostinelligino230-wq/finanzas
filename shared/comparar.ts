@@ -3,6 +3,7 @@
 import { cycleRange, currentCycle, type Cobro } from "./cobro";
 import { shiftMonth, shortMonth, todayISO } from "./format";
 import { totalesDe, type Movement } from "./movimientos";
+import { quedoAfuera } from "./reinicio";
 
 const mas = (day: string, days: number) => {
   const date = new Date(day + "T12:00:00");
@@ -22,6 +23,7 @@ export type Comparacion = { ingresos: number | null; gastos: number | null; cont
 
 export function compararConElAnterior(movements: Pick<Movement, "date" | "type" | "amount" | "category">[], month: string, cobro?: Cobro | null, today = todayISO()): Comparacion {
   const anterior = shiftMonth(month, -1);
+  if (quedoAfuera(anterior, cobro)) return { ingresos: null, gastos: null, contra: shortMonth(anterior) };
   const actual = cycleRange(month, cobro);
   const previo = cycleRange(anterior, cobro);
   // El mes en curso se corta hoy; el anterior, la misma cantidad de días después de empezar.

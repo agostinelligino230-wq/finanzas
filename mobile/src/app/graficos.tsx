@@ -6,6 +6,7 @@ import { money, shiftMonth } from "../../../shared/format";
 import { currentCycle, inCycle } from "../../../shared/cobro";
 import { sinMesesVacios } from "../../../shared/comparar";
 import { totalesDe } from "../../../shared/movimientos";
+import { acumuladoDe, nombreDeMes, sobranteDe } from "../../../shared/reinicio";
 import { useAuth } from "../lib/auth";
 import { useMiCobro } from "../lib/cobro";
 import { useCategories } from "../lib/categories";
@@ -41,11 +42,11 @@ function Graficos({ userId }: { userId: string }) {
   const rows = useMemo<MonthRow[]>(() => sinMesesVacios(months.map((month) => {
     const items = movements.filter((item) => inCycle(item.date, month, cobro));
     const { income, expense, savings, available } = totalesDe(items);
-    return { month, income, expense, saving: savings, result: available };
+    return { month, income, expense, saving: savings, result: available + sobranteDe(month, movements, cobro) };
   }), (row) => row.income + row.expense + row.saving > 0), [months, movements, cobro]);
 
   const current = rows.find((row) => row.month === selected) ?? rows[rows.length - 1];
-  const acumulado = totalesDe(movements).available;
+  const acumulado = acumuladoDe(movements, cobro);
   const repartos = useMemo(() => rows.map(({ month }) => {
     const gastos = new Map<string, number>();
     movements.filter((item) => item.type === "gasto" && inCycle(item.date, month, cobro)).forEach((item) => gastos.set(item.category, (gastos.get(item.category) ?? 0) + item.amount));
@@ -69,7 +70,7 @@ function Graficos({ userId }: { userId: string }) {
             </View>
             <MonthlyBars data={rows} selected={current.month} onSelect={setSelected} />
             <MonthDetail row={current} />
-            <T variant="small">Tocá un mes en el gráfico para ver el detalle. Saldo acumulado de todos los meses: {money(acumulado)}</T>
+            <T variant="small">Tocá un mes en el gráfico para ver el detalle. Saldo acumulado {cobro.reinicio ? "desde " + nombreDeMes(cobro.reinicio.month) : "de todos los meses"}: {money(acumulado)}</T>
           </Card>
         </>
       )}

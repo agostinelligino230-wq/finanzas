@@ -27,7 +27,7 @@ const menuItems = [
   { to: "/conectar", label: "Conectar cuentas", icon: Landmark },
   { to: "/avisos", label: "Notificaciones", icon: Bell },
 ];
-const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }, { to: "/repaso", label: "Repaso del día" }];
+const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }, { to: "/repaso", label: "Repaso del día" }, { to: "/reinicio", label: "Empezar de cero" }];
 // Aviso para pasar a la app: aparece solo cuando hay enlace de la tienda (en el celular, solo el de su sistema).
 const stores = [
   { label: "Android", url: import.meta.env.VITE_APP_ANDROID_URL as string | undefined, device: /android/i },

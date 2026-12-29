@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { ChevronRight, Plus, Search } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import { Card, ErrorBox, Hero, Numero, Sheet, Tabs, sheetField as field, sheetLabel as label } from "./ui";
 import SepararSheet, { LogoDeCuenta as Logo } from "./SepararSheet";
 import { useCuentas } from "../lib/cuentas";
 import { cambioSugerido } from "../../shared/cambio";
+import { nombreDeMes } from "../../shared/reinicio";
 import { daysAgoISO, money, parseAmount, todayISO } from "../lib/format";
 import { useMovements, type Movement } from "../lib/movements";
 import { PROVIDERS } from "../lib/providers";
@@ -103,6 +105,11 @@ export default function SaldosPage() {
           <button type="button" onClick={() => saldos.cobrarEn(null)} className="toca h-10 shrink-0 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold">Quitar</button>
         </Card>
       )}
+
+      <Card className="flex items-center gap-3">
+        <span className="min-w-0 flex-1"><span className="block font-semibold">{cobro.reinicio ? "Contás desde " + nombreDeMes(cobro.reinicio.month) : "Empezar de cero"}</span><span className="block text-sm text-[var(--muted)]">{cobro.reinicio ? "Lo de antes queda para mirar, pero no suma." : "Decís cuánto te sobró y cuánto tenés ahorrado, y los números arrancan de ahí."}</span></span>
+        <Link to="/reinicio" className="toca flex h-10 shrink-0 items-center rounded-xl border border-[var(--border)] px-3 text-sm font-semibold">{cobro.reinicio ? "Cambiar" : "Empezar"}</Link>
+      </Card>
 
       {separando && <SepararSheet movements={all} cuentas={cuentas} volver={separando === "volver"} onSave={add} onClose={() => setSeparando(null)} />}
       {eligiendo && <Elegir onElegir={elegir} onClose={() => setEligiendo(false)} />}

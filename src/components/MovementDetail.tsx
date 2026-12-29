@@ -198,8 +198,8 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           <p className="mt-1 font-semibold">{heading}</p>
           {notaDelPago(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelPago(item)}. Acá se suma solo la diferencia.</p>}
           {(notaDelFijo(item) || notaDelSueldo(item)) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelFijo(item) || notaDelSueldo(item)}.</p>}
-          {separado && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{item.type === "gasto" ? "Sigue en tu cuenta, pero no figura en lo que te queda." : "Volvió a figurar en lo que te queda."} Si lo borrás, queda como antes.</p>}
-          {item.excluded && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</p>}
+          {separado && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{item.excluded ? "Es lo que ya tenías ahorrado: no se descontó de ningún mes." : item.type === "gasto" ? "Sigue en tu cuenta, pero no figura en lo que te queda." : "Volvió a figurar en lo que te queda."} Si lo borrás, queda como antes.</p>}
+          {item.excluded && !separado && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</p>}
         </div>
 
         {item.trust === "doubtful" && !item.confirmedAt && !item.excluded && (

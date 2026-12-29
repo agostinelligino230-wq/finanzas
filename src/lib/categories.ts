@@ -7,7 +7,7 @@ import {
 import { supabase } from "./supabase";
 import { readCache, writeCache } from "./cache";
 import type { MovementType } from "./movements";
-import { DEFAULT_CATEGORIES, categoryFromRow, type Category, type CategoryRow } from "../../shared/categorias";
+import { categoryFromRow, todasLasCategorias, type Category, type CategoryRow } from "../../shared/categorias";
 
 export const ICONS: Record<string, LucideIcon> = {
   Baby, Banknote, Beer, Bike, BookOpen, Briefcase, Building2, Bus, Car, Cigarette, Coffee, Coins, CreditCard, Dog, Droplets, Dumbbell, Film, Flame, Fuel, Gamepad2, Gift,
@@ -16,7 +16,7 @@ export const ICONS: Record<string, LucideIcon> = {
 };
 
 // Los datos (categorías base, colores, grupos de íconos) viven en shared/categorias.ts: los usa también la app del celular.
-export { COLORS, DEFAULT_CATEGORIES, ICON_GROUPS, findCategory, type Category } from "../../shared/categorias";
+export { A_LA_VISTA, COLORS, DEFAULT_CATEGORIES, ICON_GROUPS, findCategory, porUso, type Category } from "../../shared/categorias";
 
 const fromRow = (row: CategoryRow): Category => categoryFromRow(row, (name) => Boolean(ICONS[name]));
 
@@ -43,5 +43,5 @@ export function useCategories(userId: string) {
     return created;
   };
 
-  return { categories: [...DEFAULT_CATEGORIES, ...custom], addCategory };
+  return { categories: todasLasCategorias(custom), addCategory };
 }

@@ -35,12 +35,19 @@ export function porOrdenar(movements: Movement[], today: string, cobro?: Cobro |
 // Palabras de comercios y trámites, solo para sugerir. La persona confirma.
 const PISTAS: [RegExp, string][] = [
   [/farmaci|m[eé]dic|hospital|cl[ií]nica|odonto|dentista|[oó]ptica|prepaga|laboratorio/i, "salud"],
-  [/afip|arca\b|arba|agip|rentas|municipal|impuesto|monotributo|patente|\babl\b/i, "impuestos"],
-  [/super|mercado(?! ?pago)|almac[eé]n|verduler|carnicer|panader|fiambrer|diet[eé]tica|carrefour|coto\b|jumbo|vea\b|chango|d[ií]a\b/i, "comida"],
+  [/afip|\barca\b|\barba\b|agip|rentas|municipal|impuesto|monotributo|patente|\babl\b/i, "impuestos"],
+  [/super|mercado(?! ?pago)|almac[eé]n|verduler|carnicer|panader|fiambrer|diet[eé]tica|carrefour|coto\b|jumbo|vea\b|chango|\bd[ií]a\b/i, "comida"],
   [/uber|cabify|didi|taxi|\bsube\b|ypf|shell|axion|puma|peaje|estacionamiento|nafta|autopista|remis/i, "transporte"],
   [/edenor|edesur|metrogas|naturgy|aysa|expensas|alquiler|inmobiliaria|ferreter|personal\b|movistar|claro\b|telecentro|fibertel|internet/i, "hogar"],
-  [/rappi|pedidos ?ya|caf[eé]|kiosco|bar\b|resto|pizz|hamburg|helader|cervecer/i, "gustos"],
-  [/cine|teatro|netflix|spotify|disney|steam|entrada|gimnasio|\bgym\b|club/i, "ocio"],
+  [/rappi|pedidos ?ya|pizz|hamburg|burger|mostaza|mc ?donald|\bkfc\b|subway|empanad|lomit|sushi|helader|rotiser/i, "comida-rapida"],
+  [/\bbar\b|\bresto|\brestau|parrilla|cervecer|boliche|\bpub\b|\bcines?\b|cinemark|cin[eé]polis|teatro|recital|entrada|ticketek/i, "salidas"],
+  [/netflix|spotify|disney|\bhbo\b|youtube|prime video|paramount|crunchyroll|icloud|google one|chatgpt|openai|claude|suscripci/i, "suscripciones"],
+  [/peluquer|barber|est[eé]tica|depil|manicur|perfumer/i, "cuidado"],
+  [/veterinari|pet ?shop|mascota|puppis/i, "mascotas"],
+  [/indumentaria|\bropa\b|zapat|calzado|\bzara\b|nike|adidas|dexter/i, "ropa"],
+  [/aerol[ií]n|despegar|booking|airbnb|hotel|hostel|flybondi|jetsmart|\blatam\b/i, "viajes"],
+  [/caf[eé]|kiosco/i, "gustos"],
+  [/steam|gimnasio|\bgym\b|club/i, "ocio"],
   [/colegio|escuela|universidad|instituto|curso|librer[ií]a/i, "educacion"],
 ];
 

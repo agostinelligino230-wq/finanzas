@@ -30,7 +30,7 @@ export type Movement = {
   revisado: boolean; // La persona ya dijo para qué fue (ver shared/repaso.ts).
   cuenta: string | null; // En un pase propio, a qué cuenta entró. En lo cargado a mano, de qué cuenta salió. En lo separado para ahorrar, en cuál está. null: no se sabe.
 };
-export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null; source?: string | null; account?: string | null };
+export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null; source?: string | null; account?: string | null; excluded?: boolean };
 export type MovementRow = {
   id: string; description: string; amount: number | string; category: string; movement_type: MovementType; movement_date: string; paid: boolean; created_at: string;
   currency?: string | null; original_amount?: number | string | null; exchange_rate?: number | string | null; source?: string | null; external_id?: string | null;
@@ -102,9 +102,10 @@ export const esSeguro = (item: Movement) => item.trust !== "doubtful" || item.co
 export const counts = (item: Movement) => !item.excluded && !item.mismoQue && esSeguro(item);
 export const needsReview = (item: Movement) => !item.excluded && !item.mismoQue && !esSeguro(item);
 // En la lista, por qué algo no suma (o que falta pagarlo). Vacío si suma como siempre.
-export const notaCorta = (item: Movement) => (item.mismoQue ? "Pago de " + item.mismoQue.nombre : item.excluded ? (item.propio ? "Pase entre tus cuentas" : "No cuenta") : item.type === "gasto" && !item.paid ? "Pendiente" : "");
+export const notaCorta = (item: Movement) => (item.mismoQue ? "Pago de " + item.mismoQue.nombre : item.excluded ? (item.propio ? "Pase entre tus cuentas" : esReserva(item) ? "Ya lo tenías" : "No cuenta") : item.type === "gasto" && !item.paid ? "Pendiente" : "");
 // ---------- Ahorro ----------
 // Lo que se separó y sigue en la cuenta: lo anota la persona desde «Separar para ahorrar». Volver a usarlo es lo mismo, pero como ingreso.
+// Con excluded es lo que ya tenía ahorrado al empezar de cero: está en lo ahorrado, pero no sale de lo que entró en ningún mes.
 export const RESERVA = "reserva";
 export const esAhorro = (item: Pick<Movement, "category">) => item.category === "ahorro";
 // Con qué signo se muestra: lo que se separa para ahorrar no entró ni salió.
@@ -114,7 +115,8 @@ export const textoDelCambio = (item: Pick<Movement, "currency" | "original" | "r
 export const esReserva = (item: Pick<Movement, "source">) => item.source === RESERVA;
 // Cuánto suma a lo ahorrado: lo que se separa suma y lo que se vuelve a usar resta.
 export const aporteDe = (item: Pick<Movement, "type" | "amount">) => (item.type === "gasto" ? item.amount : -item.amount);
-export const noSuma = (item: Movement) => item.excluded || Boolean(item.mismoQue);
+// Lo que se muestra tachado. Lo que ya tenía ahorrado no suma en el mes, pero la plata está: va como siempre.
+export const noSuma = (item: Movement) => (item.excluded && !esReserva(item)) || Boolean(item.mismoQue);
 export const isListed = (item: Movement) => counts(item) || item.excluded || Boolean(item.mismoQue);
 
 // De dónde se leyó, para el detalle: «Mail y aviso del celular», «Carga manual»…
