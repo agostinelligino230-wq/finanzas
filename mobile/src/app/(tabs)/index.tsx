@@ -9,6 +9,7 @@ import { findCategory } from "../../../../shared/categorias";
 import { compararConElAnterior } from "../../../../shared/comparar";
 import { esAhorro, monthTotals, type MovementType } from "../../../../shared/movimientos";
 import { repartir } from "../../../../shared/prisma";
+import { ahorroDeHoy, ofrecerReinicio, sobranteDe, textoDeAhorro, textoDelSobrante } from "../../../../shared/reinicio";
 import { porOrdenar, textoEnInicio } from "../../../../shared/repaso";
 import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../../../shared/saldos";
 import { useAuth } from "../../lib/auth";
@@ -20,6 +21,7 @@ import { useColors } from "../../lib/theme";
 import { useAsistente } from "../../lib/asistente";
 import { useAvisoDePlata } from "../../lib/plata";
 import { MetaEnInicio, PrisEnInicio } from "../../components/AsistenteEnInicio";
+import { AvisosEnInicio } from "../../components/AvisosEnInicio";
 import { CargaSola } from "../../components/CargaSola";
 import { CategoriasDelMes } from "../../components/CategoriasDelMes";
 import { Icon } from "../../components/Icon";
@@ -29,6 +31,7 @@ import { PendingPayments } from "../../components/obligations";
 import { Cabecera } from "../../components/Perfil";
 import { PreguntaEnInicio } from "../../components/PreguntaEnInicio";
 import { PrismaInicio } from "../../components/PrismaInicio";
+import { ReinicioEnInicio } from "../../components/ReinicioEnInicio";
 import { Seccion } from "../../components/Seccion";
 import { StatementSources } from "../../components/statements";
 import { UbicacionAlAbrir } from "../../components/ubicacion";
@@ -60,9 +63,13 @@ export default function Home() {
   // Este mes, lo que queda sale de los saldos de las cuentas, si los puso. Los meses que ya cerraron, de sus movimientos.
   const enCurso = month === currentCycle(cobro);
   const plata = enCurso ? saldos.plata : null;
-  const available = loQueQueda(plata, totals.available);
+  // Si empezó de cero, con cuánto arrancó el mes. Con los saldos cargados ya está en las cuentas.
+  const sobrante = useMemo(() => (plata?.real ? 0 : sobranteDe(month, data.movements, cobro)), [plata?.real, month, data.movements, cobro]);
+  const available = loQueQueda(plata, totals.available + sobrante);
   const aviso = notaDeLoQueQueda(plata);
   const repaso = useMemo(() => (known && enCurso ? porOrdenar(data.all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [known, enCurso, data.all, cobro]);
+  const reinicio = useMemo(() => (known && enCurso ? ofrecerReinicio(data.movements, cobro) : null), [known, enCurso, data.movements, cobro]);
+  const aparte = useMemo(() => (known && enCurso ? textoDeAhorro(ahorroDeHoy(data.all, saldos.cuentas)) : ""), [known, enCurso, data.all, saldos.cuentas]);
   const waiting = !known && !data.error;
   const agrupar = useMemo(() => (type: MovementType) => {
     const map = new Map<string, number>();
@@ -104,7 +111,12 @@ export default function Home() {
             : !known ? <Text accessibilityLabel="Sin datos" style={{ color: colors.muted, fontSize: 58, lineHeight: 61, fontWeight: "600" }}>—</Text>
             : <Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? colors.expense : colors.text, fontSize: grande, lineHeight: 64, fontWeight: "600", letterSpacing: grande * -0.035 }} />}
         </View>
-        {known && enCurso ? (
+        {known && sobrante > 0 ? (enCurso ? (
+          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/reinicio", params: { corregir: "1" } })} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{textoDelSobrante(month, sobrante)}. <Text style={{ fontWeight: "600", color: colors.primaryText }}>Corregir</Text></T>
+          </Pressable>
+        ) : nota(textoDelSobrante(month, sobrante) + ".")) : null}
+        {known && enCurso && (sobrante === 0 || plata) ? (
           <Pressable accessibilityRole="link" onPress={() => router.push("/saldos")} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
             <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{aviso.texto} <Text style={{ fontWeight: "600", color: colors.primaryText }}>{aviso.enlace}</Text></T>
           </Pressable>
@@ -126,7 +138,7 @@ export default function Home() {
           <View style={{ flex: 1, minWidth: 0 }}>
             {nota(totals.savings < 0 ? "Usaste de tus ahorros" : "Ahorrado")}
             {totals.savings !== 0 ? <Numero value={Math.abs(totals.savings)} style={{ color: colors.text, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 }} /> : null}
-            {nota(totals.savings > 0 ? "Aparte: no está en lo que te queda." : totals.savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba.")}
+            {nota(totals.savings >= 0 && aparte ? aparte : totals.savings > 0 ? "Aparte: no está en lo que te queda." : totals.savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba.")}
           </View>
           {enCurso ? <Button variant="soft" label="Separar" accessibilityLabel="Separar para ahorrar" onPress={() => router.push("/separar")} style={{ minHeight: 44 }} /> : null}
         </View>
@@ -137,13 +149,13 @@ export default function Home() {
       </View>
 
       <ErrorBox message={data.error} onRetry={data.reload} />
-      {enCurso ? <PreguntaEnInicio userId={userId} month={month} saldos={saldos} /> : null}
+      {enCurso ? <ReinicioEnInicio month={reinicio}><PreguntaEnInicio userId={userId} month={month} saldos={saldos} /></ReinicioEnInicio> : null}
       {repaso.lista.length > 0 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push("/repaso")} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
           <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{textoEnInicio(repaso.lista.length, repaso.deHoy)}</T><Text style={{ fontSize: 16, fontWeight: "600", color: colors.primaryText }}>Ordenar</Text>
         </Pressable>
       ) : null}
-      <CargaSola userId={userId} />
+      <CargaSola userId={userId}><AvisosEnInicio /></CargaSola>
       <UbicacionAlAbrir userId={userId} />
       {known && month === analisis.month ? <><PrisEnInicio analisis={analisis} /><MetaEnInicio analisis={analisis} /></> : null}
       {data.toReview.length > 0 ? <View style={{ marginTop: 14 }}><ReviewList cerrada items={data.toReview} onConfirm={data.confirm} onRemove={data.remove} /></View> : null}

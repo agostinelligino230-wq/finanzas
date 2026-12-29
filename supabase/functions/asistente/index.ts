@@ -7,8 +7,8 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { enviarPush } from "../_shared/avisos.ts";
 import {
-  alertaParaAvisar, amountFromRow, analizar, cardFromRow, cardItemFromRow, cardPaymentFromRow, categoryFromRow, cobroFromRow, COMPRA_POR_COMPRA, conDestino, cuentaFromRow, currentCycle, cycleRange, DEFAULT_CATEGORIES,
-  fixedFromRow, fixedPaymentFromRow, fixedRowsFor, fromRow, getDollarQuote, getInflacion, goalFromRow, limiteFromRow, loadAllRows, MAX_PREGUNTA, metasConMovimientos, ordenarPagos, plataDe, resumenParaIA, shiftMonth, statementFromRow,
+  alertaParaAvisar, amountFromRow, analizar, cardFromRow, cardItemFromRow, cardPaymentFromRow, categoryFromRow, cobroFromRow, COMPRA_POR_COMPRA, conDestino, cuentaFromRow, currentCycle, cycleRange, 
+  fixedFromRow, fixedPaymentFromRow, fixedRowsFor, fromRow, getDollarQuote, getInflacion, goalFromRow, limiteFromRow, loadAllRows, MAX_PREGUNTA, metasConMovimientos, ordenarPagos, plataDe, resumenParaIA, shiftMonth, statementFromRow, todasLasCategorias,
 } from "../_shared/motor.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -61,15 +61,16 @@ const MOVIMIENTOS = "id, description, amount, category, movement_type, movement_
 // Todo se pide filtrado por persona: acá se usa la clave del servidor, que no pasa por las reglas de la base.
 async function datosDe(client: SupabaseClient, userId: string, today: string) {
   const de = (table: string, columns = "*") => client.from(table).select(columns).eq("user_id", userId);
-  const [{ data: ajustes }, saldos] = await Promise.all([client.from("user_settings").select("pay_day, pay_last_business_day, monthly_income").eq("user_id", userId).maybeSingle(), de("account_balances")]);
+  const [{ data: ajustes }, saldos] = await Promise.all([client.from("user_settings").select("pay_day, pay_last_business_day, start_month, leftovers, monthly_income").eq("user_id", userId).maybeSingle(), de("account_balances")]);
   if (saldos.error) throw saldos.error;
   const cuentas = (saldos.data ?? []).map((row) => cuentaFromRow(row as never));
   const cobro = ajustes ? cobroFromRow(ajustes) : null;
   const month = currentCycle(cobro, today);
   // Este mes y los tres anteriores, y unos días más para saber si el más viejo está completo.
   // Si algún saldo se puso antes, desde ese día: se calcula con todo lo que se movió después.
+  // Si empezó de cero, desde ese mes: lo que sobra va pasando de un mes al otro.
   // De antes, solo lo que hace falta entero: compras y pagos de las tarjetas que avisan cada compra, y lo ahorrado.
-  const desde = new Date(Math.min(Date.parse(cycleRange(shiftMonth(month, -3), cobro).from), ...cuentas.map((cuenta: { saldoAl: string }) => Date.parse(cuenta.saldoAl))) - 10 * 86400000).toISOString().slice(0, 10);
+  const desde = new Date(Math.min(Date.parse(cycleRange(shiftMonth(month, -3), cobro).from), ...(cobro?.reinicio ? [Date.parse(cycleRange(cobro.reinicio.month, cobro).from)] : []), ...cuentas.map((cuenta: { saldoAl: string }) => Date.parse(cuenta.saldoAl))) - 10 * 86400000).toISOString().slice(0, 10);
   const [movimientos, categorias, fijos, montos, pagos, plasticos, items, resumenes, pagosTarjeta, metas, limites] = await Promise.all([
     loadAllRows((from: number, to: number) => de("movements", MOVIMIENTOS).or("movement_date.gte." + desde + ",source.in.(" + [...COMPRA_POR_COMPRA, "tarjeta"].join(",") + "),category.eq.ahorro").order("movement_date", { ascending: false }).order("id").range(from, to)),
     de("categories"), de("fixed_expenses"), de("fixed_expense_amounts"), de("fixed_expense_payments").eq("month", month),
@@ -83,7 +84,7 @@ async function datosDe(client: SupabaseClient, userId: string, today: string) {
   const tarjetas = { cards: lista(plasticos).map(cardFromRow), items: lista(items).map(cardItemFromRow), statements: lista(resumenes).map(statementFromRow), payments: lista(pagosTarjeta).map(cardPaymentFromRow) };
   const movements = conDestino(ordenarPagos(lista(movimientos).map(fromRow), tarjetas.cards, tarjetas.statements));
   return {
-    movements, categories: [...DEFAULT_CATEGORIES, ...lista(categorias).map((row) => categoryFromRow(row, () => true))],
+    movements, categories: todasLasCategorias(lista(categorias).map((row) => categoryFromRow(row, () => true))),
     fijos: fixedRowsFor(fijosDe, lista(pagos).map(fixedPaymentFromRow), lista(montos).map(amountFromRow), month, dolar?.sell ?? null),
     tarjetas, plata: cuentas.length > 0 ? plataDe(cuentas, movements, { today, cobro, dolar: dolar?.buy ?? null }) : null,
     metas: metasConMovimientos(lista(metas).map(goalFromRow), movements, cobro).metas, limites: lista(limites).map(limiteFromRow), cobro, inflacion: await getInflacion(), today, ingresoDeclarado: ajustes?.monthly_income ? Number(ajustes.monthly_income) : null,

@@ -64,7 +64,7 @@ export function MovementRow({ item, categories, onTogglePaid, showDay }: { item:
       <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
         style={[styles.row, { flex: 1, minWidth: 0 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) ? " · " + notaCorta(item).toLowerCase() : ""}</T>
+          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) || item.excluded ? " · " + notaCorta(item).toLowerCase() : ""}</T>
           <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{textoDelCambio(item) ? " · " + textoDelCambio(item) : ""}</T>
           {notaDelPago(item) ? <T variant="small" numberOfLines={2}>{notaDelPago(item)}</T> : null}
           <Origin item={item} />

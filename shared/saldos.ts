@@ -55,7 +55,7 @@ const sinCuenta = (movements: Movement[], desde: string, today: string) => movem
   counts(item) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
 
 // Cuánto hay separado para ahorrar en una cuenta, en su moneda: lo de antes más lo que fue separando y volviendo a usar.
-export const separadoEn = (provider: string, currency: Currency, movements: Movement[]) => centavos(movements.reduce((total, item) => (esReserva(item) && counts(item) && item.cuenta === provider && item.currency === currency
+export const separadoEn = (provider: string, currency: Currency, movements: Movement[]) => centavos(movements.reduce((total, item) => (esReserva(item) && item.cuenta === provider && item.currency === currency
   ? total + aporteDe({ type: item.type, amount: currency === "ARS" ? item.amount : item.original ?? 0 }) : total), 0));
 
 export type SaldoDeCuenta = { cuenta: Cuenta; saldo: number; apartado: number; libre: number; pesos: number | null };
@@ -126,7 +126,7 @@ export function cuentasQueFaltan(cuentas: Cuenta[], movements: Movement[], desde
 
 // ---------- Pases entre cuentas propias ----------
 
-const DIAS_ANTES = 7;
+export const DIAS_ANTES = 7;
 
 // El sueldo que se pasa unos días antes de que empiece el mes de la persona es del mes que empieza.
 export function diaDelSueldo(date: string, cobro?: Cobro | null) {
@@ -182,7 +182,7 @@ export type Separado = { provider: string; currency: Currency; monto: number; pe
 export function separados(movements: Movement[]): Separado[] {
   const grupos = new Map<string, Separado>();
   for (const item of movements) {
-    if (!esReserva(item) || !counts(item) || !item.cuenta) continue;
+    if (!esReserva(item) || !item.cuenta) continue;
     const clave = item.cuenta + ":" + item.currency;
     const grupo = grupos.get(clave) ?? { provider: item.cuenta, currency: item.currency, monto: 0, pesos: 0 };
     grupo.monto = centavos(grupo.monto + aporteDe({ type: item.type, amount: item.currency === "ARS" ? item.amount : item.original ?? 0 }));
@@ -203,7 +203,7 @@ export function separarPara({ provider, currency, monto, rate, date, volver = fa
 }
 
 // Al corregir en Saldos cuánto hay separado: el movimiento por la diferencia. null: quedó igual.
-export function cambioDeSeparado({ provider, currency }: Pick<Cuenta, "provider" | "currency">, antes: number, ahora: number, rate: number | null, date: string): NewMovement | null {
+export function cambioDeSeparado({ provider, currency }: { provider: string; currency: Currency }, antes: number, ahora: number, rate: number | null, date: string): NewMovement | null {
   const diferencia = centavos(ahora - antes);
   return Math.abs(diferencia) < 0.01 ? null : separarPara({ provider, currency, monto: Math.abs(diferencia), rate, date, volver: diferencia < 0 });
 }
@@ -211,6 +211,9 @@ export function cambioDeSeparado({ provider, currency }: Pick<Cuenta, "provider"
 // A cuánto tomar lo que se separa: igual que el último ingreso en esa moneda, así de lo que entró se descuenta justo esa parte. Si no hay ninguno, la de hoy.
 export const cambioDelIngreso = (movements: Movement[], currency: Currency, provider?: string) => movements.reduce<Movement | null>((ultimo, item) => (
   item.type === "ingreso" && !esAhorro(item) && counts(item) && item.currency === currency && item.rate && (!provider || item.source === provider) && (!ultimo || item.date > ultimo.date) ? item : ultimo), null)?.rate ?? null;
+
+// La moneda en la que cobra en esa cuenta.
+export const monedaDeCobro = (movements: Movement[], provider: string): Currency => movements.filter((item) => item.type === "ingreso" && item.source === provider).sort((a, b) => b.date.localeCompare(a.date))[0]?.currency ?? "ARS";
 
 // Dónde se puede separar: primero de donde vino el último ingreso y las que ya usa. El efectivo, siempre al final.
 export function cuentasParaSeparar(movements: Movement[], cuentas: Cuenta[], desde: string): string[] {

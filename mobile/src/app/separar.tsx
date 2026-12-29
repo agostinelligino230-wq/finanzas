@@ -5,7 +5,7 @@ import { daysAgoISO, money, parseAmount, todayISO } from "../../../shared/format
 import { aMoneda, cambioEnPesos, monedaDe, montoEn, type Currency } from "../../../shared/monedas";
 import type { Movement, NewMovement } from "../../../shared/movimientos";
 import { PROVIDERS } from "../../../shared/providers";
-import { cambioDelIngreso, cuentasParaSeparar, EFECTIVO, montoParaEditar, nombreDeCuenta, separados, separarPara, type Cuenta, type Separado } from "../../../shared/saldos";
+import { cambioDelIngreso, cuentasParaSeparar, EFECTIVO, monedaDeCobro, montoParaEditar, nombreDeCuenta, separados, separarPara, type Cuenta, type Separado } from "../../../shared/saldos";
 import { useAuth } from "../lib/auth";
 import { useCambioSugerido } from "../lib/cambio";
 import { useMiCobro } from "../lib/cobro";
@@ -56,7 +56,7 @@ function Separar({ movements, cuentas, onSave }: { movements: Movement[]; cuenta
   const conocidas = cuentasParaSeparar(movements, cuentas, daysAgoISO(60));
   const [provider, setProvider] = useState(desde.cuenta || conocidas[0]);
   // La moneda en la que cobra en esa cuenta.
-  const suya = (id: string): Currency => movements.filter((item) => item.type === "ingreso" && item.source === id).sort((a, b) => b.date.localeCompare(a.date))[0]?.currency ?? "ARS";
+  const suya = (id: string) => monedaDeCobro(movements, id);
   const [currency, setCurrency] = useState<Currency>(desde.moneda ? aMoneda(desde.moneda) : suya(provider));
   const [monto, setMonto] = useState("");
   const [todas, setTodas] = useState(false);

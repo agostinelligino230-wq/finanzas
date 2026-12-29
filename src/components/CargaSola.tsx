@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -7,8 +7,9 @@ const CLAVE = "finanzas-carga-sola";
 const cerrada = () => { try { return localStorage.getItem(CLAVE) === "cerrada"; } catch { return false; } };
 
 // Si todavía no hay nada conectado, Inicio lo ofrece: con una conexión, los movimientos entran solos. Con algo andando no se muestra, y se puede cerrar.
-export default function CargaSola({ userId }: { userId: string }) {
-  const [falta, setFalta] = useState(false);
+// De a una cosa: lo que va adentro espera a que esto no esté.
+export default function CargaSola({ userId, children }: { userId: string; children?: ReactNode }) {
+  const [falta, setFalta] = useState<boolean | null>(null); // null: todavía no se sabe.
   const [oculta, setOculta] = useState(cerrada);
   useEffect(() => {
     if (!supabase) return;
@@ -20,7 +21,8 @@ export default function CargaSola({ userId }: { userId: string }) {
     ]).then((respuestas) => { if (active) setFalta(respuestas.every(({ data, error }) => !error && (data ?? []).length === 0)); });
     return () => { active = false; };
   }, [userId]);
-  if (!falta || oculta) return null;
+  if (falta === null) return null;
+  if (!falta || oculta) return children;
   const cerrar = () => { try { localStorage.setItem(CLAVE, "cerrada"); } catch { /* dura hasta recargar */ } setOculta(true); };
   return (
     <div className="flex items-center gap-3 border-y border-[var(--border)] py-[18px]">

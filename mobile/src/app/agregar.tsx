@@ -4,7 +4,7 @@ import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { dayText, daysAgoISO, money, parseAmount, parseDay, todayISO } from "../../../shared/format";
-import { COLORS } from "../../../shared/categorias";
+import { A_LA_VISTA, COLORS, porUso } from "../../../shared/categorias";
 import { cambioParaEditar, monedaDe, montoEn } from "../../../shared/monedas";
 import type { Currency, Movement, MovementType } from "../../../shared/movimientos";
 import { cuentasParaSeparar } from "../../../shared/saldos";
@@ -58,6 +58,7 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
   const [kind, setKind] = useState<MovementType>(initialKind);
   const [amount, setAmount] = useState(editing ? amountText(enOtra ? editing.original : editing.amount + editing.yaSumado) : "");
   const [category, setCategory] = useState(editing?.category ?? "");
+  const [todas, setTodas] = useState(false);
   const [date, setDate] = useState(dayText(editing?.date ?? todayISO()));
   const [description, setDescription] = useState(editing?.description ?? "");
   const [paid, setPaid] = useState(editing?.paid ?? true);
@@ -102,7 +103,10 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
     ]);
   });
 
-  const list = categories.filter((item) => item.kind === kind);
+  // Primero las que más usa; el resto, con «Ver todas».
+  const delTipo = porUso(categories, all).filter((item) => item.kind === kind);
+  const cerrada = !todas && delTipo.length > A_LA_VISTA + 1 && !delTipo.slice(A_LA_VISTA).some((item) => item.id === category);
+  const list = cerrada ? delTipo.slice(0, A_LA_VISTA) : delTipo;
   const value = parseAmount(amount);
   const rateValue = parseAmount(rate);
   const pesos = moneda ? Math.round(value * rateValue * 100) / 100 : value;
@@ -172,9 +176,13 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
                   </Pressable>
                 );
               })}
-              <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 2, borderStyle: "dashed", borderColor: colors.border, minHeight: 44 }}>
+              {cerrada ? (
+                <Pressable accessibilityRole="button" onPress={() => setTodas(true)} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.border }}>
+                  <Text style={{ color: colors.primaryText, fontWeight: "600" }}>Ver todas (+{delTipo.length - A_LA_VISTA})</Text>
+                </Pressable>
+              ) : <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 2, borderStyle: "dashed", borderColor: colors.border, minHeight: 44 }}>
                 <Icon name="Plus" size={16} color={colors.muted} /><Text style={{ color: colors.muted, fontWeight: "600" }}>Nueva</Text>
-              </Pressable>
+              </Pressable>}
             </View>
             {creating ? <CategoryCreator kind={kind} onCancel={() => setCreating(false)} onCreate={async (input) => { const created = await addCategory(input); if (created) { setCategory(created.id); setCreating(false); } return Boolean(created); }} /> : null}
           </View>

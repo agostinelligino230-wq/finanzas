@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import AddMovementSheet from "./AddMovementSheet";
 import { ErrorBox, Numero, Sheet } from "./ui";
-import { findCategory, useCategories } from "../lib/categories";
+import { findCategory, porUso, useCategories } from "../lib/categories";
 import { dayLabel, daysAgoISO, monthLabel, money, shiftMonth, timeLabel, todayISO, usd } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
 import { compararConElAnterior } from "../../shared/comparar";
@@ -23,8 +23,10 @@ import LocationPrompt from "./LocationPrompt";
 import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
 import MesAMes from "./MesAMes";
+import AvisosEnInicio from "./AvisosEnInicio";
 import CargaSola from "./CargaSola";
 import PreguntaEnInicio from "./PreguntaEnInicio";
+import ReinicioEnInicio from "./ReinicioEnInicio";
 import CategoriasDelMes from "./CategoriasDelMes";
 import CotizacionSheet from "./CotizacionSheet";
 import SepararSheet from "./SepararSheet";
@@ -37,6 +39,7 @@ import { useCuentas } from "../lib/cuentas";
 import { useMetas } from "../lib/metas";
 import { preguntasDe, type Respuesta } from "../../shared/preguntas";
 import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../shared/cambio";
+import { ahorroDeHoy, ofrecerReinicio, sobranteDe, textoDeAhorro, textoDelSobrante } from "../../shared/reinicio";
 import { porOrdenar, textoEnInicio } from "../../shared/repaso";
 import { cuentasParaSeparar, loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../shared/saldos";
 
@@ -68,7 +71,9 @@ export default function ExpensesPage() {
   const enCurso = month === currentCycle(cobro);
   const saldos = useCuentas(user.id, all, cobro);
   const plata = enCurso ? saldos.plata : null;
-  const available = loQueQueda(plata, segunMovimientos);
+  // Si empezó de cero, con cuánto arrancó el mes. Con los saldos cargados ya está en las cuentas.
+  const sobrante = useMemo(() => (plata?.real ? 0 : sobranteDe(month, movements, cobro)), [plata?.real, month, movements, cobro]);
+  const available = loQueQueda(plata, segunMovimientos + sobrante);
   const cambio = useMemo(() => compararConElAnterior(movements, month, cobro), [movements, month, cobro]);
   const sinDatos = (!loaded && all.length === 0) || !saldos.listas; // La primera carga: nunca $ 0 antes de saberlo.
   const fase = useFase();
@@ -80,7 +85,7 @@ export default function ExpensesPage() {
   const pendingCards = cardsData.cards.map((card) => ({ card, summary: cardMonthSummary(cardsData.items, cardsData.statements, card.id, month, cardsData.payments) })).filter((entry) => !entry.summary.payment && entry.summary.total > 0);
   const pendingTotal = pendingFixed.reduce((sum, row) => sum + row.amount, 0) + pendingCards.reduce((sum, entry) => sum + entry.summary.total, 0);
   // El asistente habla del mes en curso, no de los que ya cerraron.
-  const { limites, ingreso: ingresoDeclarado } = useLimites(user.id);
+  const { limites, ingreso: ingresoDeclarado, ajustes, ajustar } = useLimites(user.id);
   useAvisoDePlata(user.id, movements, loaded, { cobro, ingreso: ingresoDeclarado });
   const { metas } = useMetas(user.id, all, cobro);
   const inflacion = useInflacion();
@@ -102,6 +107,9 @@ export default function ExpensesPage() {
   const yaDescontado = plata?.real ? 0 : pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
   const enOtraMoneda = textoEnOtraMoneda(ingresosEnOtraMoneda(monthItems));
   const repaso = useMemo(() => (loaded && enCurso ? porOrdenar(all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [loaded, enCurso, all, cobro]);
+  const reinicio = useMemo(() => (loaded && enCurso ? ofrecerReinicio(movements, cobro) : null), [loaded, enCurso, movements, cobro]);
+  const aparte = useMemo(() => (loaded && enCurso ? textoDeAhorro(ahorroDeHoy(all, saldos.cuentas)) : ""), [loaded, enCurso, all, saldos.cuentas]);
+  const paraElegir = useMemo(() => porUso(categories, all), [categories, all]);
   const usa = useMemo(() => cuentasParaSeparar(all, saldos.cuentas, daysAgoISO(60)), [all, saldos.cuentas]);
   const pending = monthItems.filter((item) => item.type === "gasto" && !item.paid).reduce((sum, item) => sum + item.amount, 0);
 
@@ -155,7 +163,10 @@ export default function ExpensesPage() {
           <p className="mt-5 font-medium leading-6">{tituloDeLoQueQueda(plata, sinDatos ? 0 : available)}</p>
           {sinDatos ? <span className="cargando mt-1 block h-14 w-60" role="status" aria-label="Cargando lo que te queda" />
             : <p className="whitespace-nowrap font-semibold leading-[61px] tracking-[-0.035em]" style={{ fontSize: "min(58px, calc((100vw - 40px) / " + (money(available).length * 0.56).toFixed(2) + "))" }}><Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? "var(--expense)" : undefined }} /></p>}
-          {!sinDatos && enCurso && <Link to="/saldos" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{nota.texto} <span className="font-semibold text-[var(--primary-text)]">{nota.enlace}</span></span></Link>}
+          {!sinDatos && sobrante > 0 && (enCurso
+            ? <Link to="/reinicio?corregir=1" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{textoDelSobrante(month, sobrante)}. <span className="font-semibold text-[var(--primary-text)]">Corregir</span></span></Link>
+            : <p className="flex min-h-11 items-center text-sm text-[var(--muted)]">{textoDelSobrante(month, sobrante)}.</p>)}
+          {!sinDatos && enCurso && (sobrante === 0 || plata) && <Link to="/saldos" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{nota.texto} <span className="font-semibold text-[var(--primary-text)]">{nota.enlace}</span></span></Link>}
           {pending > 0 && <p className="text-sm text-[var(--muted)]">Incluye {money(pending)} que todavía no pagaste</p>}
           {enOtraMoneda && <button type="button" onClick={() => setCotizacion(true)} className="toca flex min-h-11 items-center text-left text-sm text-[var(--muted)]"><span>{enOtraMoneda}. <span className="whitespace-nowrap font-semibold text-[var(--primary-text)]">Ver el cambio</span></span></button>}
 
@@ -168,7 +179,7 @@ export default function ExpensesPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm text-[var(--muted)]">{savings < 0 ? "Usaste de tus ahorros" : "Ahorrado"}</h2>
                 {savings !== 0 && <p className="truncate text-lg font-semibold leading-6 tabular-nums"><Numero value={Math.abs(savings)} /></p>}
-                <p className="text-sm leading-[18px] text-[var(--muted)]">{savings > 0 ? "Aparte: no está en lo que te queda." : savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba."}</p>
+                <p className="text-sm leading-[18px] text-[var(--muted)]">{savings >= 0 && aparte ? aparte : savings > 0 ? "Aparte: no está en lo que te queda." : savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba."}</p>
               </div>
               {enCurso && <button type="button" onClick={() => setSeparando(true)} className="toca flex min-h-11 shrink-0 items-center rounded-xl bg-[var(--primary-soft)] px-4 font-semibold text-[var(--primary-text)]">Separar</button>}
             </div>
@@ -179,7 +190,7 @@ export default function ExpensesPage() {
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><PreguntaEnInicio preguntas={preguntas} onResponder={responder} />{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id} /></div>
+          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">
@@ -247,7 +258,7 @@ export default function ExpensesPage() {
       {fase === "lista" && <LocationPrompt userId={user.id} movements={movements} onSave={setPlace} />}
       {separando && <SepararSheet movements={all} cuentas={saldos.cuentas} onSave={add} onClose={() => setSeparando(false)} />}
       {cotizacion && <CotizacionSheet items={monthItems} onCorregir={data.responder} onClose={() => setCotizacion(false)} />}
-      <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} usa={usa} categories={categories} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
+      <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} usa={usa} categories={paraElegir} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
     </div>
   );
 }

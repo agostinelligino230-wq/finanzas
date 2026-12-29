@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { cobroFromRow, cobroToRow, SIN_DIA, type Cobro, type CobroRow } from "../../../shared/cobro";
+import { cobroFromRow, COBRO_COLUMNS, COBRO_SIN_REINICIO, cobroToRow, reinicioToRow, SIN_DIA, type Cobro, type CobroRow, type Reinicio } from "../../../shared/cobro";
 import { createStore } from "./store";
 import { supabase } from "./supabase";
 
@@ -14,8 +14,12 @@ async function load(userId: string) {
   // Si no se pudo leer (sin conexión, o falta la migración 013), se sigue con el mes de calendario sin trabar la entrada.
   let valor: Cobro | null = SIN_DIA;
   try {
-    const { data, error } = await supabase.from("user_settings").select("pay_day, pay_last_business_day").maybeSingle();
-    if (!error) valor = data ? cobroFromRow(data as CobroRow) : null;
+    const base = supabase;
+    const leer = (columnas: string) => base.from("user_settings").select(columnas).maybeSingle();
+    let respuesta = await leer(COBRO_COLUMNS);
+    if (respuesta.error) respuesta = await leer(COBRO_SIN_REINICIO);
+    const { data, error } = respuesta;
+    if (!error) valor = data ? cobroFromRow(data as unknown as CobroRow) : null;
   } catch {
     // Queda SIN_DIA.
   }
@@ -44,6 +48,14 @@ export async function saveCobro(userId: string, cobro: Cobro, { ingreso = null, 
   if (error) return "No se pudo guardar. Probá de nuevo.";
   if (entrar) entrarCon(userId, cobro);
   return null;
+}
+
+// Desde qué mes cuentan los números y con cuánto arrancaron (shared/reinicio.ts). null: vuelve a contar todo.
+export async function guardarReinicio(userId: string, cobro: Cobro, reinicio: Reinicio | null) {
+  if (!supabase) return false;
+  const { error } = await supabase.from("user_settings").upsert({ user_id: userId, ...reinicioToRow(reinicio), updated_at: new Date().toISOString() });
+  if (!error) entrarCon(userId, { ...cobro, reinicio });
+  return !error;
 }
 
 export const entrarCon = (userId: string, cobro: Cobro) => store.set(userId, () => ({ valor: cobro }));

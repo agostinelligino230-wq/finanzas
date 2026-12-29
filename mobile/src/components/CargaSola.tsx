@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { disponible, useLector } from "../lib/notificaciones";
@@ -10,12 +10,12 @@ const CLAVE = "finanzas-carga-sola";
 const cerrada = () => { try { return localStorage.getItem(CLAVE) === "cerrada"; } catch { return false; } };
 
 // Lo primero para que todo entre solo. En Android, que este celular lea los avisos de los bancos; en iPhone (Apple no lo permite), conectar una cuenta.
-// Con eso andando no se muestra más, y se puede cerrar.
-export function CargaSola({ userId }: { userId: string }) {
+// Con eso andando no se muestra más, y se puede cerrar. De a una cosa: lo que va adentro espera a que esto no esté.
+export function CargaSola({ userId, children }: { userId: string; children?: ReactNode }) {
   const colors = useColors();
   const { estado, refresh } = useLector();
   const [oculta, setOculta] = useState(cerrada);
-  const [conectado, setConectado] = useState(true); // Hasta saberlo, no se ofrece nada.
+  const [conectado, setConectado] = useState<boolean | null>(null); // Hasta saberlo, no se ofrece nada.
   useFocusEffect(useCallback(() => {
     if (disponible) { refresh(); return; }
     if (!supabase) return;
@@ -28,7 +28,8 @@ export function CargaSola({ userId }: { userId: string }) {
   }, [userId, refresh]));
 
   const listo = disponible ? estado.activo && estado.vinculado && !estado.revocado : conectado;
-  if (listo || oculta) return null;
+  if (listo === null) return null;
+  if (listo || oculta) return children;
   const cerrar = () => { try { localStorage.setItem(CLAVE, "cerrada"); } catch { /* dura hasta cerrar la app */ } setOculta(true); };
   return (
     <View style={[styles.row, { gap: 12, marginTop: 12, paddingVertical: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }]}>

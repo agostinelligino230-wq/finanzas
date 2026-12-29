@@ -1,5 +1,22 @@
 // Archivo generado con «npm run motor» desde shared/. No lo edites a mano.
 
+// shared/feriados.ts
+var iso = (date) => date.toISOString().slice(0, 10);
+function pascua(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return new Date(Date.UTC(year, Math.floor(n / 31) - 1, n % 31 + 1, 12));
+}
+var DESDE_PASCUA = [-48, -47, -2];
+var deUnAño = (year) => DESDE_PASCUA.map((days) => iso(new Date(pascua(year).getTime() + days * 864e5)));
+function esHabil(day) {
+  const weekday = (/* @__PURE__ */ new Date(day + "T12:00:00Z")).getUTCDay();
+  return weekday !== 0 && weekday !== 6 && !deUnAño(Number(day.slice(0, 4))).includes(day);
+}
+
 // shared/format.ts
 var money = (value) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(value);
 var capitalize = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
@@ -16,22 +33,26 @@ var monthLabel = (month) => capitalize(new Intl.DateTimeFormat("es-AR", { month:
 var monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
 
 // shared/cobro.ts
-var cobroFromRow = (row) => ({ dia: row.pay_day, ultimoHabil: row.pay_last_business_day });
+var cobroFromRow = (row) => ({ dia: row.pay_day, ultimoHabil: row.pay_last_business_day, reinicio: row.start_month ? { month: row.start_month, sobrantes: row.leftovers ?? {} } : null });
 var tieneDia = (cobro) => Boolean(cobro && (cobro.ultimoHabil || cobro.dia));
-var iso = (date) => date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+var iso2 = (date) => date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 var lastDay = (month) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0, 12).getDate();
 var addDays = (day, days) => {
   const date = /* @__PURE__ */ new Date(day + "T12:00:00");
   date.setDate(date.getDate() + days);
-  return iso(date);
+  return iso2(date);
 };
 function diaDeCobro(month, cobro) {
   const day = cobro.ultimoHabil ? lastDay(month) : Math.min(cobro.dia ?? 1, lastDay(month));
   const date = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, day, 12);
+  if (cobro.ultimoHabil) {
+    while (!esHabil(iso2(date))) date.setDate(date.getDate() - 1);
+    return iso2(date);
+  }
   const weekday = date.getDay();
   if (weekday === 6) date.setDate(date.getDate() - 1);
   if (weekday === 0) date.setDate(date.getDate() - 2);
-  return iso(date);
+  return iso2(date);
 }
 var adelantado = (cobro) => cobro.ultimoHabil || (cobro.dia ?? 1) >= 20;
 function calendarMonthOf(month, day, cobro) {
@@ -204,6 +225,11 @@ function totalesDe(items) {
   }
   return { income, expense, savings, available: income - expense - savings };
 }
+function monthTotals(movements, month, cobro) {
+  const items = movements.filter((item) => counts(item) && inCycle(item.date, month, cobro));
+  const pending = items.filter((item) => item.type === "gasto" && !item.paid).reduce((sum, item) => sum + item.amount, 0);
+  return { items, ...totalesDe(items), pending };
+}
 
 // shared/ahorro.ts
 var goalFromRow = (row) => ({ id: row.id, name: row.name, target: Number(row.target), saved: Number(row.saved), auto: 0, ultimo: null, savedAt: row.saved_at ?? null, createdAt: row.created_at ?? "", period: row.period, icon: ["phone", "laptop", "trip", "piggy"].includes(row.icon) ? row.icon : "piggy", plan: row.due_month && row.plan_from && row.monthly_amount ? { due: row.due_month, from: row.plan_from, monthly: Number(row.monthly_amount) } : null });
@@ -272,13 +298,20 @@ var base = (kind, id, name, icon, color) => ({ id, name, kind, icon, color, cust
 var DEFAULT_CATEGORIES = [
   base("gasto", "hogar", "Hogar", "Home", "#3BB273"),
   base("gasto", "comida", "Comida", "ShoppingCart", "#F08C2E"),
+  base("gasto", "comida-rapida", "Comida rápida", "Pizza", "#E4633A"),
+  base("gasto", "salidas", "Salidas", "Beer", "#C9A227"),
   base("gasto", "impuestos", "Impuestos", "Receipt", "#E0475F"),
   base("gasto", "transporte", "Transporte", "Bus", "#2F80ED"),
   base("gasto", "salud", "Salud", "HeartPulse", "#D94FA6"),
   base("gasto", "ocio", "Ocio", "Gamepad2", "#F5B72E"),
   base("gasto", "gustos", "Gustos", "Coffee", "#9C6B4E"),
+  base("gasto", "suscripciones", "Suscripciones", "Tv", "#4A7FB5"),
+  base("gasto", "ropa", "Ropa", "Shirt", "#B0578D"),
+  base("gasto", "cuidado", "Cuidado personal", "Scissors", "#C97B9B"),
   base("gasto", "educacion", "Educación", "GraduationCap", "#5B6CF0"),
   base("gasto", "regalos", "Regalos", "Gift", "#8E5BD9"),
+  base("gasto", "viajes", "Viajes", "Plane", "#2A9DB5"),
+  base("gasto", "mascotas", "Mascotas", "Dog", "#8A7A3C"),
   base("gasto", "ahorro", "Ahorro", "PiggyBank", "#169C8C"),
   base("gasto", "transferencias", "Transferencias", "Banknote", "#3D4A63"),
   base("gasto", "tarjeta", "Tarjetas", "CreditCard", "#5B6CF0"),
@@ -289,7 +322,10 @@ var DEFAULT_CATEGORIES = [
   base("ingreso", "interes", "Intereses", "Landmark", "#169C8C"),
   base("ingreso", "otro", "Otros ingresos", "Coins", "#607D8B")
 ];
+var NUEVAS = /* @__PURE__ */ new Set(["comida-rapida", "salidas", "suscripciones", "ropa", "cuidado", "viajes", "mascotas"]);
 var categoryFromRow = (row, validIcon) => ({ id: "c:" + row.id, name: row.name, kind: row.kind, icon: validIcon(row.icon) ? row.icon : "Tag", color: row.color, custom: true });
+var igual = (name) => name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+var todasLasCategorias = (propias) => [...DEFAULT_CATEGORIES.filter((item) => !NUEVAS.has(item.id) || !propias.some((propia) => propia.kind === item.kind && igual(propia.name) === igual(item.name))), ...propias];
 function findCategory(list, kind, id) {
   return list.find((item) => item.id === id && (item.kind === kind || id === "ahorro")) ?? { id, name: id ? id.charAt(0).toUpperCase() + id.slice(1) : "Otros", kind, icon: "Tag", color: "#607D8B", custom: false };
 }
@@ -297,7 +333,7 @@ function findCategory(list, kind, id) {
 // shared/fijos.ts
 var FIXED_KINDS = ["impuesto", "suscripcion", "alquiler", "servicio", "otro"];
 var PAYMENT_METHODS = ["debito", "tarjeta", "transferencia", "efectivo"];
-var FIXED_EXPENSE_CATEGORY = { impuesto: "impuestos", suscripcion: "ocio", alquiler: "hogar", servicio: "hogar", otro: "otro" };
+var FIXED_EXPENSE_CATEGORY = { impuesto: "impuestos", suscripcion: "suscripciones", alquiler: "hogar", servicio: "hogar", otro: "otro" };
 var fixedFromRow = (row) => ({
   id: row.id,
   name: row.name,
@@ -470,7 +506,7 @@ var AJUSTE = "ajuste";
 var cuentaFromRow = (row) => ({ provider: row.provider, currency: row.currency === "USD" ? "USD" : "ARS", saldo: Number(row.balance), saldoAl: row.balance_at, apartado: Number(row.reserved), apartadoAl: row.reserved_at });
 var nombreDeCuenta = (id) => id === EFECTIVO ? "Efectivo" : findProvider(id)?.name ?? "Otra cuenta";
 var centavos = (value) => Math.round(value * 100) / 100;
-var diaDe = (iso2) => new Date(Date.parse(iso2) - 3 * 36e5).toISOString().slice(0, 10);
+var diaDe = (iso3) => new Date(Date.parse(iso3) - 3 * 36e5).toISOString().slice(0, 10);
 var enMoneda = (item, currency) => item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : item.amount + item.yaSumado;
 function cuentaDesde(item, saldoAl, today) {
   const day = item.propio ? diaDe(item.createdAt) : item.date;
@@ -488,7 +524,7 @@ function efecto(item, cuenta, today) {
 }
 var saldoDe = (cuenta, movements, today) => centavos(movements.reduce((total2, item) => total2 + efecto(item, cuenta, today), cuenta.saldo));
 var sinCuenta = (movements, desde, today) => movements.filter((item) => counts(item) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
-var separadoEn = (provider, currency, movements) => centavos(movements.reduce((total2, item) => esReserva(item) && counts(item) && item.cuenta === provider && item.currency === currency ? total2 + aporteDe({ type: item.type, amount: currency === "ARS" ? item.amount : item.original ?? 0 }) : total2, 0));
+var separadoEn = (provider, currency, movements) => centavos(movements.reduce((total2, item) => esReserva(item) && item.cuenta === provider && item.currency === currency ? total2 + aporteDe({ type: item.type, amount: currency === "ARS" ? item.amount : item.original ?? 0 }) : total2, 0));
 var ultimaCotizacion = (movements) => movements.reduce((ultimo, item) => item.currency === "USD" && item.rate && (!ultimo || item.date > ultimo.date) ? item : ultimo, null)?.rate ?? null;
 function plataDe(cuentas, movements, { today, cobro, dolar }) {
   const month = currentCycle(cobro, today);
@@ -529,6 +565,19 @@ function conDestino(movements) {
   if (sabidos.size === 0) return movements;
   return movements.map((item) => item.propio && !item.cuenta && item.counterpartyRef && sabidos.has(item.counterpartyRef) ? { ...item, cuenta: sabidos.get(item.counterpartyRef) } : item);
 }
+
+// shared/reinicio.ts
+function sobranteDe(month, movements, cobro, today = todayISO()) {
+  const reinicio = cobro?.reinicio;
+  if (!reinicio || month < reinicio.month || month > currentCycle(cobro, today)) return 0;
+  let sobra = 0;
+  for (let cada = reinicio.month; ; cada = shiftMonth(cada, 1)) {
+    sobra = reinicio.sobrantes[cada] ?? sobra;
+    if (cada >= month) return Math.round(sobra);
+    sobra = Math.max(0, sobra + monthTotals(movements, cada, cobro).available);
+  }
+}
+var quedoAfuera = (month, cobro) => Boolean(cobro?.reinicio && month < cobro.reinicio.month);
 
 // shared/un-pago.ts
 var NINGUNO = "ninguno";
@@ -686,7 +735,7 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
   const primero = suman.reduce((min, item) => min === null || item.date < min ? item.date : min, null);
   const anteriores = Array.from({ length: MESES_ATRAS }, (_, index) => shiftMonth(month, -index - 1)).flatMap((past) => {
     const range = cycleRange(past, cobro);
-    if (primero === null || primero > sumarDias(range.from, 3)) return [];
+    if (primero === null || primero > sumarDias(range.from, 3) || quedoAfuera(past, cobro)) return [];
     const items = suman.filter((item) => inCycle(item.date, past, cobro));
     const factor = factorInflacion(inflacion, past, month);
     const variables = items.filter(esDiaADia).map((item) => ({ ...item, amount: item.amount * factor }));
@@ -717,14 +766,15 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
   const reservado = filas.reduce((total2, row) => total2 + row.amount, 0) + plasticos.reduce((total2, entry) => total2 + entry.reservar, 0);
   const faltaPagar = filas.filter((row) => !row.paid).reduce((total2, row) => total2 + row.amount, 0) + plasticos.filter((entry) => !entry.pagada).reduce((total2, entry) => total2 + entry.total, 0);
   const yaDescontado = plata?.real ? 0 : plasticos.filter((entry) => !entry.pagada).reduce((total2, entry) => total2 + entry.ya, 0);
-  const disponible = loQueQueda(plata, available);
+  const sobrante = plata?.real ? 0 : sobranteDe(month, movements, cobro, today);
+  const disponible = loQueQueda(plata, available + sobrante);
   const apartado = plata && !plata.real ? plata.apartadoEsteMes : 0;
   const estados = goals.map((goal) => estadoDeMeta(goal, month));
   const conPlan = estados.some((item) => !item.completa && item.goal.plan && item.goal.plan.from <= month);
   const planDelMes = reservaDelMes(estados);
   const ahorroSugerido = conPlan ? ahorrado + planDelMes : Math.max(ahorrado, ingresoBase * AHORRO);
   const faltaAhorrar = conPlan || arranque === null ? Math.max(0, ahorroSugerido - ahorrado) : 0;
-  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor((ingresoBase - reservado - ahorroSugerido - apartado) * diasUsados / diasTotal / 1e3) * 1e3) : null;
+  const porIngresos = ingresoBase > 0 ? Math.max(0, Math.floor((ingresoBase + sobrante - reservado - ahorroSugerido - apartado) * diasUsados / diasTotal / 1e3) * 1e3) : null;
   const limiteSugerido = porIngresos ?? (promedio !== null ? redondo(promedio) : null);
   const propio = limites.find((entry) => entry.category === DIA_A_DIA)?.amount ?? null;
   const hay = plata?.real && !plata.sinCotizar ? plata.libre - faltaPagar : null;
@@ -783,6 +833,7 @@ function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobr
     planDelMes,
     conPlan,
     faltaAhorrar,
+    sobrante,
     saldo: plata?.real ? { total: plata.total - plata.sinCuenta, apartado: plata.apartado, sinCotizar: plata.sinCotizar } : null,
     disponible,
     faltaPagar,
@@ -853,7 +904,7 @@ function alertasDe(data, movements, hastaHoy, fijos, cobro, today, extra, diaUsa
   const fin = cortoDia(data.to);
   const meta = data.metas.filter((item) => item.goal.plan && !item.completa && item.falta > 0).sort((a, b) => a.goal.plan.due.localeCompare(b.goal.plan.due))[0];
   const cuida = meta ? " Así peligra lo de «" + meta.goal.name + "»." : "";
-  if (data.saldo === null && data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + " más de los que entraron.", "/movimientos");
+  if (data.saldo === null && data.ingreso > 0 && data.disponible < 0) add("negativo", "mal", data.sobrante > 0 ? "Gastaste más de lo que tenías" : "Gastaste más de lo que entró", "Este mes salieron " + money(-data.disponible) + (data.sobrante > 0 ? " más de los que tenías entre lo que entró y lo que te había sobrado." : " más de los que entraron."), "/movimientos");
   else if ((data.saldo !== null || data.ingreso > 0) && !data.saldo?.sinCotizar && data.faltaPagar > 0 && data.disponible < data.faltaPagar - data.yaDescontado) add("no-alcanza", "mal", "No te alcanza para lo que falta pagar", "Te quedan " + money(data.disponible) + " y faltan pagar " + money(data.faltaPagar - data.yaDescontado) + " de fijos y tarjetas" + (data.yaDescontado > 0 ? ", sin contar las compras que ya se descontaron." : "."), "/gastos-fijos");
   if (data.limiteOrigen !== "saldo" && data.queda !== null && data.queda < 0) add("limite", "mal", "Te pasaste del límite del mes", "Llevás " + money(data.gastado + data.agendado) + " en el día a día y el límite era " + money(data.limite ?? 0) + "." + cuida, "/asistente");
   else if (data.estado === "mucho" && data.proyeccion !== null && data.limite !== null && data.proyeccion > data.limite) add("ritmo", "ojo", "A este ritmo no llegás al " + fin, "Terminarías el mes en " + money(data.proyeccion) + ", " + money(data.proyeccion - data.limite) + " arriba del límite." + cuida, "/asistente");
@@ -921,7 +972,8 @@ function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }
     empezo_a_usar_la_app_este_mes_el: data.arranque,
     gasto_total_del_mes: n(data.gastoTotal),
     disponible_ahora: n(data.disponible),
-    disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : "ingresos menos gastos y menos lo que separó para ahorrar este mes",
+    disponible_segun: data.saldo ? "los saldos de sus cuentas, sin lo apartado" + (data.saldo.sinCotizar ? " y sin contar sus dólares, porque no llegó la cotización" : "") : (data.sobrante > 0 ? "lo que le había sobrado del mes anterior más " : "") + "ingresos menos gastos y menos lo que separó para ahorrar este mes",
+    ...data.sobrante > 0 ? { le_sobro_del_mes_anterior: n(data.sobrante) } : {},
     ...data.saldo ? { saldo_de_sus_cuentas: n(data.saldo.total), apartado_como_reserva: n(data.saldo.apartado) } : {},
     fijos_y_tarjetas_del_mes: n(data.reservado),
     falta_pagar_de_fijos_y_tarjetas: n(data.faltaPagar),
@@ -1000,7 +1052,6 @@ function avisoDelRepaso({ lista, deHoy }) {
 }
 export {
   COMPRA_POR_COMPRA,
-  DEFAULT_CATEGORIES,
   MAX_PREGUNTA,
   alertaParaAvisar,
   amountFromRow,
@@ -1033,5 +1084,6 @@ export {
   porOrdenar,
   resumenParaIA,
   shiftMonth,
-  statementFromRow
+  statementFromRow,
+  todasLasCategorias
 };

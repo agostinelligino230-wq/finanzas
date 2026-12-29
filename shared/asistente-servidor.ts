@@ -2,7 +2,7 @@
 // (supabase/functions/_shared/motor.js): así el servidor hace exactamente las mismas cuentas que la web.
 export { alertaParaAvisar, analizar, limiteFromRow, resumenParaIA, MAX_PREGUNTA } from "./asistente";
 export { goalFromRow, metasConMovimientos } from "./ahorro";
-export { categoryFromRow, DEFAULT_CATEGORIES } from "./categorias";
+export { categoryFromRow, todasLasCategorias } from "./categorias";
 export { cobroFromRow, currentCycle, cycleRange } from "./cobro";
 export { getDollarQuote } from "./dollar";
 export { amountFromRow, dueDateIn, fixedFromRow, fixedPaymentFromRow, fixedRowsFor } from "./fijos";

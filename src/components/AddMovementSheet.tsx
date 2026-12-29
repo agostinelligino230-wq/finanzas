@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { COLORS, type Category } from "../lib/categories";
+import { A_LA_VISTA, COLORS, type Category } from "../lib/categories";
 import { useCambioSugerido } from "../lib/cambio";
 import { daysAgoISO, money, parseAmount, todayISO } from "../lib/format";
 import type { Currency, MovementType, NewMovement } from "../lib/movements";
@@ -56,6 +56,7 @@ export default function AddMovementSheet({ open, initialKind, usa, categories, o
   const [kind, setKind] = useState<MovementType>(initialKind);
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
+  const [todas, setTodas] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [description, setDescription] = useState("");
   const [paid, setPaid] = useState(true);
@@ -73,7 +74,7 @@ export default function AddMovementSheet({ open, initialKind, usa, categories, o
 
   useEffect(() => {
     if (!open) return;
-    setKind(initialKind); setAmount(""); setCategory(""); setDate(todayISO()); setDescription(""); setPaid(true); setCreating(false); setMas(false); setError("");
+    setKind(initialKind); setAmount(""); setCategory(""); setTodas(false); setDate(todayISO()); setDescription(""); setPaid(true); setCreating(false); setMas(false); setError("");
     setCurrency("ARS"); setRate(""); setRateTouched(false); setComparando(false); setElegida("");
   }, [open, initialKind]);
 
@@ -84,7 +85,9 @@ export default function AddMovementSheet({ open, initialKind, usa, categories, o
 
   if (!open) return null;
 
-  const list = categories.filter((item) => item.kind === kind);
+  const delTipo = categories.filter((item) => item.kind === kind);
+  const cerrada = !todas && delTipo.length > A_LA_VISTA + 1 && !delTipo.slice(A_LA_VISTA).some((item) => item.id === category);
+  const list = cerrada ? delTipo.slice(0, A_LA_VISTA) : delTipo;
   const value = parseAmount(amount);
   const rateValue = parseAmount(rate);
   const pesos = moneda ? Math.round(value * rateValue * 100) / 100 : value;
@@ -143,14 +146,19 @@ export default function AddMovementSheet({ open, initialKind, usa, categories, o
               return (
                 <button key={item.id} type="button" onClick={() => setCategory(item.id)} className="flex flex-col items-center gap-1.5">
                   <span className={"rounded-full p-0.5 " + (active ? "ring-2 ring-[var(--text)] ring-offset-2 ring-offset-[var(--surface)]" : "")}><CategoryIcon category={item} size={48} /></span>
-                  <span className={"w-full truncate text-center text-xs " + (active ? "font-bold" : "text-[var(--muted)]")}>{item.name}</span>
+                  <span className={"line-clamp-2 w-full text-center text-xs leading-4 " + (active ? "font-bold" : "text-[var(--muted)]")}>{item.name}</span>
                 </button>
               );
             })}
-            <button type="button" onClick={() => setCreating(true)} className="flex flex-col items-center gap-1.5">
+            {cerrada ? (
+              <button type="button" onClick={() => setTodas(true)} className="flex flex-col items-center gap-1.5">
+                <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-[var(--border)] text-sm font-semibold text-[var(--primary-text)]">+{delTipo.length - A_LA_VISTA}</span>
+                <span className="text-xs font-semibold text-[var(--primary-text)]">Ver todas</span>
+              </button>
+            ) : <button type="button" onClick={() => setCreating(true)} className="flex flex-col items-center gap-1.5">
               <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-dashed border-[var(--border)] text-[var(--muted)]"><Plus size={22} /></span>
               <span className="text-xs text-[var(--muted)]">Crear</span>
-            </button>
+            </button>}
           </div>
         )}
 

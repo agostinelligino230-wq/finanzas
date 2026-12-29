@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { ArrowLeftRight, BarChart3, Bell, CalendarClock, CreditCard, Home, Landmark, ListOrdered, Menu, Percent, Smartphone, Target, Wallet, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { prefetchAll } from "../lib/cache";
@@ -27,7 +27,7 @@ const menuItems = [
   { to: "/conectar", label: "Conectar cuentas", icon: Landmark },
   { to: "/avisos", label: "Notificaciones", icon: Bell },
 ];
-const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }, { to: "/repaso", label: "Repaso del día" }];
+const items = [...mainItems, ...menuItems, { to: "/importar", label: "Importar movimientos" }, { to: "/repaso", label: "Repaso del día" }, { to: "/reinicio", label: "Empezar de cero" }];
 // Aviso para pasar a la app: aparece solo cuando hay enlace de la tienda (en el celular, solo el de su sistema).
 const stores = [
   { label: "Android", url: import.meta.env.VITE_APP_ANDROID_URL as string | undefined, device: /android/i },
@@ -61,6 +61,9 @@ export default function Layout() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     try { localStorage.setItem("finanzas-theme", dark ? "dark" : "light"); } catch { /* sin almacenamiento */ }
   }, [dark]);
+  // Cada pantalla se abre desde arriba, aunque el botón estuviera abajo. Al volver atrás, el navegador la deja donde estaba.
+  const vuelve = useNavigationType() === "POP";
+  useLayoutEffect(() => { if (!vuelve) window.scrollTo({ top: 0, behavior: "instant" }); }, [location.pathname]);
   useEffect(() => { setOpen(false); }, [location.pathname]);
   // Si se abre en otra sección no hay dibujo donde terminar la entrada.
   useEffect(() => { if (location.pathname !== "/") despedirEntrada(); }, [location.pathname]);

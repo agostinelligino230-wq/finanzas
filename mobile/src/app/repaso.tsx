@@ -71,7 +71,7 @@ function Repaso({ userId }: { userId: string }) {
               const parece = entry.id === opciones.sugerida;
               return (
                 <Pressable key={entry.id} accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => elegir(entry.id)}
-                  style={({ pressed }) => [styles.row, { width: "48.5%", minHeight: 60, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: parece ? colors.primary : colors.border, backgroundColor: parece ? colors.primarySoft : "transparent", opacity: pressed || busy ? 0.6 : 1 }]}>
+                  style={({ pressed }) => [styles.row, { width: "48.5%", minHeight: 60, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: parece ? colors.primary : colors.border, backgroundColor: parece ? colors.primarySoft : "transparent", opacity: pressed || busy ? 0.6 : 1 }]}>
                   <CategoryIcon category={entry} size={36} />
                   <View style={{ flex: 1, minWidth: 0 }}><T numberOfLines={2} style={{ fontSize: 16, lineHeight: 20, fontWeight: "600" }}>{entry.name}</T>{parece ? <T variant="small" color={colors.muted}>Parece esta</T> : null}</View>
                 </Pressable>

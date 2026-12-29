@@ -210,8 +210,8 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         <T style={{ textAlign: "center", fontWeight: "600" }}>{item.counterpartyName ? (incoming ? "Recibiste de " : "Enviaste a ") + who : who}</T>
         {notaDelPago(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelPago(item)}. Acá se suma solo la diferencia.</T> : null}
         {notaDelFijo(item) || notaDelSueldo(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelFijo(item) || notaDelSueldo(item)}.</T> : null}
-        {item.excluded ? <T variant="small">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</T> : null}
-        {separado ? <T style={{ fontSize: 14, lineHeight: 20, textAlign: "center" }} color={colors.muted}>{incoming ? "Volvió a figurar en lo que te queda." : "Sigue en tu cuenta, pero no figura en lo que te queda."} Si lo borrás, queda como antes.</T> : null}
+        {item.excluded && !separado ? <T variant="small">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</T> : null}
+        {separado ? <T style={{ fontSize: 14, lineHeight: 20, textAlign: "center" }} color={colors.muted}>{item.excluded ? "Es lo que ya tenías ahorrado: no se descontó de ningún mes." : incoming ? "Volvió a figurar en lo que te queda." : "Sigue en tu cuenta, pero no figura en lo que te queda."} Si lo borrás, queda como antes.</T> : null}
       </View>
 
       <Block title="Cuándo"><T>{dayLabel(item.date)} · {timeLabel(item.createdAt)} hs</T></Block>

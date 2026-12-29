@@ -59,7 +59,7 @@ export default function RepasoPage() {
             <p className="mt-1.5 text-[var(--muted)]">{detalleDelRepaso(item)}</p>
             <div className="mt-6 grid grid-cols-2 gap-2.5 text-left">
               {visibles.map((entry) => (
-                <button key={entry.id} type="button" disabled={busy} onClick={() => elegir(entry.id)} className={"toca flex min-h-[60px] items-center gap-3 rounded-2xl border px-3 text-left font-semibold disabled:opacity-60 " + (entry.id === opciones.sugerida ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border)]")}>
+                <button key={entry.id} type="button" disabled={busy} onClick={() => elegir(entry.id)} className={"toca flex min-h-[60px] items-center gap-3 rounded-2xl border px-3 py-2 text-left font-semibold disabled:opacity-60 " + (entry.id === opciones.sugerida ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border)]")}>
                   <CategoryIcon category={entry} size={36} /><span className="min-w-0 leading-5">{entry.name}{entry.id === opciones.sugerida && <span className="block text-xs font-normal text-[var(--muted)]">Parece esta</span>}</span>
                 </button>
               ))}
