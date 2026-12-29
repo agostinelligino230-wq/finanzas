@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { COLORS, type Category } from "../lib/categories";
-import { daysAgoISO, money, parseAmount, todayISO, usd } from "../lib/format";
+import { useCambioSugerido } from "../lib/cambio";
+import { daysAgoISO, money, parseAmount, todayISO } from "../lib/format";
 import type { Currency, MovementType, NewMovement } from "../lib/movements";
-import { getDollarQuote, type DollarQuote } from "../lib/dollar";
+import { cambioParaEditar, monedaDe, montoEn } from "../../shared/monedas";
+import Comparador, { CreditoReferencia, SelectorDeMoneda } from "./Comparador";
 import { CategoryIcon, Tabs } from "./ui";
 import IconColorPicker from "./IconColorPicker";
 
 type Props = {
   open: boolean;
   initialKind: MovementType;
+  usa: string[]; // Las billeteras y bancos que ya usa, para marcarlos al comparar cambios.
   categories: Category[];
   onAddCategory: (input: { name: string; kind: MovementType; icon: string; color: string }) => Promise<Category | null>;
   onSave: (input: NewMovement) => Promise<boolean>;
@@ -49,7 +52,7 @@ function CategoryCreator({ kind, onCreate, onCancel }: { kind: MovementType; onC
   );
 }
 
-export default function AddMovementSheet({ open, initialKind, categories, onAddCategory, onSave, onClose }: Props) {
+export default function AddMovementSheet({ open, initialKind, usa, categories, onAddCategory, onSave, onClose }: Props) {
   const [kind, setKind] = useState<MovementType>(initialKind);
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
@@ -63,47 +66,41 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
   const [currency, setCurrency] = useState<Currency>("ARS");
   const [rate, setRate] = useState("");
   const [rateTouched, setRateTouched] = useState(false);
-  const [quote, setQuote] = useState<DollarQuote | null>(null);
-  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle");
+  const [comparando, setComparando] = useState(false);
+  const [elegida, setElegida] = useState(""); // La plataforma de la que se tomó el cambio.
+  const moneda = monedaDe(currency); // null: pesos.
+  const { cambio, listo } = useCambioSugerido(open ? currency : "ARS");
 
   useEffect(() => {
     if (!open) return;
     setKind(initialKind); setAmount(""); setCategory(""); setDate(todayISO()); setDescription(""); setPaid(true); setCreating(false); setMas(false); setError("");
-    setCurrency("ARS"); setRate(""); setRateTouched(false);
+    setCurrency("ARS"); setRate(""); setRateTouched(false); setComparando(false); setElegida("");
   }, [open, initialKind]);
 
-  // Al elegir dólares, trae la cotización del momento y la propone (se puede cambiar).
+  // Al elegir otra moneda se propone el cambio del momento. Se puede corregir, o tomar el de una plataforma.
   useEffect(() => {
-    if (!open || currency !== "USD" || quote) return;
-    let active = true;
-    setQuoteState("loading");
-    getDollarQuote().then((result) => { if (!active) return; setQuote(result); setQuoteState(result ? "idle" : "error"); });
-    return () => { active = false; };
-  }, [open, currency, quote]);
-
-  useEffect(() => {
-    if (currency !== "USD" || !quote || rateTouched) return;
-    setRate(String(Math.round(kind === "ingreso" ? quote.buy : quote.sell)));
-  }, [currency, quote, kind, rateTouched]);
+    if (cambio && !rateTouched) setRate(cambioParaEditar(kind === "ingreso" ? cambio.compra : cambio.venta));
+  }, [cambio, kind, rateTouched]);
 
   if (!open) return null;
 
   const list = categories.filter((item) => item.kind === kind);
   const value = parseAmount(amount);
   const rateValue = parseAmount(rate);
-  const pesos = currency === "USD" ? Math.round(value * rateValue * 100) / 100 : value;
+  const pesos = moneda ? Math.round(value * rateValue * 100) / 100 : value;
   const quickDates = [{ label: "Hoy", value: todayISO() }, { label: "Ayer", value: daysAgoISO(1) }, { label: "Anteayer", value: daysAgoISO(2) }];
   const isQuick = quickDates.some((item) => item.value === date);
 
-  const changeKind = (next: MovementType) => { setKind(next); setCategory(""); setCreating(false); };
+  const changeKind = (next: MovementType) => { setKind(next); setCategory(""); setCreating(false); setComparando(false); };
+  const cambiarMoneda = (next: Currency) => { setCurrency(next); setRate(""); setRateTouched(false); setComparando(false); setElegida(""); setError(""); };
 
   const save = async () => {
     if (!(value > 0)) { setError("Escribí un monto mayor a cero."); return; }
-    if (currency === "USD" && !(rateValue > 0)) { setError("Escribí a cuántos pesos está el dólar."); return; }
+    if (moneda && !(rateValue > 0)) { setError("Escribí a cuántos pesos está " + moneda.una + "."); return; }
     if (!category) { setError("Elegí una categoría."); return; }
     if (!date) { setError("Elegí una fecha."); return; }
     setBusy(true);
-    const ok = await onSave({ description: description.trim(), amount: pesos, category, date, type: kind, paid: kind === "ingreso" ? true : paid, ...(currency === "USD" ? { currency: "USD" as const, original: value, rate: rateValue } : {}) });
+    const ok = await onSave({ description: description.trim(), amount: pesos, category, date, type: kind, paid: kind === "ingreso" ? true : paid, ...(moneda ? { currency, original: value, rate: rateValue } : {}) });
     setBusy(false);
     if (ok) onClose();
     else setError("No se pudo guardar. Revisá tu conexión y probá de nuevo.");
@@ -120,19 +117,18 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
 
         <div className="mt-5 text-center">
           <input autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="0" aria-label="Monto" className="w-full bg-transparent text-center text-4xl font-bold tabular-nums outline-none placeholder:text-[var(--muted)]" style={{ color: kind === "gasto" ? "var(--expense)" : "var(--income)" }} />
-          {currency === "ARS" ? (
-            <p className="mt-1 text-sm text-[var(--muted)]">{value > 0 ? money(value) : "Pesos argentinos"}</p>
-          ) : (
-            <div className="mt-2 space-y-2">
-              <p className="text-sm text-[var(--muted)]">{value > 0 ? usd(value) : "Dólares"}{value > 0 && rateValue > 0 && <> ≈ <strong className="text-[var(--text)]">{money(pesos)}</strong></>}</p>
+          <div className="mt-2 flex justify-center"><SelectorDeMoneda conPesos value={currency} onChange={cambiarMoneda} /></div>
+          {moneda && (
+            <div className="mt-3 space-y-2">
               <label className="mx-auto flex max-w-xs items-center gap-2 rounded-2xl bg-[var(--surface-2)] px-4 py-2 text-left">
-                <span className="whitespace-nowrap text-sm text-[var(--muted)]">1 US$ =</span>
-                <input value={rate} onChange={(event) => { setRate(event.target.value.replace(/[^\d.,]/g, "")); setRateTouched(true); }} inputMode="decimal" placeholder="Cotización" aria-label="Cotización del dólar en pesos" className="w-full bg-transparent text-base font-semibold tabular-nums outline-none" />
+                <span className="whitespace-nowrap text-sm text-[var(--muted)]">{moneda.una} =</span>
+                <input value={rate} onChange={(event) => { setRate(event.target.value.replace(/[^\d.,]/g, "")); setRateTouched(true); setElegida(""); }} inputMode="decimal" placeholder={listo ? "0" : "Buscando…"} aria-label={"A cuántos pesos está " + moneda.una} className="w-full min-w-0 bg-transparent text-base font-semibold tabular-nums outline-none" />
                 <span className="text-sm text-[var(--muted)]">pesos</span>
               </label>
-              <p className="text-xs text-[var(--muted)]">
-                {quoteState === "loading" ? "Buscando la cotización…" : quote ? <>Sugerida: {quote.source} ({kind === "ingreso" ? "compra" : "venta"}). Cambiala por la de Wallbit si es distinta.</> : quoteState === "error" ? "No pude traer la cotización: escribí la que te muestra Wallbit." : ""}
-              </p>
+              {value > 0 && rateValue > 0 && <p>{montoEn(value, currency)} ≈ <strong className="tabular-nums">{money(pesos)}</strong></p>}
+              <p className="text-sm text-[var(--muted)]">{elegida ? "Con el cambio de " + elegida + "." : rateTouched ? "" : cambio ? cambio.referencia ? <>Cambio de referencia de hoy. Corregilo si te dieron otro. <CreditoReferencia /></> : "Es el " + cambio.fuente + " de hoy. Corregilo si te dieron otro." : listo ? "No pude traer la cotización: escribila vos." : ""}</p>
+              {kind === "ingreso" && <button type="button" aria-expanded={comparando} onClick={() => setComparando(!comparando)} className="toca min-h-11 px-3 font-semibold text-[var(--primary-text)]">{comparando ? "Cerrar" : "¿Dónde me lo pagan mejor?"}</button>}
+              {comparando && <div className="pb-2 text-left"><Comparador moneda={moneda.id} monto={value > 0 ? value : 0} usa={usa} onElegir={(opcion) => { setRate(cambioParaEditar(opcion.cambio)); setRateTouched(true); setElegida(opcion.nombre); setComparando(false); }} /></div>}
             </div>
           )}
         </div>
@@ -169,12 +165,7 @@ export default function AddMovementSheet({ open, initialKind, categories, onAddC
           <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={kind === "gasto" ? "Ej.: luz, gas, súper" : "Ej.: sueldo de octubre"} className={field} />
         </label>
 
-        {!mas && <button type="button" onClick={() => setMas(true)} className="mt-2 min-h-11 text-sm font-semibold text-[var(--primary-text)]">{kind === "gasto" ? "En dólares o sin pagar todavía" : "Es en dólares"}</button>}
-        {mas && (
-          <div className="mt-4 flex rounded-2xl bg-[var(--surface-2)] p-1 text-sm font-semibold">
-            {(["ARS", "USD"] as const).map((item) => <button key={item} type="button" onClick={() => setCurrency(item)} className={"min-h-10 flex-1 rounded-xl " + (currency === item ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]")}>{item === "ARS" ? "Pesos" : "Dólares"}</button>)}
-          </div>
-        )}
+        {!mas && kind === "gasto" && <button type="button" onClick={() => { setMas(true); setPaid(false); }} className="mt-2 min-h-11 text-sm font-semibold text-[var(--primary-text)]">Todavía no lo pagué</button>}
         {mas && kind === "gasto" && (
           <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 py-3">
             <span><span className="block font-semibold">Ya lo pagué</span><span className="text-sm text-[var(--muted)]">Si no, queda como pendiente de pago.</span></span>

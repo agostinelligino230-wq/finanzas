@@ -4,14 +4,14 @@ import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { notaDelPago } from "../../../shared/compras-tarjeta";
-import { dayLabel, money, parseAmount, timeLabel, usd } from "../../../shared/format";
+import { dayLabel, money, parseAmount, timeLabel } from "../../../shared/format";
 import { findCategory, type Category } from "../../../shared/categorias";
 import { findPayee, payeeKey } from "../../../shared/destinatarios";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../../shared/mapa";
-import { hasDetail, needsReview, noSuma, originLabel, readFrom, type Movement } from "../../../shared/movimientos";
+import { counts, esAhorro, esReserva, hasDetail, needsReview, noSuma, originLabel, readFrom, signoDe, textoDelCambio, type Movement } from "../../../shared/movimientos";
 import { esIngreso, noEsIngreso, notaDelSueldo, separarPago, volverAUnir, type Respuesta } from "../../../shared/preguntas";
 import { findProvider } from "../../../shared/providers";
-import { nombreDeCuenta } from "../../../shared/saldos";
+import { EFECTIVO, nombreDeCuenta } from "../../../shared/saldos";
 import { NINGUNO, notaDelFijo } from "../../../shared/un-pago";
 import { useAuth } from "../lib/auth";
 import { useCategories } from "../lib/categories";
@@ -121,6 +121,8 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
   }, [item.photoPath]);
 
   const incoming = item.type === "ingreso";
+  const separado = esReserva(item); // Lo separado para ahorrar no es un gasto: acá solo se ve y se borra.
+  const cambio = textoDelCambio(item);
   const who = item.counterpartyName ?? (hasDetail(item, category.name) ? item.description : category.name);
   const changed = categoryId !== item.category || note.trim() !== (item.note ?? "");
 
@@ -199,12 +201,17 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
 
       <View style={{ alignItems: "center", gap: 6 }}>
         {payee?.icon ? <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? "#607D8B" }} size={56} /> : provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={56} /> : <CategoryIcon category={category} size={56} />}
-        <Text style={{ fontSize: 32, fontWeight: "700", color: incoming ? colors.income : colors.text, fontVariant: ["tabular-nums"], textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{incoming ? "+" : "−"}{money(item.amount)}</Text>
-        {item.currency === "USD" && item.original !== null ? <T variant="small">{usd(item.original)} a {money(item.rate ?? 0)}</T> : null}
+        <Text style={{ fontSize: 32, fontWeight: "700", color: incoming && !esAhorro(item) ? colors.income : colors.text, fontVariant: ["tabular-nums"], textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
+        {!cambio ? null : incoming && !separado ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/cotizacion", params: { id: item.id } })} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 8, opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{cambio} · <Text style={{ fontWeight: "600", color: colors.primaryText }}>{"Ver\u00a0el\u00a0cambio"}</Text></T>
+          </Pressable>
+        ) : <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{cambio}</T>}
         <T style={{ textAlign: "center", fontWeight: "600" }}>{item.counterpartyName ? (incoming ? "Recibiste de " : "Enviaste a ") + who : who}</T>
         {notaDelPago(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelPago(item)}. Acá se suma solo la diferencia.</T> : null}
         {notaDelFijo(item) || notaDelSueldo(item) ? <T variant="small" style={{ textAlign: "center" }}>{notaDelFijo(item) || notaDelSueldo(item)}.</T> : null}
         {item.excluded ? <T variant="small">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</T> : null}
+        {separado ? <T style={{ fontSize: 14, lineHeight: 20, textAlign: "center" }} color={colors.muted}>{incoming ? "Volvió a figurar en lo que te queda." : "Sigue en tu cuenta, pero no figura en lo que te queda."} Si lo borrás, queda como antes.</T> : null}
       </View>
 
       <Block title="Cuándo"><T>{dayLabel(item.date)} · {timeLabel(item.createdAt)} hs</T></Block>
@@ -216,8 +223,8 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         </Block>
       ) : null}
 
-      <Block title={incoming && !item.propio ? "Entró en" : "Salió de"}><T>{provider?.name ?? "Sin cuenta asociada"}</T></Block>
-      {item.cuenta ? <Block title={item.propio ? "Entró en" : "Cuenta"}><T>{nombreDeCuenta(item.cuenta)}</T></Block> : null}
+      {separado ? null : <Block title={incoming && !item.propio ? "Entró en" : "Salió de"}><T>{provider?.name ?? "Sin cuenta asociada"}</T></Block>}
+      {item.cuenta ? <Block title={item.propio ? "Entró en" : separado ? "Está en" : "Cuenta"}><T>{nombreDeCuenta(item.cuenta)}</T></Block> : null}
 
       <Block title="Comprobante">
         {item.opRef ? <Line label="Número de operación" value={item.opRef} /> : null}
@@ -225,6 +232,7 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         {originLabel(item) ? <T variant="small">{originLabel(item)}</T> : null}
       </Block>
 
+      {separado ? null : <>
       <Block title="Qué fue">
         <CategoryChips list={list} value={categoryId} onChange={setCategoryId} />
         <Field value={note} onChangeText={setNote} placeholder="Ej.: kiosco, cigarrillos y gaseosa" accessibilityLabel="Nota" maxLength={300} multiline />
@@ -253,7 +261,9 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
         {item.photoPath ? <Button label="Quitar la foto" variant="ghost" disabled={busy} onPress={() => confirmAction("¿Quitar la foto?", undefined, "Quitar", () => { movements.removePhoto(item); })} /> : null}
       </Block>
 
-      {hasPayee ? (
+      </>}
+
+      {hasPayee && !separado ? (
         <Block title="Ícono de este destinatario">
           {styling ? (
             <View style={{ gap: 10 }}>
@@ -279,9 +289,10 @@ function Detail({ userId, item, movements }: { userId: string; item: Movement; m
           : item.fijoDe && item.pagoCon === NINGUNO ? <Button label="Volver a buscar con qué se pagó" variant="secondary" disabled={busy} onPress={() => responder(volverAUnir(item.id))} /> : null}
         {!item.propio ? null : incoming ? <Button label="No es un ingreso (pase entre mis cuentas)" variant="secondary" disabled={busy} onPress={() => responder(noEsIngreso(item))} />
           : <Button label="Es un ingreso (mi sueldo)" variant="secondary" disabled={busy} onPress={() => responder(esIngreso(item, cobro))} />}
-        {item.type === "gasto" && !item.mismoQue && !item.propio ? <Button label={item.excluded ? "Volver a contarlo como gasto" : "No es un gasto"} variant="secondary" disabled={busy} onPress={() => movements.setExcluded(item, !item.excluded)} /> : null}
-        {item.currency === "ARS" && !splitting ? <Button label="Dividir en dos categorías" variant="secondary" onPress={() => setSplitting(true)} /> : null}
-        <Button label="Corregir monto o fecha" icon="Pencil" variant="secondary" onPress={() => router.push({ pathname: "/agregar", params: { id: item.id } })} />
+        {incoming && !esAhorro(item) && counts(item) ? <Button label="Separar para ahorrar" icon="PiggyBank" variant="soft" disabled={busy} onPress={() => router.push({ pathname: "/separar", params: { cuenta: [item.cuenta, item.source].find((id) => id === EFECTIVO || findProvider(id)) ?? "", moneda: item.currency } })} /> : null}
+        {item.type === "gasto" && !separado && !item.mismoQue && !item.propio ? <Button label={item.excluded ? "Volver a contarlo como gasto" : "No es un gasto"} variant="secondary" disabled={busy} onPress={() => movements.setExcluded(item, !item.excluded)} /> : null}
+        {item.currency === "ARS" && !separado && !splitting ? <Button label="Dividir en dos categorías" variant="secondary" onPress={() => setSplitting(true)} /> : null}
+        {separado ? null : <Button label="Corregir monto o fecha" icon="Pencil" variant="secondary" onPress={() => router.push({ pathname: "/agregar", params: { id: item.id } })} />}
         <Button label="Borrar" icon="Trash2" variant="danger" onPress={remove} />
       </View>
     </SheetScreen>

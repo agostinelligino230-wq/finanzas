@@ -1,16 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from "react-native";
 import { Text } from "../components/Texto";
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { dayText, daysAgoISO, money, parseAmount, parseDay, todayISO } from "../../../shared/format";
 import { COLORS } from "../../../shared/categorias";
-import { getDollarQuote, type DollarQuote } from "../../../shared/dollar";
+import { cambioParaEditar, monedaDe, montoEn } from "../../../shared/monedas";
 import type { Currency, Movement, MovementType } from "../../../shared/movimientos";
+import { cuentasParaSeparar } from "../../../shared/saldos";
 import { useAuth } from "../lib/auth";
+import { useCambioSugerido } from "../lib/cambio";
 import { useCategories } from "../lib/categories";
 import { useMovements } from "../lib/movements";
 import { radius, useColors } from "../lib/theme";
+import { Comparador, CreditoReferencia, SelectorDeMoneda } from "../components/Comparador";
 import { Icon } from "../components/Icon";
 import { IconColorPicker } from "../components/IconColorPicker";
 import { toast } from "../components/Toast";
@@ -49,20 +52,23 @@ const exact = (value: number) => "$ " + value.toLocaleString("es-AR", { minimumF
 
 function MovementForm({ userId, initialKind, editing }: { userId: string; initialKind: MovementType; editing?: Movement }) {
   const colors = useColors();
-  const { add, update, reread } = useMovements(userId);
+  const { all, add, update, reread } = useMovements(userId);
   const { categories, addCategory } = useCategories(userId);
-  const usdEdit = editing?.currency === "USD" && editing.original !== null;
+  const enOtra = Boolean(editing && editing.currency !== "ARS" && editing.original !== null);
   const [kind, setKind] = useState<MovementType>(initialKind);
-  const [amount, setAmount] = useState(editing ? amountText(usdEdit ? editing.original : editing.amount + editing.yaSumado) : "");
+  const [amount, setAmount] = useState(editing ? amountText(enOtra ? editing.original : editing.amount + editing.yaSumado) : "");
   const [category, setCategory] = useState(editing?.category ?? "");
   const [date, setDate] = useState(dayText(editing?.date ?? todayISO()));
   const [description, setDescription] = useState(editing?.description ?? "");
   const [paid, setPaid] = useState(editing?.paid ?? true);
-  const [currency, setCurrency] = useState<Currency>(usdEdit ? "USD" : "ARS");
-  const [rate, setRate] = useState(usdEdit ? amountText(editing.rate) : "");
-  const [rateTouched, setRateTouched] = useState(usdEdit);
-  const [quote, setQuote] = useState<DollarQuote | null>(null);
-  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle");
+  const [currency, setCurrency] = useState<Currency>(editing && enOtra ? editing.currency : "ARS");
+  const [rate, setRate] = useState(editing && enOtra ? amountText(editing.rate) : "");
+  const [rateTouched, setRateTouched] = useState(enOtra);
+  const [comparando, setComparando] = useState(false);
+  const [elegida, setElegida] = useState(""); // La plataforma de la que se tomó el cambio.
+  const moneda = monedaDe(currency); // null: pesos.
+  const { cambio, listo } = useCambioSugerido(rateTouched ? "ARS" : currency);
+  const usa = useMemo(() => cuentasParaSeparar(all, [], daysAgoISO(60)), [all]);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -79,19 +85,11 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
     toast("Listo: volvimos a leer el mail.", { ok: true });
   };
 
-  // Al elegir dólares, trae la cotización del momento y la propone (se puede cambiar).
+  // Al elegir otra moneda se propone el cambio del momento. Se puede corregir, o tomar el de una plataforma.
   useEffect(() => {
-    if (currency !== "USD" || quote || rateTouched) return;
-    let active = true;
-    setQuoteState("loading");
-    getDollarQuote().then((result) => { if (!active) return; setQuote(result); setQuoteState(result ? "idle" : "error"); });
-    return () => { active = false; };
-  }, [currency, quote, rateTouched]);
-
-  useEffect(() => {
-    if (currency !== "USD" || !quote || rateTouched) return;
-    setRate(String(Math.round(kind === "ingreso" ? quote.buy : quote.sell)));
-  }, [currency, quote, kind, rateTouched]);
+    if (cambio && !rateTouched) setRate(cambioParaEditar(kind === "ingreso" ? cambio.compra : cambio.venta));
+  }, [cambio, kind, rateTouched]);
+  const cambiarMoneda = (next: Currency) => { setCurrency(next); setRate(""); setRateTouched(false); setComparando(false); setElegida(""); setError(""); };
 
   // Si hay algo escrito, cerrar (X, deslizar o el botón atrás de Android) pregunta antes de perderlo.
   const fields = JSON.stringify([kind, amount, category, date, description, paid, currency, rate]);
@@ -107,17 +105,17 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
   const list = categories.filter((item) => item.kind === kind);
   const value = parseAmount(amount);
   const rateValue = parseAmount(rate);
-  const pesos = currency === "USD" ? Math.round(value * rateValue * 100) / 100 : value;
+  const pesos = moneda ? Math.round(value * rateValue * 100) / 100 : value;
   const day = parseDay(date);
   const quickDates = [{ label: "Hoy", value: todayISO() }, { label: "Ayer", value: daysAgoISO(1) }, { label: "Anteayer", value: daysAgoISO(2) }];
 
   const save = async () => {
     if (!(value > 0)) { setError("Escribí un monto mayor a cero."); return; }
-    if (currency === "USD" && !(rateValue > 0)) { setError("Escribí a cuántos pesos está el dólar."); return; }
+    if (moneda && !(rateValue > 0)) { setError("Escribí a cuántos pesos está " + moneda.una + "."); return; }
     if (!category) { setError("Elegí una categoría."); return; }
     if (!day) { setError("Escribí la fecha como " + dayText(todayISO()) + "."); return; }
     setBusy(true);
-    const input = { description: description.trim(), amount: pesos, category, date: day, type: kind, paid: kind === "ingreso" ? true : paid, ...(currency === "USD" ? { currency: "USD" as const, original: value, rate: rateValue } : {}) };
+    const input = { description: description.trim(), amount: pesos, category, date: day, type: kind, paid: kind === "ingreso" ? true : paid, ...(moneda ? { currency, original: value, rate: rateValue } : {}) };
     const ok = editing ? await update(editing, input) : await add(input);
     setBusy(false);
     if (!ok) { setError("No se pudo guardar. Revisá tu conexión y probá de nuevo: lo que escribiste sigue acá."); return; }
@@ -144,20 +142,19 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
           {editing?.fromMail ? (
             <Button label={rereading ? "Leyendo el mail…" : "Volver a leer el mail"} icon="RefreshCw" variant="ghost" onPress={rereadMail} busy={rereading} disabled={busy || rereading} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
           ) : null}
-          <Segmented value={kind} onChange={(next) => { setKind(next); if (!editing) setCategory(""); setCreating(false); }} options={[{ value: "gasto", label: "Gasto" }, { value: "ingreso", label: "Ingreso" }]} />
+          <Segmented value={kind} onChange={(next) => { setKind(next); if (!editing) setCategory(""); setCreating(false); setComparando(false); }} options={[{ value: "gasto", label: "Gasto" }, { value: "ingreso", label: "Ingreso" }]} />
 
-          <View style={{ gap: 6 }}>
-            <View style={[styles.row, { justifyContent: "space-between" }]}>
-              <T variant="label">Monto</T>
-              <Segmented value={currency} onChange={setCurrency} options={[{ value: "ARS", label: "$" }, { value: "USD", label: "US$" }]} />
-            </View>
-            <Field value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" autoFocus={!editing} style={{ fontSize: 28, fontWeight: "700", minHeight: 64 }} accessibilityLabel={currency === "USD" ? "Monto en dólares" : "Monto en pesos"} />
-            {currency === "ARS" && value > 0 && /[.,]/.test(amount) ? <T variant="small">Se guarda como {exact(value)}</T> : null}
-            {currency === "USD" ? (
+          <View style={{ gap: 8 }}>
+            <Field label="Monto" value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" autoFocus={!editing} style={{ fontSize: 28, fontWeight: "700", minHeight: 64 }} accessibilityLabel={"Monto en " + (moneda?.plural ?? "pesos")} />
+            {!moneda && value > 0 && /[.,]/.test(amount) ? <T variant="small">Se guarda como {exact(value)}</T> : null}
+            <SelectorDeMoneda conPesos value={currency} onChange={cambiarMoneda} />
+            {moneda ? (
               <View style={{ gap: 6 }}>
-                <Field label="Cotización (pesos por dólar)" value={rate} onChangeText={(text) => { setRate(text); setRateTouched(true); }} keyboardType="decimal-pad" />
-                <T variant="small">{quoteState === "loading" ? "Buscando la cotización…" : quote ? "Sugerida: " + quote.source + " (" + (kind === "ingreso" ? "compra" : "venta") + "). Cambiala si tu billetera muestra otra." : quoteState === "error" ? "No pude traer la cotización: escribí la que te muestra tu billetera." : ""}</T>
-                {value > 0 && rateValue > 0 ? <T variant="small" color={colors.text}>= {money(pesos)}</T> : null}
+                <Field label={moneda.una + " ="} accessibilityLabel={"A cuántos pesos está " + moneda.una} placeholder={listo || rateTouched ? "$ 0" : "Buscando…"} value={rate} onChangeText={(text) => { setRate(text.replace(/[^\d.,]/g, "")); setRateTouched(true); setElegida(""); }} keyboardType="decimal-pad" />
+                {value > 0 && rateValue > 0 ? <T style={{ fontSize: 16, lineHeight: 24 }}>{montoEn(value, currency)} ≈ <Text style={{ fontWeight: "700", color: colors.text }}>{money(pesos)}</Text></T> : null}
+                <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{elegida ? "Con el cambio de " + elegida + "." : rateTouched ? "" : cambio ? (cambio.referencia ? <>Cambio de referencia de hoy. Corregilo si te dieron otro. <CreditoReferencia /></> : "Es el " + cambio.fuente + " de hoy. Corregilo si te dieron otro.") : listo ? "No pude traer la cotización: escribila vos." : ""}</T>
+                {kind === "ingreso" ? <Button variant="ghost" label={comparando ? "Cerrar" : "¿Dónde me lo pagan mejor?"} onPress={() => setComparando(!comparando)} /> : null}
+                {comparando ? <Comparador moneda={moneda.id} monto={value > 0 ? value : 0} usa={usa} onElegir={(opcion) => { setRate(cambioParaEditar(opcion.cambio)); setRateTouched(true); setElegida(opcion.nombre); setComparando(false); }} /> : null}
               </View>
             ) : null}
           </View>

@@ -21,7 +21,7 @@ export default function AvisosScreen() {
 function Avisos({ userId }: { userId: string }) {
   const colors = useColors();
   const celular = useAvisos();
-  const { avisos: dePris, setAvisos: setDePris } = useAsistente(userId);
+  const { avisos: dePris, setAvisos: setDePris, repaso, prenderRepaso } = useAsistente(userId);
   const [busy, setBusy] = useState(false);
 
   const cambiar = async (on: boolean) => {
@@ -43,6 +43,7 @@ function Avisos({ userId }: { userId: string }) {
             <Renglon first icon="BellRing" title="Avisarme en este celular" detail={activos ? "Prendidos." : "Tocá para prenderlos. El celular te va a pedir permiso."}
               right={busy || celular.activos === null ? <ActivityIndicator color={colors.primary} /> : <Switch value={activos} onValueChange={cambiar} trackColor={pista} accessibilityLabel="Avisarme en este celular" />} />
             {activos ? <Renglon icon="Sparkles" title="Avisos de Pris" detail="Si gastás de más, si entra algo extra y para cumplir tu meta." right={<Switch value={dePris} onValueChange={(on) => { void setDePris(on); }} trackColor={pista} accessibilityLabel="Avisos de Pris" />} /> : null}
+            {activos && repaso !== null ? <Renglon icon="Moon" title="El repaso de las 22" detail="Para decir en qué fue lo del día. Si está todo ordenado, no llega." right={<Switch value={repaso} onValueChange={(on) => { void prenderRepaso(on); }} trackColor={pista} accessibilityLabel="El repaso de las 22" />} /> : null}
           </>
         ) : <Renglon first icon="Bell" title="Todavía no en este celular" detail="Los avisos llegan con la próxima versión de la app." />}
       </Card>

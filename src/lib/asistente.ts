@@ -24,6 +24,7 @@ export function useLimites(userId: string) {
   const [limites, setLimites] = useState<Limite[]>(() => readCache<Limite[]>("spending_limits", userId) ?? []);
   const [ajustes, setAjustes] = useState<AjustesAsistente | null>(() => readCache<AjustesAsistente>("assistant_settings", userId) ?? null);
   const [ingreso, setIngreso] = useState<number | null>(() => readCache<number | null>("monthly_income", userId) ?? null);
+  const [repaso, setRepaso] = useState<boolean | null>(null); // El aviso de las 22. null: todavía no se sabe.
   const [error, setError] = useState("");
 
   useEffect(() => { writeCache("monthly_income", userId, ingreso); }, [ingreso, userId]);
@@ -40,6 +41,7 @@ export function useLimites(userId: string) {
     });
     // Aparte, por si la base todavía no tiene la migración 018.
     supabase.from("user_settings").select("monthly_income").maybeSingle().then(({ data, error: loadError }) => { if (active && !loadError) setIngreso(data?.monthly_income ? Number(data.monthly_income) : null); });
+    supabase.from("user_settings").select("daily_review").maybeSingle().then(({ data, error: loadError }) => { if (active && !loadError) setRepaso(data?.daily_review !== false); }); // Migración 022.
     return () => { active = false; };
   }, [userId]);
 
@@ -49,6 +51,15 @@ export function useLimites(userId: string) {
     if (saveError) { setError("No se pudo guardar tu ingreso. Probá de nuevo."); return false; }
     setError("");
     setIngreso(amount);
+    return true;
+  };
+
+  const prenderRepaso = async (value: boolean) => {
+    if (!supabase) return false;
+    setRepaso(value);
+    const { error: saveError } = await supabase.from("user_settings").upsert({ user_id: userId, daily_review: value, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (saveError) { setRepaso(!value); setError("No se pudo guardar. Probá de nuevo."); return false; }
+    setError("");
     return true;
   };
 
@@ -80,7 +91,7 @@ export function useLimites(userId: string) {
     return true;
   };
 
-  return { limites, ajustes, ingreso, error, guardar, quitar, ajustar, guardarIngreso };
+  return { limites, ajustes, ingreso, repaso, error, guardar, quitar, ajustar, guardarIngreso, prenderRepaso };
 }
 
 // La inflación se trae sola (shared/inflacion.ts). Mientras llega, o si no se pudo traer, se compara sin ajustar.

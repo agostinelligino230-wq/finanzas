@@ -80,7 +80,7 @@ export function useMovements(userId: string) {
 
   const add = async (input: NewMovement) => {
     if (!supabase) return false;
-    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency === "USD" ? { currency: "USD", original_amount: input.original, exchange_rate: input.rate } : {}) }).select().single();
+    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}) }).select().single();
     if (saveError || !data) { setError("No se pudo guardar. Probá de nuevo."); return false; }
     setError("");
     const item = fromRow(data as MovementRow);
@@ -111,15 +111,16 @@ export function useMovements(userId: string) {
   const update = async (item: Movement, input: NewMovement) => {
     if (!supabase) return false;
     const confirmedAt = item.confirmedAt ?? new Date().toISOString();
-    const usd = input.currency === "USD";
+    const moneda = input.currency ?? "ARS";
+    const cambio = moneda === "ARS" ? { original: null, rate: null } : { original: input.original ?? null, rate: input.rate ?? null };
     const { error: saveError } = await supabase.from("movements").update({
       description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid,
-      currency: usd ? "USD" : "ARS", original_amount: usd ? input.original : null, exchange_rate: usd ? input.rate : null, confirmed_at: confirmedAt,
+      currency: moneda, original_amount: cambio.original, exchange_rate: cambio.rate, confirmed_at: confirmedAt,
     }).eq("id", item.id);
     if (saveError) return false;
     set((current) => sortMovements(current.map((entry) => (entry.id === item.id ? {
       ...entry, description: input.description, amount: input.amount, category: input.category, type: input.type, date: input.date, paid: input.paid,
-      currency: usd ? "USD" : "ARS", original: usd ? input.original ?? null : null, rate: usd ? input.rate ?? null : null, confirmedAt,
+      currency: moneda, ...cambio, confirmedAt,
     } : entry))));
     return true;
   };
@@ -143,9 +144,11 @@ export function useMovements(userId: string) {
   // Lo que se edita en el detalle: categoría y nota.
   const saveDetail = async (item: Movement, input: { category: string; note: string | null }) => {
     if (!supabase) return false;
-    const { error: saveError } = await supabase.from("movements").update({ category: input.category, note: input.note }).eq("id", item.id);
+    // Si eligió otra categoría, ya dijo para qué fue: el repaso no se lo pregunta y sirve para ordenar el próximo.
+    const cambio = input.category !== item.category;
+    const { error: saveError } = await supabase.from("movements").update({ category: input.category, note: input.note, ...(cambio ? { reviewed_at: new Date().toISOString() } : {}) }).eq("id", item.id);
     if (saveError) { toast("No se pudo guardar. Revisá tu conexión."); return false; }
-    patch(item, input);
+    patch(item, { ...input, revisado: item.revisado || cambio });
     return true;
   };
 

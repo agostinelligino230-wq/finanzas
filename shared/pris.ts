@@ -2,7 +2,7 @@
 // Es un prisma de vidrio negro, con colores adentro y cara. No le entra ni le sale luz: el del logo y el de Inicio llevan el $.
 import { diaDeCobro, type Cobro } from "./cobro";
 import { shiftMonth } from "./format";
-import type { Movement } from "./movimientos";
+import { esAhorro, type Movement } from "./movimientos";
 
 export type Gesto = "tranquilo" | "contento" | "atento" | "piensa" | "duerme";
 export type Entrada = "plata" | "cobro"; // plata: entró algo. cobro: entró el sueldo.
@@ -132,7 +132,7 @@ export const suenos = PASOS_TE.map(zetas);
 // vistos: los que ya festejó en este aparato. null: es la primera vez, así que los anota sin festejar.
 type Ingreso = Pick<Movement, "id" | "type" | "amount" | "category" | "description" | "date" | "trust">;
 export function plataNueva<T extends Ingreso>(movimientos: T[], vistos: string[] | null, desde: string, hoy: string) {
-  const recientes = movimientos.filter((item) => item.type === "ingreso" && item.date >= desde && item.date <= hoy);
+  const recientes = movimientos.filter((item) => item.type === "ingreso" && !esAhorro(item) && item.date >= desde && item.date <= hoy);
   return { ids: recientes.map((item) => item.id), nuevos: vistos === null ? [] : recientes.filter((item) => !vistos.includes(item.id)) };
 }
 

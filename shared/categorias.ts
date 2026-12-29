@@ -44,5 +44,6 @@ export type CategoryRow = { id: string; name: string; kind: MovementType; icon: 
 export const categoryFromRow = (row: CategoryRow, validIcon: (name: string) => boolean): Category => ({ id: "c:" + row.id, name: row.name, kind: row.kind, icon: validIcon(row.icon) ? row.icon : "Tag", color: row.color, custom: true });
 
 export function findCategory(list: Category[], kind: MovementType, id: string): Category {
-  return list.find((item) => item.kind === kind && item.id === id) ?? { id, name: id ? id.charAt(0).toUpperCase() + id.slice(1) : "Otros", kind, icon: "Tag", color: "#607D8B", custom: false };
+  // El ahorro es uno solo, se separe o se vuelva a usar.
+  return list.find((item) => item.id === id && (item.kind === kind || id === "ahorro")) ?? { id, name: id ? id.charAt(0).toUpperCase() + id.slice(1) : "Otros", kind, icon: "Tag", color: "#607D8B", custom: false };
 }

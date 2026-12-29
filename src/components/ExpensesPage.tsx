@@ -5,7 +5,7 @@ import { useAuth } from "./AuthGate";
 import AddMovementSheet from "./AddMovementSheet";
 import { ErrorBox, Numero, Sheet } from "./ui";
 import { findCategory, useCategories } from "../lib/categories";
-import { dayLabel, monthLabel, money, shiftMonth, timeLabel, todayISO, usd } from "../lib/format";
+import { dayLabel, daysAgoISO, monthLabel, money, shiftMonth, timeLabel, todayISO, usd } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
 import { compararConElAnterior } from "../../shared/comparar";
 import { repartir } from "../../shared/prisma";
@@ -15,7 +15,7 @@ import { cardMonthSummary, useCards, type CreditCard } from "../lib/cards";
 import StatementSources from "./StatementSources";
 import { countedFixedRows, useFixed, type FixedRowView } from "../lib/fixed";
 import { PaySheet, ProviderIcon } from "./sheets";
-import { hasDetail, notaDelPago, useMovements, type MovementType } from "../lib/movements";
+import { esAhorro, hasDetail, notaDelPago, textoDelCambio, totalesDe, useMovements, type MovementType } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { useAvisoDePlata } from "../lib/plata";
 import { Origin, ReviewCard } from "./ReviewCard";
@@ -26,6 +26,8 @@ import MesAMes from "./MesAMes";
 import CargaSola from "./CargaSola";
 import PreguntaEnInicio from "./PreguntaEnInicio";
 import CategoriasDelMes from "./CategoriasDelMes";
+import CotizacionSheet from "./CotizacionSheet";
+import SepararSheet from "./SepararSheet";
 import Seccion, { TituloSeccion, VerMas } from "./Seccion";
 import { MetaEnInicio, PrisEnInicio } from "./AssistantCard";
 import { PrismaInicio } from "./PrismaInicio";
@@ -34,7 +36,9 @@ import { analizar, publicarAnalisis, useInflacion, useLimites } from "../lib/asi
 import { useCuentas } from "../lib/cuentas";
 import { useMetas } from "../lib/metas";
 import { preguntasDe, type Respuesta } from "../../shared/preguntas";
-import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../shared/saldos";
+import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../shared/cambio";
+import { porOrdenar, textoEnInicio } from "../../shared/repaso";
+import { cuentasParaSeparar, loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../shared/saldos";
 
 const PENDIENTES = 4; // Cuántos pagos se ven antes de «Ver todos».
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
@@ -52,17 +56,19 @@ export default function ExpensesPage() {
   const [tab, setTab] = useState<MovementType>("gasto");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<MovementType | null>(null);
+  const [separando, setSeparando] = useState(false);
+  const [cotizacion, setCotizacion] = useState(false);
   const fixed = useFixed(user.id, month);
   const [paying, setPaying] = useState<{ kind: "fijo"; row: FixedRowView } | { kind: "tarjeta"; card: CreditCard; amount: number } | null>(null);
 
   const monthItems = useMemo(() => movements.filter((item) => inCycle(item.date, month, cobro)), [movements, month, cobro]);
-  const income = monthItems.filter((item) => item.type === "ingreso").reduce((sum, item) => sum + item.amount, 0);
-  const expense = monthItems.filter((item) => item.type === "gasto").reduce((sum, item) => sum + item.amount, 0);
+  // Lo que se separa para ahorrar va aparte: no es un gasto y tampoco está en lo que queda.
+  const { income, expense, savings, available: segunMovimientos } = totalesDe(monthItems);
   // Este mes, lo que queda sale de los saldos de las cuentas, si los puso. Los meses que ya cerraron, de sus movimientos.
   const enCurso = month === currentCycle(cobro);
   const saldos = useCuentas(user.id, all, cobro);
   const plata = enCurso ? saldos.plata : null;
-  const available = loQueQueda(plata, income - expense);
+  const available = loQueQueda(plata, segunMovimientos);
   const cambio = useMemo(() => compararConElAnterior(movements, month, cobro), [movements, month, cobro]);
   const sinDatos = (!loaded && all.length === 0) || !saldos.listas; // La primera carga: nunca $ 0 antes de saberlo.
   const fase = useFase();
@@ -94,12 +100,12 @@ export default function ExpensesPage() {
   };
   // Lo que falta pagar de Naranja X que ya se descontó, compra por compra. Con saldos, todavía no salió de ninguna cuenta.
   const yaDescontado = plata?.real ? 0 : pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
-  const dollarIncome = monthItems.filter((item) => item.type === "ingreso" && item.currency === "USD");
-  const dollarTotal = dollarIncome.reduce((sum, item) => sum + (item.original ?? 0), 0);
-  const dollarPesos = dollarIncome.reduce((sum, item) => sum + item.amount, 0);
+  const enOtraMoneda = textoEnOtraMoneda(ingresosEnOtraMoneda(monthItems));
+  const repaso = useMemo(() => (loaded && enCurso ? porOrdenar(all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [loaded, enCurso, all, cobro]);
+  const usa = useMemo(() => cuentasParaSeparar(all, saldos.cuentas, daysAgoISO(60)), [all, saldos.cuentas]);
   const pending = monthItems.filter((item) => item.type === "gasto" && !item.paid).reduce((sum, item) => sum + item.amount, 0);
 
-  const tabItems = monthItems.filter((item) => item.type === tab);
+  const tabItems = monthItems.filter((item) => item.type === tab && !esAhorro(item));
   const tabTotal = tabItems.reduce((sum, item) => sum + item.amount, 0);
   const groups = useMemo(() => {
     const map = new Map<string, typeof tabItems>();
@@ -112,13 +118,15 @@ export default function ExpensesPage() {
       .sort((a, b) => b.total - a.total);
   }, [tabItems, categories, tab]);
 
-  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
+  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos. Lo ahorrado tiene su propia cinta.
   const partes = useMemo(() => {
     if (sinDatos) return null;
     const map = new Map<string, number>();
-    monthItems.forEach((item) => { if (item.type === "gasto") map.set(item.category, (map.get(item.category) ?? 0) + item.amount); });
-    return repartir([...map.entries()].map(([id, total]) => ({ id, nombre: findCategory(categories, "gasto", id).name, total })), expense + Math.max(0, available));
-  }, [sinDatos, monthItems, categories, expense, available]);
+    monthItems.forEach((item) => { if (item.type === "gasto" && !esAhorro(item)) map.set(item.category, (map.get(item.category) ?? 0) + item.amount); });
+    const ahorrado = Math.max(0, savings);
+    if (ahorrado > 0) map.set("ahorro", ahorrado);
+    return repartir([...map.entries()].map(([id, total]) => ({ id, nombre: findCategory(categories, "gasto", id).name, total })), expense + ahorrado + Math.max(0, available));
+  }, [sinDatos, monthItems, categories, expense, savings, available]);
 
   const abierto = groups.find((group) => group.category.id === open);
   const nombreDelMes = (id: string) => monthLabel(id).replace(/ de \d+$/, "").toLowerCase();
@@ -149,19 +157,29 @@ export default function ExpensesPage() {
             : <p className="whitespace-nowrap font-semibold leading-[61px] tracking-[-0.035em]" style={{ fontSize: "min(58px, calc((100vw - 40px) / " + (money(available).length * 0.56).toFixed(2) + "))" }}><Numero value={fase === "entrando" ? 0 : available} style={{ color: enRojo ? "var(--expense)" : undefined }} /></p>}
           {!sinDatos && enCurso && <Link to="/saldos" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{nota.texto} <span className="font-semibold text-[var(--primary-text)]">{nota.enlace}</span></span></Link>}
           {pending > 0 && <p className="text-sm text-[var(--muted)]">Incluye {money(pending)} que todavía no pagaste</p>}
-          {dollarTotal > 0 && <p className="text-sm text-[var(--muted)]">Tus ingresos incluyen {usd(dollarTotal)} ≈ {money(dollarPesos)}</p>}
+          {enOtraMoneda && <button type="button" onClick={() => setCotizacion(true)} className="toca flex min-h-11 items-center text-left text-sm text-[var(--muted)]"><span>{enOtraMoneda}. <span className="whitespace-nowrap font-semibold text-[var(--primary-text)]">Ver el cambio</span></span></button>}
 
           <div className="mt-4 grid grid-cols-2 gap-4">
             <Flujo titulo="Ingresos" color="var(--income)" monto={income} cambio={cambio.ingresos} contra={contra} cargando={sinDatos} />
             <Flujo titulo="Gastos" color="var(--primary-text)" monto={expense} cambio={cambio.gastos} contra={contra} cargando={sinDatos} />
           </div>
+          {!sinDatos && (enCurso || savings !== 0) && (
+            <div className="mt-4 flex items-center gap-3 border-y border-[var(--border)] py-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm text-[var(--muted)]">{savings < 0 ? "Usaste de tus ahorros" : "Ahorrado"}</h2>
+                {savings !== 0 && <p className="truncate text-lg font-semibold leading-6 tabular-nums"><Numero value={Math.abs(savings)} /></p>}
+                <p className="text-sm leading-[18px] text-[var(--muted)]">{savings > 0 ? "Aparte: no está en lo que te queda." : savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba."}</p>
+              </div>
+              {enCurso && <button type="button" onClick={() => setSeparando(true)} className="toca flex min-h-11 shrink-0 items-center rounded-xl bg-[var(--primary-soft)] px-4 font-semibold text-[var(--primary-text)]">Separar</button>}
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {(["ingreso", "gasto"] as const).map((tipo) => (
               <button key={tipo} type="button" onClick={() => setAdding(tipo)} aria-label={tipo === "ingreso" ? "Cargar un ingreso" : "Cargar un gasto"} className="toca flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl font-semibold" style={tipo === "ingreso" ? { background: "var(--accent)", color: "var(--accent-text)" } : { background: "var(--primary)", color: "#fff" }}><Plus size={20} strokeWidth={2.4} />{tipo === "ingreso" ? "Ingreso" : "Gasto"}</button>
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 space-y-3 empty:hidden"><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /><CargaSola userId={user.id} /></div>
+          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><PreguntaEnInicio preguntas={preguntas} onResponder={responder} />{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id} /></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">
@@ -213,7 +231,7 @@ export default function ExpensesPage() {
                 {item.type === "gasto" && <button type="button" onClick={() => togglePaid(item)} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center" aria-label={item.paid ? "Marcar como pendiente" : "Marcar como pagado"}><span className={"flex h-7 w-7 items-center justify-center rounded-full border-2 " + (item.paid ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]" : "border-[var(--border)] text-transparent")}><Check size={15} strokeWidth={3} /></span></button>}
                 <button type="button" onClick={() => { setOpen(null); setDetail(item.id); }} className="min-w-0 flex-1 text-left">
                   <span className={"block truncate text-sm font-medium " + (item.type === "gasto" && !item.paid ? "text-[var(--muted)]" : "")}>{hasDetail(item, abierto.category.name) ? item.description : abierto.category.name}{item.type === "gasto" && !item.paid && " · pendiente"}</span>
-                  <span className="block text-xs text-[var(--muted)]">{dayLabel(item.date)} · {timeLabel(item.createdAt)}{item.place.name && " · " + item.place.name}{item.currency === "USD" && item.original !== null && <> · {usd(item.original)} a {money(item.rate ?? 0)}</>}<Origin item={item} />{notaDelPago(item) && " · " + notaDelPago(item)}</span>
+                  <span className="block text-xs text-[var(--muted)]">{dayLabel(item.date)} · {timeLabel(item.createdAt)}{item.place.name && " · " + item.place.name}{textoDelCambio(item) && " · " + textoDelCambio(item)}<Origin item={item} />{notaDelPago(item) && " · " + notaDelPago(item)}</span>
                 </button>
                 <span className="shrink-0 text-sm font-semibold tabular-nums">{money(item.amount)}</span>
                 <button type="button" onClick={() => { if (window.confirm("¿Eliminar este movimiento?")) remove(item); }} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--expense-soft)] hover:text-[var(--expense)]" aria-label="Eliminar"><Trash2 size={16} /></button>
@@ -227,7 +245,9 @@ export default function ExpensesPage() {
       {paying?.kind === "tarjeta" && <PaySheet provider={paying.card.provider} title={"tarjeta " + paying.card.name} detail={"Resumen de " + monthLabel(month).toLowerCase()} month={month} suggested={paying.amount} onConfirm={async (amount, addToExpenses) => { const ok = await cardsData.payCard(paying.card, month, amount, addToExpenses); if (ok) reload(); return ok; }} onClose={() => setPaying(null)} />}
       {openItem && <MovementDetail key={openItem.id + openItem.type} item={openItem} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
       {fase === "lista" && <LocationPrompt userId={user.id} movements={movements} onSave={setPlace} />}
-      <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} categories={categories} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
+      {separando && <SepararSheet movements={all} cuentas={saldos.cuentas} onSave={add} onClose={() => setSeparando(false)} />}
+      {cotizacion && <CotizacionSheet items={monthItems} onCorregir={data.responder} onClose={() => setCotizacion(false)} />}
+      <AddMovementSheet open={adding !== null} initialKind={adding ?? "gasto"} usa={usa} categories={categories} onAddCategory={addCategory} onSave={add} onClose={() => setAdding(null)} />
     </div>
   );
 }

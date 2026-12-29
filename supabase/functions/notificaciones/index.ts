@@ -2,13 +2,13 @@
 // GET  → lista de apps bancarias que el celular deja pasar ({version, paquetes}); así sumar una entidad no pide otra versión de la app.
 // POST (X-Device-Token) → {avisos:[{clave, publicado, paquete, titulo, texto, textoLargo?}], escuchando?}
 //   → {resultados:[{clave, estado}]}. Cada aviso entra por la misma puerta que los mails (ingest_movement).
-// POST (X-Cron-Secret) → lo llama el programador diario: avisa los gastos fijos que vencen según el aviso elegido.
+// POST (X-Cron-Secret) → lo llama el programador: a la mañana avisa los gastos fijos que vencen; con {tarea:"repaso"}, a las 22, lo de hoy que quedó sin categoría.
 // 401 = token inválido o revocado (la app pide volver a vincular) · 413 = más de 50 avisos · 429 = más de 120 por minuto.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { entidadDePaquete, PAQUETES } from "../_shared/lectores/entidades.ts";
 import { cotizacionPorDia, procesarAviso } from "../_shared/lectores/procesar.ts";
 import { enviarPush } from "../_shared/avisos.ts";
-import { cobroFromRow, dueDateIn, shiftMonth } from "../_shared/motor.js";
+import { avisoDelRepaso, cardFromRow, cobroFromRow, conDestino, dueDateIn, fromRow, loadAllRows, ordenarPagos, porOrdenar, shiftMonth, statementFromRow } from "../_shared/motor.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -36,7 +36,8 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
     if (req.headers.has("X-Cron-Secret")) {
       if (!CRON_SECRET || req.headers.get("X-Cron-Secret") !== CRON_SECRET) return json({ error: "No autorizado" }, 401);
-      return json(await avisarVencimientos());
+      const { tarea } = (await req.json().catch(() => null) ?? {}) as { tarea?: unknown };
+      return json(tarea === "repaso" ? await avisarRepaso() : await avisarVencimientos());
     }
 
     const device = await deviceOf(req.headers.get("X-Device-Token") ?? "");
@@ -72,8 +73,10 @@ Deno.serve(async (req) => {
 
 type Fijo = { id: string; user_id: string; name: string; due_day: number; reminder_days: number; start_month: string | null; end_month: string | null };
 
+const hoyAca = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 async function avisarVencimientos() {
-  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const hoy = hoyAca();
   const mes = hoy.slice(0, 7);
   // Con día de cobro, el mes de la persona no es el de calendario; y un vencimiento del 1 o el 2 se avisa a fin del mes anterior.
   const candidatos = [mes, shiftMonth(mes, 1), shiftMonth(mes, -1)];
@@ -96,6 +99,41 @@ async function avisarVencimientos() {
     enviados++;
   }
   return { enviados };
+}
+
+// ---------- El repaso del día ----------
+
+const SIN_CATEGORIA = ["transferencias", "otro"];
+
+// A quien le quedó algo de hoy sin categoría, un solo aviso que abre el repaso. Las cuentas son las de la app (shared/repaso.ts): si ahí no hay nada, no se avisa.
+async function avisarRepaso() {
+  const hoy = hoyAca();
+  const { data: recientes, error } = await loadAllRows((from: number, to: number) => admin.from("movements").select("user_id").in("category", SIN_CATEGORIA).is("reviewed_at", null).eq("excluded", false).gte("created_at", new Date(Date.now() - 86400000).toISOString()).order("id").range(from, to));
+  if (error) throw error;
+  const personas = [...new Set((recientes as { user_id: string }[]).map((row) => row.user_id))];
+  let enviados = 0;
+  for (const userId of personas) {
+    // Lo de una persona no frena a las demás.
+    try {
+      const { data: ajustes, error: ajustesError } = await admin.from("user_settings").select("pay_day, pay_last_business_day, daily_review").eq("user_id", userId).maybeSingle();
+      if (ajustesError) throw ajustesError;
+      if (ajustes?.daily_review === false) continue;
+      const [movimientos, plasticos, resumenes] = await Promise.all([
+        loadAllRows((from: number, to: number) => admin.from("movements").select("*").eq("user_id", userId).gte("movement_date", shiftMonth(hoy.slice(0, 7), -2) + "-01").order("id").range(from, to)),
+        admin.from("credit_cards").select("*").eq("user_id", userId), admin.from("card_statements").select("*").eq("user_id", userId).gte("month", shiftMonth(hoy.slice(0, 7), -2)),
+      ]);
+      const falla = movimientos.error ?? plasticos.error ?? resumenes.error;
+      if (falla) throw falla;
+      const movements = conDestino(ordenarPagos((movimientos.data as never[]).map(fromRow), ((plasticos.data ?? []) as never[]).map(cardFromRow), ((resumenes.data ?? []) as never[]).map(statementFromRow)));
+      const aviso = avisoDelRepaso(porOrdenar(movements, hoy, ajustes ? cobroFromRow(ajustes) : null));
+      if (!aviso) continue;
+      await enviarPush(admin, userId, aviso, "/repaso");
+      enviados++;
+    } catch (error) {
+      console.error("repaso", error instanceof Error ? error.message : error);
+    }
+  }
+  return { personas: personas.length, enviados };
 }
 
 // El token viaja en claro (HTTPS) y en la base está solo su sha256.

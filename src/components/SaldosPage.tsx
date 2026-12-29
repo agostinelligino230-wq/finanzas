@@ -1,34 +1,33 @@
 import { useState } from "react";
-import { ChevronRight, Plus, Search, Wallet } from "lucide-react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import { Card, ErrorBox, Hero, Numero, Sheet, Tabs, sheetField as field, sheetLabel as label } from "./ui";
-import { ProviderIcon } from "./sheets";
+import SepararSheet, { LogoDeCuenta as Logo } from "./SepararSheet";
 import { useCuentas } from "../lib/cuentas";
+import { cambioSugerido } from "../../shared/cambio";
 import { daysAgoISO, money, parseAmount, todayISO } from "../lib/format";
 import { useMovements, type Movement } from "../lib/movements";
-import { findProvider, PROVIDERS } from "../lib/providers";
-import type { Currency } from "../../shared/movimientos";
-import { claveDeCuenta, cuentasQueFaltan, detalleDeSaldos, EFECTIVO, leerSaldo, montoEn, montoParaEditar, nombreDeCuenta, saldoDe, textoDeDiferencia, type Cuenta } from "../../shared/saldos";
+import { PROVIDERS } from "../lib/providers";
+import { cambioDelIngreso, cambioDeSeparado, claveDeCuenta, cuentasQueFaltan, detalleDeSaldos, EFECTIVO, leerSaldo, montoEn, montoParaEditar, nombreDeCuenta, saldoDe, separadoEn, separados, textoDeDiferencia, type Cuenta, type MonedaDeCuenta } from "../../shared/saldos";
 
-type Elegida = { provider: string; currency: Currency };
+type Elegida = { provider: string; currency: MonedaDeCuenta };
 const VENTANA = 60; // Se ofrecen primero las cuentas que mandaron algún movimiento en estos días.
 
-function Logo({ id, size = 42 }: { id: string; size?: number }) {
-  const provider = findProvider(id);
-  return provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={size} />
-    : <span className="flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface-2)] text-[var(--income)]" style={{ width: size, height: size }}><Wallet size={Math.round(size * 0.5)} /></span>;
-}
+// Cuánto hay separado para ahorrar en una cuenta: lo de antes de que quedara anotado como movimiento y lo nuevo.
+const separadoDe = (cuenta: Cuenta | null, elegida: Elegida, movements: Movement[]) => Math.max(0, (cuenta?.apartado ?? 0) + separadoEn(elegida.provider, elegida.currency, movements));
 
 // Cuánto hay en cada cuenta. Se pone una vez y se mueve solo con cada aviso; si no coincide, se corrige acá.
 export default function SaldosPage() {
   const { user, cobro } = useAuth();
-  const { all, loaded, error: loadError, reload } = useMovements(user.id);
+  const { all, loaded, error: loadError, reload, add } = useMovements(user.id);
   const saldos = useCuentas(user.id, all, cobro);
   const [editando, setEditando] = useState<Elegida | null>(null);
   const [eligiendo, setEligiendo] = useState(false);
+  const [separando, setSeparando] = useState<"separar" | "volver" | null>(null);
   const { cuentas, plata, dolar, cobraEn } = saldos;
   const faltan = cuentasQueFaltan(cuentas, all, daysAgoISO(VENTANA));
   const listo = loaded && saldos.listas;
+  const guardados = separados(all);
   const elegir = (provider: string) => { setEligiendo(false); setEditando({ provider, currency: "ARS" }); };
 
   return (
@@ -37,7 +36,7 @@ export default function SaldosPage() {
       <Hero>
         {plata ? (
           <>
-            <p className="text-sm opacity-80">{plata.real ? "Te queda para gastar" : "Apartado como reserva"}</p>
+            <p className="text-sm opacity-80">{plata.real ? "Te queda para gastar" : "Separado para ahorrar"}</p>
             <p className="mt-1 text-4xl font-bold tracking-tight">{listo ? <Numero value={plata.real ? plata.libre : plata.apartado} /> : "…"}</p>
             {listo && <p className="mt-2 text-sm opacity-80">{detalleDeSaldos(plata)}</p>}
           </>
@@ -52,11 +51,11 @@ export default function SaldosPage() {
       {plata && (
         <Card className="!py-1">
           <ul className="divide-y divide-[var(--border)]">
-            {plata.cuentas.map(({ cuenta, saldo, pesos }) => (
+            {plata.cuentas.map(({ cuenta, saldo, apartado, pesos }) => (
               <li key={claveDeCuenta(cuenta)}>
                 <button type="button" onClick={() => setEditando(cuenta)} aria-label={"Corregir el saldo de " + nombreDeCuenta(cuenta.provider)} className="flex min-h-[68px] w-full items-center gap-3 py-2 text-left">
                   <Logo id={cuenta.provider} />
-                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{nombreDeCuenta(cuenta.provider)}</span>{cuenta.apartado > 0 && <span className="block text-sm text-[var(--muted)]">Apartaste {montoEn(cuenta.apartado, cuenta.currency)}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{nombreDeCuenta(cuenta.provider)}</span>{apartado > 0 && <span className="block text-sm text-[var(--muted)]">Separaste {montoEn(apartado, cuenta.currency)}</span>}</span>
                   <span className="shrink-0 text-right"><span className="block font-semibold tabular-nums">{listo ? montoEn(saldo, cuenta.currency) : "…"}</span>{cuenta.currency === "USD" && <span className="block text-sm tabular-nums text-[var(--muted)]">{pesos !== null ? "≈ " + money(pesos) : "sin cotización"}</span>}</span>
                   <ChevronRight size={18} className="shrink-0 text-[var(--muted)]" />
                 </button>
@@ -65,6 +64,18 @@ export default function SaldosPage() {
           </ul>
         </Card>
       )}
+
+      <Card>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Ahorrado</span><span className="block text-sm text-[var(--muted)]">{guardados.length > 0 ? "No figura como plata para gastar." : "Lo que separás no figura como plata para gastar."}</span></span>
+          <button type="button" onClick={() => setSeparando("separar")} className="toca flex min-h-11 shrink-0 items-center rounded-xl bg-[var(--primary-soft)] px-4 text-sm font-semibold text-[var(--primary-text)]">Separar</button>
+        </div>
+        {guardados.length > 0 && (
+          <ul className="mt-2 divide-y divide-[var(--border)] border-t border-[var(--border)]">
+            {guardados.map((entry) => <li key={entry.provider + entry.currency}><button type="button" onClick={() => setSeparando("volver")} aria-label={"Volver a usar lo separado en " + nombreDeCuenta(entry.provider)} className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"><Logo id={entry.provider} size={36} /><span className="min-w-0 flex-1 truncate font-medium">{nombreDeCuenta(entry.provider)}</span><span className="shrink-0 font-semibold tabular-nums">{montoEn(entry.monto, entry.currency)}</span><ChevronRight size={18} className="shrink-0 text-[var(--muted)]" /></button></li>)}
+          </ul>
+        )}
+      </Card>
 
       {faltan.length > 0 && (
         <Card>
@@ -93,9 +104,18 @@ export default function SaldosPage() {
         </Card>
       )}
 
+      {separando && <SepararSheet movements={all} cuentas={cuentas} volver={separando === "volver"} onSave={add} onClose={() => setSeparando(null)} />}
       {eligiendo && <Elegir onElegir={elegir} onClose={() => setEligiendo(false)} />}
       {editando && <Editar key={claveDeCuenta(editando)} elegida={editando} cuentas={cuentas} movements={all} dolar={dolar}
-        onGuardar={async (cuenta, saldo, apartado) => { const ok = await saldos.guardar(cuenta, saldo, apartado); if (ok) reload(); return ok; }} onQuitar={saldos.quitar} onClose={() => setEditando(null)} />}
+        onGuardar={async (cuenta, saldo, apartado) => {
+          const previa = cuentas.find((entry) => claveDeCuenta(entry) === claveDeCuenta(cuenta)) ?? null;
+          const rate = cuenta.currency === "USD" ? cambioDelIngreso(all, "USD", cuenta.provider) ?? cambioDelIngreso(all, "USD") ?? dolar ?? (await cambioSugerido("USD"))?.compra ?? null : null;
+          const separado = cambioDeSeparado(cuenta, separadoDe(previa, cuenta, all), apartado, rate, todayISO());
+          if (separado && cuenta.currency === "USD" && rate === null) return false;
+          const ok = (await saldos.guardar(cuenta, saldo)) && (!separado || (await add(separado)));
+          if (ok) reload();
+          return ok;
+        }} onQuitar={saldos.quitar} onClose={() => setEditando(null)} />}
     </div>
   );
 }
@@ -116,18 +136,18 @@ function Elegir({ onElegir, onClose }: { onElegir: (provider: string) => void; o
 }
 
 function Editar({ elegida, cuentas, movements, dolar, onGuardar, onQuitar, onClose }: { elegida: Elegida; cuentas: Cuenta[]; movements: Movement[]; dolar: number | null; onGuardar: (cuenta: Elegida, saldo: number, apartado: number) => Promise<boolean>; onQuitar: (cuenta: Cuenta) => Promise<boolean>; onClose: () => void }) {
-  const [currency, setCurrency] = useState<Currency>(elegida.currency);
+  const [currency, setCurrency] = useState<MonedaDeCuenta>(elegida.currency);
   const cuenta = cuentas.find((entry) => claveDeCuenta(entry) === claveDeCuenta({ provider: elegida.provider, currency })) ?? null;
   const eraDeAntes = cuentas.some((entry) => claveDeCuenta(entry) === claveDeCuenta(elegida));
   const today = todayISO();
   const actual = (entry: Cuenta | null) => (entry ? montoParaEditar(saldoDe(entry, movements, today)) || "0" : "");
   const [saldo, setSaldo] = useState(actual(cuenta));
-  const [apartado, setApartado] = useState(montoParaEditar(cuenta?.apartado ?? 0));
+  const [apartado, setApartado] = useState(montoParaEditar(separadoDe(cuenta, { provider: elegida.provider, currency }, movements)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cambiarMoneda = (value: Currency) => {
+  const cambiarMoneda = (value: MonedaDeCuenta) => {
     const otra = cuentas.find((entry) => claveDeCuenta(entry) === claveDeCuenta({ provider: elegida.provider, currency: value })) ?? null;
-    setCurrency(value); setSaldo(actual(otra)); setApartado(montoParaEditar(otra?.apartado ?? 0)); setError("");
+    setCurrency(value); setSaldo(actual(otra)); setApartado(montoParaEditar(separadoDe(otra, { provider: elegida.provider, currency: value }, movements))); setError("");
   };
 
   const { hay, aparta, error: falta } = leerSaldo(saldo, apartado, parseAmount);
@@ -150,7 +170,7 @@ function Editar({ elegida, cuentas, movements, dolar, onGuardar, onQuitar, onClo
       {!eraDeAntes && <Tabs suave value={currency} onChange={cambiarMoneda} options={[{ value: "ARS", label: "Pesos" }, { value: "USD", label: "Dólares" }]} />}
       {monto(saldo, setSaldo, "Cuánto hay ahora", !cuenta)}
       {diferencia && <p className="mt-2 text-sm text-[var(--muted)]">{diferencia}</p>}
-      {monto(apartado, setApartado, "Cuánto apartás de reserva (opcional)")}
+      {monto(apartado, setApartado, "Cuánto de eso es ahorro (opcional)")}
       <p className="mt-2 text-sm text-[var(--muted)]">Sigue en tu cuenta, pero no figura como plata para gastar.{currency === "USD" && dolar !== null && aparta > 0 && " Son unos " + money(aparta * dolar) + " de hoy."}</p>
       {error && <p role="alert" className="mt-4 text-sm text-[var(--expense)]">{error}</p>}
       <button type="button" disabled={busy} onClick={guardar} className="toca mt-5 w-full rounded-2xl bg-[var(--accent)] py-3.5 text-base font-bold text-[var(--accent-text)] disabled:opacity-60">{busy ? "Guardando…" : "Guardar"}</button>

@@ -9,7 +9,7 @@ import { dudasDePago, NINGUNO, pendientesConPago, type OpcionDePago } from "./un
 import type { CardStatement, CreditCard } from "./tarjetas";
 
 // Las columnas de «movements» que cambia una respuesta.
-export type CambioDeMovimiento = { id: string; values: Partial<{ paid_via: string | null; account: string; movement_type: Movement["type"]; category: string; description: string; movement_date: string; excluded: boolean }> };
+export type CambioDeMovimiento = { id: string; values: Partial<{ paid_via: string | null; account: string; movement_type: Movement["type"]; category: string; description: string; movement_date: string; excluded: boolean; amount: number; exchange_rate: number; confirmed_at: string; reviewed_at: string | null }> };
 export type Respuesta = {
   cambios: CambioDeMovimiento[];
   cobraEn?: string; // Desde ahora, lo que se pasa desde esa cuenta es el sueldo («pay_account»).
@@ -103,4 +103,5 @@ export const descripcionDelSueldo = (source: string | null) => "Sueldo (" + nomb
 export const conCambio = (item: Movement, { values }: CambioDeMovimiento): Movement => ({
   ...item, pagoCon: values.paid_via === undefined ? item.pagoCon : values.paid_via, cuenta: values.account ?? item.cuenta, type: values.movement_type ?? item.type, category: values.category ?? item.category,
   description: values.description ?? item.description, date: values.movement_date ?? item.date, excluded: values.excluded ?? item.excluded,
+  amount: values.amount ?? item.amount, rate: values.exchange_rate ?? item.rate, confirmedAt: values.confirmed_at ?? item.confirmedAt, revisado: values.reviewed_at === undefined ? item.revisado : values.reviewed_at !== null,
 });

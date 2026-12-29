@@ -6,7 +6,7 @@ import { money, monthLabel, shiftMonth, shortMonth } from "../lib/format";
 import { inCycle, type Cobro } from "../../shared/cobro";
 import { sinMesesVacios } from "../../shared/comparar";
 import { marcas, textoMarca } from "../../shared/escala";
-import type { Movement } from "../lib/movements";
+import { totalesDe, type Movement } from "../lib/movements";
 
 const MESES = 6;
 const ALTO = 168;
@@ -18,9 +18,8 @@ export default function MesAMes({ movements, month, cobro }: { movements: Moveme
   const [elegido, setElegido] = useState<string | null>(null);
   const data = useMemo(() => sinMesesVacios(Array.from({ length: MESES }, (_, index) => {
     const id = shiftMonth(month, index - MESES + 1);
-    const items = movements.filter((item) => inCycle(item.date, id, cobro));
-    const suma = (type: Movement["type"]) => items.filter((item) => item.type === type).reduce((sum, item) => sum + item.amount, 0);
-    return { id, entro: suma("ingreso"), salio: suma("gasto") };
+    const { income, expense, available } = totalesDe(movements.filter((item) => inCycle(item.date, id, cobro)));
+    return { id, entro: income, salio: expense, quedo: available }; // Lo que quedó ya viene sin lo ahorrado.
   }), (row) => row.entro + row.salio > 0), [movements, month, cobro]);
   const encontrado = data.findIndex((row) => row.id === elegido);
   const lugar = encontrado === -1 ? data.length - 1 : encontrado;
@@ -35,7 +34,7 @@ export default function MesAMes({ movements, month, cobro }: { movements: Moveme
     <Seccion className="min-w-0">
       <TituloSeccion title="Mes a mes"><span className="text-[var(--muted)]">{monthLabel(actual.id).replace(/ de \d+$/, "")}</span></TituloSeccion>
       <dl className="mt-3.5 grid grid-cols-3 gap-3" aria-live="polite">
-        {([["Ingresos", actual.entro, "var(--chart-income)"], ["Gastos", actual.salio, "var(--chart-expense)"], ["Te quedó", actual.entro - actual.salio, null]] as const).map(([titulo, monto, color]) => (
+        {([["Ingresos", actual.entro, "var(--chart-income)"], ["Gastos", actual.salio, "var(--chart-expense)"], ["Te quedó", actual.quedo, null]] as const).map(([titulo, monto, color]) => (
           <div key={titulo} className="min-w-0">
             <dt className="flex items-center gap-1.5 text-sm text-[var(--muted)]">{color && <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />}{titulo}</dt>
             <dd className={"truncate font-semibold tabular-nums " + (money(monto).length > 11 ? "max-[420px]:text-[13px]" : "")}><Numero value={monto} /></dd>

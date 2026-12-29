@@ -5,6 +5,7 @@ import { Redirect, router } from "expo-router";
 import { money, shiftMonth } from "../../../shared/format";
 import { currentCycle, inCycle } from "../../../shared/cobro";
 import { sinMesesVacios } from "../../../shared/comparar";
+import { totalesDe } from "../../../shared/movimientos";
 import { useAuth } from "../lib/auth";
 import { useMiCobro } from "../lib/cobro";
 import { useCategories } from "../lib/categories";
@@ -39,14 +40,12 @@ function Graficos({ userId }: { userId: string }) {
 
   const rows = useMemo<MonthRow[]>(() => sinMesesVacios(months.map((month) => {
     const items = movements.filter((item) => inCycle(item.date, month, cobro));
-    const income = items.filter((item) => item.type === "ingreso").reduce((sum, item) => sum + item.amount, 0);
-    const expense = items.filter((item) => item.type === "gasto").reduce((sum, item) => sum + item.amount, 0);
-    const saving = items.filter((item) => item.type === "gasto" && item.category === "ahorro").reduce((sum, item) => sum + item.amount, 0);
-    return { month, income, expense, saving, result: income - expense };
-  }), (row) => row.income + row.expense > 0), [months, movements, cobro]);
+    const { income, expense, savings, available } = totalesDe(items);
+    return { month, income, expense, saving: savings, result: available };
+  }), (row) => row.income + row.expense + row.saving > 0), [months, movements, cobro]);
 
   const current = rows.find((row) => row.month === selected) ?? rows[rows.length - 1];
-  const acumulado = movements.reduce((sum, item) => sum + (item.type === "ingreso" ? item.amount : -item.amount), 0);
+  const acumulado = totalesDe(movements).available;
   const repartos = useMemo(() => rows.map(({ month }) => {
     const gastos = new Map<string, number>();
     movements.filter((item) => item.type === "gasto" && inCycle(item.date, month, cobro)).forEach((item) => gastos.set(item.category, (gastos.get(item.category) ?? 0) + item.amount));
