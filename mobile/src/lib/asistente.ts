@@ -19,9 +19,9 @@ export * from "../../../shared/asistente";
 
 export type Mensaje = { rol: "persona" | "asistente"; texto: string };
 // ia: null mientras no se sabe, o si la base no tiene la migración 016 (entonces el chat no se ofrece).
-// avisos: que el servidor mande avisos del asistente. ingreso: lo que dijo que le entra por mes.
-type Ajustes = { limites: Limite[]; ia: boolean | null; avisos: boolean; ingreso: number | null };
-const ajustes = createStore<Ajustes>({ limites: [], ia: null, avisos: true, ingreso: null });
+// avisos: que el servidor mande avisos del asistente. ingreso: lo que dijo que le entra por mes. repaso: el aviso de las 22 (null: todavía no se sabe).
+type Ajustes = { limites: Limite[]; ia: boolean | null; avisos: boolean; ingreso: number | null; repaso: boolean | null };
+const ajustes = createStore<Ajustes>({ limites: [], ia: null, avisos: true, ingreso: null, repaso: null });
 const inflacionStore = createStore<Inflacion | null>(null);
 // La charla dura lo que dure la app abierta: no se guarda en ningún lado.
 const charlas = createStore<Mensaje[]>([]);
@@ -34,7 +34,7 @@ export function useAsistente(userId: string) {
   const { categories } = useCategories(userId);
   const fixed = useFixed(userId, currentCycle(cobro, today));
   const { cards, items, statements, payments, reload: reloadCards } = useCards(userId);
-  const { limites, ia, avisos, ingreso } = ajustes.useValue(userId);
+  const { limites, ia, avisos, ingreso, repaso } = ajustes.useValue(userId);
   const savings = useSavings(userId);
   const { metas, sinMeta } = useMemo(() => metasConMovimientos(savings.goals, movements.movements, cobro), [savings.goals, movements.movements, cobro]);
   const inflacion = inflacionStore.useValue("todos");
@@ -44,16 +44,18 @@ export function useAsistente(userId: string) {
 
   const loadAjustes = useCallback(async () => {
     if (!supabase) return;
-    const [limits, settings, income] = await Promise.all([
+    const [limits, settings, income, review] = await Promise.all([
       supabase.from("spending_limits").select("category, amount"),
       supabase.from("user_settings").select("assistant_ai, assistant_alerts").maybeSingle(),
       supabase.from("user_settings").select("monthly_income").maybeSingle(), // Aparte, por si falta la migración 018.
+      supabase.from("user_settings").select("daily_review").maybeSingle(), // Y esta, por si falta la 022.
     ]);
     ajustes.set(userId, (current) => ({
       limites: limits.error ? current.limites : ((limits.data ?? []) as LimiteRow[]).map(limiteFromRow),
       ia: settings.error ? current.ia : Boolean(settings.data?.assistant_ai),
       avisos: settings.error ? current.avisos : settings.data?.assistant_alerts !== false,
       ingreso: income.error ? current.ingreso : income.data?.monthly_income ? Number(income.data.monthly_income) : null,
+      repaso: review.error ? current.repaso : review.data?.daily_review !== false,
     }));
   }, [userId]);
 
@@ -81,9 +83,10 @@ export function useAsistente(userId: string) {
   };
 
   return {
-    analisis, cuentas, loaded: movements.loaded && cuentas.listas, error: movements.error || savings.error, refreshing, reload, ia, avisos, ingreso, sinMeta, metas: savings,
+    analisis, cuentas, loaded: movements.loaded && cuentas.listas, error: movements.error || savings.error, refreshing, reload, ia, avisos, ingreso, repaso, sinMeta, metas: savings,
     setIa: (value: boolean) => guardar({ assistant_ai: value }, { ia: value }),
     setAvisos: (value: boolean) => guardar({ assistant_alerts: value }, { avisos: value }),
+    prenderRepaso: (value: boolean) => guardar({ daily_review: value }, { repaso: value }),
     guardarIngreso: (value: number | null) => guardar({ monthly_income: value }, { ingreso: value }),
   };
 }

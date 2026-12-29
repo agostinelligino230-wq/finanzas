@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { Text } from "./Texto";
 import { router } from "expo-router";
-import { dayLabel, diaCorto, money, timeLabel, usd } from "../../../shared/format";
+import { dayLabel, diaCorto, money, timeLabel } from "../../../shared/format";
 import { findCategory, type Category } from "../../../shared/categorias";
 import { notaDelPago } from "../../../shared/compras-tarjeta";
 import { findPayee } from "../../../shared/destinatarios";
 import { findProvider } from "../../../shared/providers";
-import { hasDetail, noSuma, notaCorta, originLabel, type Movement } from "../../../shared/movimientos";
+import { esAhorro, hasDetail, noSuma, notaCorta, originLabel, signoDe, textoDelCambio, type Movement } from "../../../shared/movimientos";
 import { useAuth } from "../lib/auth";
 import { usePayees } from "../lib/payees";
 import { useColors } from "../lib/theme";
@@ -65,11 +65,11 @@ export function MovementRow({ item, categories, onTogglePaid, showDay }: { item:
         style={[styles.row, { flex: 1, minWidth: 0 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) ? " · " + notaCorta(item).toLowerCase() : ""}</T>
-          <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{item.currency === "USD" && item.original !== null ? " · " + usd(item.original) + " a " + money(item.rate ?? 0) : ""}</T>
+          <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{textoDelCambio(item) ? " · " + textoDelCambio(item) : ""}</T>
           {notaDelPago(item) ? <T variant="small" numberOfLines={2}>{notaDelPago(item)}</T> : null}
           <Origin item={item} />
         </View>
-        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
+        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
       </Pressable>
     </View>
   );
@@ -88,7 +88,7 @@ export function MovementLine({ item, categories }: { item: Movement; categories:
         <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{conDetalle ? item.description : category.name}</T>
         <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle && !noSuma(item) ? category.name : "", notaCorta(item)].filter(Boolean).join(" · ")}</T>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
+      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
     </Pressable>
   );
 }
@@ -118,8 +118,8 @@ export function ReviewList({ items, cerrada = false, onConfirm, onRemove }: { it
                   <Origin item={item} lines={2} />
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.type === "ingreso" ? colors.income : colors.text }}>{item.type === "ingreso" ? "+" : "−"}{money(item.amount)}</Text>
-                  {item.currency === "USD" && item.original !== null ? <T variant="small">{usd(item.original)}</T> : null}
+                  <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: item.type === "ingreso" ? colors.income : colors.text }}>{signoDe(item)}{money(item.amount)}</Text>
+                  {textoDelCambio(item) ? <T variant="small">{textoDelCambio(item)}</T> : null}
                 </View>
               </View>
               <View style={[styles.row, { gap: 8 }]}>

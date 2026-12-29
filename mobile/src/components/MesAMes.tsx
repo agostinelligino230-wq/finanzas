@@ -6,7 +6,7 @@ import { money, monthLabel, shiftMonth, shortMonth } from "../../../shared/forma
 import { inCycle, type Cobro } from "../../../shared/cobro";
 import { sinMesesVacios } from "../../../shared/comparar";
 import { marcas, textoMarca } from "../../../shared/escala";
-import type { Movement } from "../../../shared/movimientos";
+import { totalesDe, type Movement } from "../../../shared/movimientos";
 import { quieto } from "../lib/movimiento";
 import { useColors } from "../lib/theme";
 import { Crece } from "./Fondo";
@@ -25,9 +25,8 @@ export function MesAMes({ movements, month, cobro }: { movements: Movement[]; mo
   const [ancho, setAncho] = useState(0);
   const data = useMemo(() => sinMesesVacios(Array.from({ length: MESES }, (_, index) => {
     const id = shiftMonth(month, index - MESES + 1);
-    const items = movements.filter((item) => inCycle(item.date, id, cobro));
-    const suma = (type: Movement["type"]) => items.filter((item) => item.type === type).reduce((sum, item) => sum + item.amount, 0);
-    return { id, entro: suma("ingreso"), salio: suma("gasto") };
+    const { income, expense, available } = totalesDe(movements.filter((item) => inCycle(item.date, id, cobro)));
+    return { id, entro: income, salio: expense, quedo: available }; // Lo que quedó ya viene sin lo ahorrado.
   }), (row) => row.entro + row.salio > 0), [movements, month, cobro]);
   const encontrado = data.findIndex((row) => row.id === elegido);
   const lugar = encontrado === -1 ? data.length - 1 : encontrado;
@@ -44,7 +43,7 @@ export function MesAMes({ movements, month, cobro }: { movements: Movement[]; mo
     <Seccion style={{ gap: 14 }}>
       <TituloSeccion title="Mes a mes"><T style={{ fontSize: 16 }} color={colors.muted}>{monthLabel(actual.id).replace(/ de \d+$/, "")}</T></TituloSeccion>
       <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", gap: 12 }}>
-        {([["Ingresos", actual.entro, colors.chartIncome], ["Gastos", actual.salio, colors.chartExpense], ["Te quedó", actual.entro - actual.salio, null]] as const).map(([titulo, monto, color]) => (
+        {([["Ingresos", actual.entro, colors.chartIncome], ["Gastos", actual.salio, colors.chartExpense], ["Te quedó", actual.quedo, null]] as const).map(([titulo, monto, color]) => (
           <View key={titulo} style={{ flex: 1, minWidth: 0 }}>
             <View style={[styles.row, { gap: 6 }]}>
               {color ? <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color }} /> : null}

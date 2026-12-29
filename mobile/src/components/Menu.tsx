@@ -10,7 +10,8 @@ import { IconButton, T, styles } from "./ui";
 
 // Lo que no está en la barra de abajo. El orden es el mismo que en la web.
 const SECCIONES: { href: Href; icon: string; title: string }[] = [
-  { href: "/saldos", icon: "Wallet", title: "Saldos y reserva" },
+  { href: "/saldos", icon: "Wallet", title: "Saldos y ahorro" },
+  { href: "/cambiar", icon: "ArrowLeftRight", title: "Dónde conviene cambiar" },
   { href: "/ahorro", icon: "Target", title: "Metas" },
   { href: "/graficos", icon: "ChartColumn", title: "Gráficos" },
   { href: "/sugerencias", icon: "Percent", title: "Guía de presupuesto" },

@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, View, useWindowDimensions } from "react-native";
 import { Text } from "../../components/Texto";
 import { router } from "expo-router";
-import { monthLabel, money, shiftMonth, usd } from "../../../../shared/format";
+import { monthLabel, money, shiftMonth, todayISO } from "../../../../shared/format";
+import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../../../shared/cambio";
 import { currentCycle, cycleText } from "../../../../shared/cobro";
 import { findCategory } from "../../../../shared/categorias";
 import { compararConElAnterior } from "../../../../shared/comparar";
-import { monthTotals, type MovementType } from "../../../../shared/movimientos";
+import { esAhorro, monthTotals, type MovementType } from "../../../../shared/movimientos";
 import { repartir } from "../../../../shared/prisma";
+import { porOrdenar, textoEnInicio } from "../../../../shared/repaso";
 import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../../../shared/saldos";
 import { useAuth } from "../../lib/auth";
 import { useMiCobro } from "../../lib/cobro";
@@ -51,8 +53,7 @@ export default function Home() {
   const totals = useMemo(() => monthTotals(data.movements, month, cobro), [data.movements, month, cobro]);
   const cambio = useMemo(() => compararConElAnterior(data.movements, month, cobro), [data.movements, month, cobro]);
   const ultimos = useMemo(() => [...totals.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, ULTIMOS), [totals.items]);
-  const dollars = totals.items.filter((item) => item.type === "ingreso" && item.currency === "USD");
-  const dollarTotal = dollars.reduce((sum, item) => sum + (item.original ?? 0), 0);
+  const enOtraMoneda = useMemo(() => textoEnOtraMoneda(ingresosEnOtraMoneda(totals.items)), [totals.items]);
 
   // Sin datos todavía (cargando, o falló la primera carga): nunca $ 0 ni «no hay gastos».
   const known = data.loaded && saldos.listas;
@@ -61,15 +62,17 @@ export default function Home() {
   const plata = enCurso ? saldos.plata : null;
   const available = loQueQueda(plata, totals.available);
   const aviso = notaDeLoQueQueda(plata);
+  const repaso = useMemo(() => (known && enCurso ? porOrdenar(data.all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [known, enCurso, data.all, cobro]);
   const waiting = !known && !data.error;
   const agrupar = useMemo(() => (type: MovementType) => {
     const map = new Map<string, number>();
-    totals.items.filter((item) => item.type === type).forEach((item) => map.set(item.category, (map.get(item.category) ?? 0) + item.amount));
+    totals.items.filter((item) => item.type === type && !esAhorro(item)).forEach((item) => map.set(item.category, (map.get(item.category) ?? 0) + item.amount));
     return [...map.entries()].map(([id, total]) => ({ category: findCategory(categories, type, id), total })).sort((a, b) => b.total - a.total);
   }, [totals.items, categories]);
   const grupos = useMemo(() => agrupar(tab), [agrupar, tab]);
-  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos.
-  const partes = useMemo(() => (known ? repartir(agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), totals.expense + Math.max(0, available)) : null), [known, agrupar, totals.expense, available]);
+  // Lo que se dibuja en el prisma: siempre los gastos del mes, aunque abajo se estén mirando los ingresos. Lo ahorrado tiene su propia cinta.
+  const ahorrado = Math.max(0, totals.savings);
+  const partes = useMemo(() => (known ? repartir([...agrupar("gasto").map(({ category, total }) => ({ id: category.id, nombre: category.name, total })), ...(ahorrado > 0 ? [{ id: "ahorro", nombre: "Ahorro", total: ahorrado }] : [])], totals.expense + ahorrado + Math.max(0, available)) : null), [known, agrupar, totals.expense, ahorrado, available]);
   useEffect(() => { if (data.error && !data.loaded) despedirEntrada(); }, [data.error, data.loaded]);
   useAvisoDePlata(userId, data.movements, data.loaded, { cobro, ingreso });
 
@@ -107,13 +110,27 @@ export default function Home() {
           </Pressable>
         ) : null}
         {known && totals.pending > 0 ? nota("Incluye " + money(totals.pending) + " que todavía no pagaste") : null}
-        {dollarTotal > 0 ? nota("Tus ingresos incluyen " + usd(dollarTotal)) : null}
+        {enOtraMoneda ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/cotizacion", params: { mes: month } })} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{enOtraMoneda}. <Text style={{ fontWeight: "600", color: colors.primaryText }}>{"Ver\u00a0el\u00a0cambio"}</Text></T>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", gap: 16 }}>
         <Flujo titulo="Ingresos" color={colors.income} monto={known ? totals.income : null} cambio={cambio.ingresos} contra={contra} />
         <Flujo titulo="Gastos" color={colors.primaryText} monto={known ? totals.expense : null} cambio={cambio.gastos} contra={contra} />
       </View>
+      {known && (enCurso || totals.savings !== 0) ? (
+        <View style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {nota(totals.savings < 0 ? "Usaste de tus ahorros" : "Ahorrado")}
+            {totals.savings !== 0 ? <Numero value={Math.abs(totals.savings)} style={{ color: colors.text, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 }} /> : null}
+            {nota(totals.savings > 0 ? "Aparte: no está en lo que te queda." : totals.savings < 0 ? "Volvió a lo que te queda." : "Separá lo que guardás y deja de figurar arriba.")}
+          </View>
+          {enCurso ? <Button variant="soft" label="Separar" accessibilityLabel="Separar para ahorrar" onPress={() => router.push("/separar")} style={{ minHeight: 44 }} /> : null}
+        </View>
+      ) : null}
       <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
         <Cargar tipo="ingreso" />
         <Cargar tipo="gasto" />
@@ -121,6 +138,11 @@ export default function Home() {
 
       <ErrorBox message={data.error} onRetry={data.reload} />
       {enCurso ? <PreguntaEnInicio userId={userId} month={month} saldos={saldos} /> : null}
+      {repaso.lista.length > 0 ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push("/repaso")} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
+          <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{textoEnInicio(repaso.lista.length, repaso.deHoy)}</T><Text style={{ fontSize: 16, fontWeight: "600", color: colors.primaryText }}>Ordenar</Text>
+        </Pressable>
+      ) : null}
       <CargaSola userId={userId} />
       <UbicacionAlAbrir userId={userId} />
       {known && month === analisis.month ? <><PrisEnInicio analisis={analisis} /><MetaEnInicio analisis={analisis} /></> : null}

@@ -4,7 +4,7 @@ import { Text, TextInput } from "../../components/Texto";
 import { money, monthLabel, shiftMonth } from "../../../../shared/format";
 import { currentCycle, cycleText, inCycle } from "../../../../shared/cobro";
 import { findCategory } from "../../../../shared/categorias";
-import { counts, sortMovements } from "../../../../shared/movimientos";
+import { counts, esAhorro, sortMovements } from "../../../../shared/movimientos";
 import { useAuth } from "../../lib/auth";
 import { useMiCobro } from "../../lib/cobro";
 import { useCategories } from "../../lib/categories";
@@ -38,7 +38,7 @@ export default function Movements() {
 
   const visible = useMemo(() => sortMovements(data.listed.filter((item) => {
     if (!inCycle(item.date, month, cobro)) return false;
-    if (filter !== "todos" && item.type !== filter) return false;
+    if (filter !== "todos" && (item.type !== filter || esAhorro(item))) return false; // Lo que se separa para ahorrar no es un gasto ni un ingreso.
     return !text || item.description.toLowerCase().includes(text) || findCategory(categories, item.type, item.category).name.toLowerCase().includes(text);
   })), [data.listed, month, filter, text, categories, cobro]);
 
