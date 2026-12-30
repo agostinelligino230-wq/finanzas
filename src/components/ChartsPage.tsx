@@ -8,6 +8,7 @@ import { currentCycle, inCycle } from "../../shared/cobro";
 import { sinMesesVacios } from "../../shared/comparar";
 import { acumuladoDe, nombreDeMes, sobranteDe } from "../../shared/reinicio";
 import { totalesDe, useMovements } from "../lib/movements";
+import { useMes } from "../lib/mes";
 
 type Range = "6" | "12";
 const SERIES = [
@@ -31,7 +32,7 @@ export default function ChartsPage() {
   const { movements, error } = useMovements(user.id);
   const { categories } = useCategories(user.id);
   const [range, setRange] = useState<Range>("6");
-  const [selected, setSelected] = useState(() => currentCycle(cobro));
+  const [selected, setSelected] = useMes(cobro);
   const boxRef = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(360);
   useEffect(() => {

@@ -6,6 +6,7 @@ import { conDestino } from "../../shared/saldos";
 import { cardFromRow, statementFromRow, type CardRow, type CardsState, type CardStatementRow } from "../../shared/tarjetas";
 import { ordenarPagos } from "../../shared/un-pago";
 import { MOVEMENT_COLUMNS, counts, fromRow, isListed, loadAllRows, needsReview, rereadErrorMessage, sortMovements, type Movement, type MovementRow, type NewMovement } from "../../shared/movimientos";
+import { reintentar, useVuelta, volvio } from "./vuelta";
 // Tipos y reglas compartidos con la app del celular (shared/movimientos.ts).
 export * from "../../shared/movimientos";
 export { COMPRA_POR_COMPRA, notaDelPago } from "../../shared/compras-tarjeta";
@@ -38,6 +39,7 @@ export function useMovements(userId: string) {
 
   useEffect(() => { writeCache("movements_v2", userId, crudos); }, [crudos, userId]);
 
+  const vuelta = useVuelta();
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((value) => value + 1);
 
@@ -49,16 +51,17 @@ export function useMovements(userId: string) {
     });
     loadMovementRows().then(({ data, error: loadError }) => {
       if (!active) return;
-      if (loadError) setError("No se pudieron cargar los movimientos. Revisá tu conexión.");
-      else { setAll(data.map(fromRow)); setLoaded(true); }
+      if (loadError) { if (!reintentar()) setError("No se pudieron cargar los movimientos. Revisá tu conexión."); }
+      else { setAll(data.map(fromRow)); setLoaded(true); setError(""); }
     });
     return () => { active = false; };
-  }, [userId, version]);
+  }, [userId, version, vuelta]);
 
   // Al instante: lo que entra por mail o por notificación aparece sin recargar.
   useEffect(() => {
     const client = supabase;
     if (!client) return;
+    let conectado = false;
     const channel = client.channel("movimientos:" + userId + ":" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "movements", filter: "user_id=eq." + userId }, (payload) => {
         if (payload.eventType === "DELETE") {
@@ -74,7 +77,8 @@ export function useMovements(userId: string) {
           setAll((current) => sortMovements([item, ...current.filter((entry) => entry.id !== item.id)]));
         });
       })
-      .subscribe();
+      // Si se cortó y se volvió a conectar solo, lo que pasó en el medio no llega: se carga de nuevo.
+      .subscribe((estado) => { if (estado === "SUBSCRIBED") { if (conectado) volvio(); conectado = true; } });
     return () => { client.removeChannel(channel); };
   }, [userId]);
 

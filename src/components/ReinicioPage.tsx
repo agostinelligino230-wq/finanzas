@@ -14,7 +14,7 @@ import { guardarReinicio } from "../lib/reinicio";
 import { cambioSugerido } from "../../shared/cambio";
 import { currentCycle, type Cobro, type Reinicio } from "../../shared/cobro";
 import { monedaDe } from "../../shared/monedas";
-import { ahorroDeHoy, ajustarAhorro, corregirSobrante, detalleDelSobrante, empezarEn, LO_DE_ANTES, nombreDeMes, preguntaDelSobrante, sobranteDe, type LineaDeAhorro } from "../../shared/reinicio";
+import { ahorroDeHoy, ajustarAhorro, corregirSobrante, detalleDelSobrante, empezarEn, LO_DE_ANTES, nombreDeMes, preguntaDelSobrante, sobranteDe, veniaDeAntes, type LineaDeAhorro } from "../../shared/reinicio";
 import { cuentasParaSeparar, EFECTIVO, monedaDeCobro, montoParaEditar, nombreDeCuenta, type Cuenta } from "../../shared/saldos";
 
 const NO_SE_PUDO = "No se pudo guardar. Probá de nuevo.";
@@ -25,11 +25,11 @@ const segundo = "toca h-11 w-full text-sm font-semibold text-[var(--muted)]";
 // Con ?corregir=1, solo cuánto había sobrado.
 export default function ReinicioPage() {
   const { user, cobro, setCobro } = useAuth();
-  const { all, loaded, error, add } = useMovements(user.id);
+  const { all, movements, loaded, error, add } = useMovements(user.id);
   const { cuentas, plata, listas } = useCuentas(user.id, all, cobro);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [paso, setPaso] = useState<"dia" | "sobro" | "ahorro">("dia");
+  const [elegido, setPaso] = useState<"dia" | "sobro" | "ahorro" | null>(null);
   const [sobro, setSobro] = useState<number | null>(null);
   if (!loaded || !listas) return <div className="mx-auto max-w-md"><ErrorBox message={error} />{!error && <p className="text-[var(--muted)]">Cargando…</p>}</div>;
 
@@ -48,7 +48,11 @@ export default function ReinicioPage() {
     return <div className="aparecen mx-auto max-w-md"><Sobrante month={month} cobro={cobro} inicial={previsto} boton="Guardar" onSeguir={(monto) => guardar(corregirSobrante(reinicio, month, monto))} /></div>;
   }
 
-  const pasos = conSaldos ? (["dia", "ahorro"] as const) : (["dia", "sobro", "ahorro"] as const);
+  // Quien recién empieza acaba de decir qué día cobra.
+  const venia = veniaDeAntes(movements, month, cobro);
+  const pasos = (["dia", "sobro", "ahorro"] as const).filter((cada) => (cada === "dia" ? venia : cada === "sobro" ? !conSaldos : true));
+  const paso = elegido ?? pasos[0];
+  const volver = () => { const antes = pasos[pasos.findIndex((cada) => cada === paso) - 1]; if (antes) setPaso(antes); else navigate("/"); };
   const numero = pasos.findIndex((cada) => cada === paso) + 1;
   return (
     <div className="aparecen mx-auto max-w-md">
@@ -60,8 +64,8 @@ export default function ReinicioPage() {
           {cobro.reinicio && <VolverAContar desde={cobro.reinicio.month} onVolver={() => guardar(null)} />}
         </>
       )}
-      {paso === "sobro" && <Sobrante month={month} cobro={cobro} inicial={sobro ?? previsto} boton="Seguir" onSeguir={async (monto) => { setSobro(monto); setPaso("ahorro"); return true; }} onVolver={() => setPaso("dia")} />}
-      {paso === "ahorro" && <Ahorrado movements={all} cuentas={cuentas} month={month} onVolver={() => setPaso(conSaldos ? "dia" : "sobro")} onGuardar={async (lineas) => {
+      {paso === "sobro" && <Sobrante month={month} cobro={cobro} inicial={sobro ?? previsto} boton="Seguir" onSeguir={async (monto) => { setSobro(monto); setPaso("ahorro"); return true; }} onVolver={volver} />}
+      {paso === "ahorro" && <Ahorrado movements={all} cuentas={cuentas} month={month} onVolver={volver} onGuardar={async (lineas) => {
         const cambio: Partial<Record<Currency, number>> = {};
         for (const { currency } of lineas) if (currency !== "ARS" && cambio[currency] === undefined) { const hoy = await cambioSugerido(currency); if (hoy) cambio[currency] = hoy.compra; }
         const { nuevos, falta } = ajustarAhorro(lineas, all, cuentas, month, cobro, cambio);

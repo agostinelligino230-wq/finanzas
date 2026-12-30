@@ -4,11 +4,13 @@ import { useAuth } from "../components/AuthGate";
 import { readCache, writeCache } from "./cache";
 import { addLinkedExpense, cardExternalId, payDate, removeLinkedExpense } from "./obligations";
 import { cardFromRow, cardItemFromRow as itemFromRow, cardItemToRow, cardPaymentFromRow as paymentFromRow, statementFromRow, withoutCard, type CardItem, type CardItemRow as ItemRow, type CardPaymentRow as PaymentRow, type CardRow, type CardStatementRow as StatementRow, type CardsState as State, type CreditCard } from "../../shared/tarjetas";
+import { useVuelta } from "./vuelta";
 // Tipos y cálculos compartidos con la app del celular (shared/tarjetas.ts).
 export { cardMonthSummary, cardsMonthTotal, installmentNumber, itemsForMonth, lastMonth, type CardItem, type CardItemKind, type CardPayment, type CardStatement, type CreditCard, type StatementLine } from "../../shared/tarjetas";
 
 export function useCards(userId: string) {
   const { cobro } = useAuth();
+  const vuelta = useVuelta();
   const [state, setState] = useState<State>(() => readCache<State>("cards_v3", userId) ?? { cards: [], items: [], statements: [], payments: [] });
   const [error, setError] = useState("");
 
@@ -28,7 +30,7 @@ export function useCards(userId: string) {
       setState({ cards: ((cards.data ?? []) as CardRow[]).map(cardFromRow), items: ((items.data ?? []) as ItemRow[]).map(itemFromRow), statements: ((statements.data ?? []) as StatementRow[]).map(statementFromRow), payments: payments.error ? [] : ((payments.data ?? []) as PaymentRow[]).map(paymentFromRow) });
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   const fail = (message: string) => { setError(message); return false; };
 

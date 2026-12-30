@@ -100,6 +100,10 @@ npx eas-cli@latest build --platform android --profile preview
 
 Devuelve un enlace para instalar el APK. Las claves públicas (`EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`) están cargadas en el entorno `preview` de Expo, y la firma de Android también vive ahí: si se pierde, los celulares tienen que desinstalar la app para poder actualizarla.
 
+### Empezar de cero (una sola vez, 31/12/2026)
+
+`.github/workflows/empezar-de-cero.yml` borra los datos de todas las personas y deja las cuentas, las conexiones y las notificaciones. No se puede deshacer, no corre antes de ese día y no corre dos veces. Desde el 31/12, Gmail y Mercado Pago se leen desde esa fecha (`supabase/functions/_shared/arranque.ts`).
+
 ## Integración continua
 
 `.github/workflows/cosmos-build.yml` corre tipos, pruebas, control del motor y build en cada push.

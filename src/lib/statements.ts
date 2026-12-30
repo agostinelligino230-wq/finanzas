@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { STATEMENT_COLUMNS as COLUMNS, scanErrorMessage, type AnalyzeOptions, type AnalyzeResponse, type StatementSource } from "../../shared/resumenes";
+import { useVuelta } from "./vuelta";
 // Tipos y reglas compartidos con la app del celular (shared/resumenes.ts).
 export { isPending, needsPassword, type AnalyzeOptions, type StatementResult, type StatementSource } from "../../shared/resumenes";
 
@@ -17,7 +18,8 @@ export function useStatementSources(userId: string) {
     setLoaded(true);
   }, []);
 
-  useEffect(() => { load(); }, [load, userId]);
+  const vuelta = useVuelta();
+  useEffect(() => { load(); }, [load, userId, vuelta]);
 
   const scan = async () => {
     if (!supabase) return;

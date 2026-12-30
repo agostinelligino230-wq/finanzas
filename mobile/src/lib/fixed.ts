@@ -11,6 +11,7 @@ import { createStore } from "./store";
 import { useMiCobro } from "./cobro";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 // Los gastos fijos y sus cambios de precio (por persona) y los pagos de cada mes (por persona y mes).
 const base = createStore<{ items: Fixed[]; changes: AmountChange[]; loaded: boolean }>({ items: [], changes: [], loaded: false });
@@ -45,8 +46,9 @@ export function useFixed(userId: string, month: string) {
     paid.set(userId + ":" + month, () => ((rows ?? []) as FixedPaymentRow[]).map(fixedPaymentFromRow));
   }, [userId, month]);
 
-  useEffect(() => { loadBase(); }, [loadBase]);
-  useEffect(() => { loadPayments(); }, [loadPayments]);
+  const vuelta = useVuelta();
+  useEffect(() => { loadBase(); }, [loadBase, vuelta]);
+  useEffect(() => { loadPayments(); }, [loadPayments, vuelta]);
 
   const reload = useCallback(async () => {
     setRefreshing(true);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ICON_NAMES, categoryFromRow, todasLasCategorias, type Category, type CategoryRow } from "../../../shared/categorias";
 import type { MovementType } from "../../../shared/movimientos";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 const cache = new Map<string, Category[]>();
 const valid = new Set(ICON_NAMES);
@@ -10,6 +11,7 @@ const valid = new Set(ICON_NAMES);
 export function useCategories(userId: string) {
   const [custom, setCustom] = useState<Category[]>(() => cache.get(userId) ?? []);
 
+  const vuelta = useVuelta();
   useEffect(() => {
     if (!supabase) return;
     let active = true;
@@ -20,7 +22,7 @@ export function useCategories(userId: string) {
       setCustom(list);
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   const addCategory = async (input: { name: string; kind: MovementType; icon: string; color: string }) => {
     if (!supabase) return null;

@@ -6,6 +6,7 @@ import { cardFromRow, statementFromRow, type CardRow, type CardStatementRow, typ
 import { ordenarPagos } from "../../../shared/un-pago";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
+import { reintentar, useVuelta, volvio } from "./vuelta";
 
 // Memoria entre pestañas: cada pantalla abre con lo último que se cargó y se actualiza sola.
 const cache = new Map<string, Movement[]>();
@@ -39,22 +40,26 @@ export function useMovements(userId: string) {
     return () => { listeners.delete(listener); };
   }, []);
 
-  const reload = useCallback(async () => {
-    setRefreshing(true);
+  // callado: al volver a la app se actualiza sin mostrar que está cargando.
+  const cargar = useCallback(async (callado: boolean) => {
+    if (!callado) setRefreshing(true);
     const [{ data, error: loadError }, credit, resumenes] = await Promise.all([loadRows(), supabase ? supabase.from("credit_cards").select("*") : null, supabase ? supabase.from("card_statements").select("*") : null]);
     setRefreshing(false);
     if (credit && resumenes && !credit.error && !resumenes.error) tarjetas.set(userId, { cards: ((credit.data ?? []) as CardRow[]).map(cardFromRow), statements: ((resumenes.data ?? []) as CardStatementRow[]).map(statementFromRow) });
-    if (loadError) { setError("No se pudieron cargar los movimientos. Revisá tu conexión."); return; }
+    if (loadError) { if (!callado || !reintentar()) setError("No se pudieron cargar los movimientos. Revisá tu conexión."); return; }
     setError("");
     publish(userId, data.map(fromRow));
   }, [userId]);
 
-  useEffect(() => { reload(); }, [reload]);
+  const reload = useCallback(() => cargar(false), [cargar]);
+  const vuelta = useVuelta();
+  useEffect(() => { cargar(vuelta > 0); }, [cargar, vuelta]);
 
   // Al instante: lo que entra por mail o por notificación aparece sin recargar.
   useEffect(() => {
     const client = supabase;
     if (!client) return;
+    let conectado = false;
     const channel = client.channel("movimientos:" + userId + ":" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "movements", filter: "user_id=eq." + userId }, (payload) => {
         if (payload.eventType === "DELETE") {
@@ -69,7 +74,8 @@ export function useMovements(userId: string) {
           set((current) => sortMovements([item, ...current.filter((entry) => entry.id !== item.id)]));
         });
       })
-      .subscribe();
+      // Si se cortó y se volvió a conectar solo, lo que pasó en el medio no llega: se carga de nuevo.
+      .subscribe((estado) => { if (estado === "SUBSCRIBED") { if (conectado) volvio(); conectado = true; } });
     return () => { client.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);

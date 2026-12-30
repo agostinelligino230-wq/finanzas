@@ -39,9 +39,10 @@ import { useCuentas } from "../lib/cuentas";
 import { useMetas } from "../lib/metas";
 import { preguntasDe, type Respuesta } from "../../shared/preguntas";
 import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../shared/cambio";
-import { ahorroDeHoy, ofrecerReinicio, sobranteDe, textoDeAhorro, textoDelSobrante } from "../../shared/reinicio";
+import { ahorroDeHoy, ofrecerReinicio, sobranteDe, sueldoAdelantado, textoDeAhorro, textoDelAdelantado, textoDelSobrante, veniaDeAntes } from "../../shared/reinicio";
 import { porOrdenar, textoEnInicio } from "../../shared/repaso";
 import { cuentasParaSeparar, loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../shared/saldos";
+import { useMes } from "../lib/mes";
 
 const PENDIENTES = 4; // Cuántos pagos se ven antes de «Ver todos».
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
@@ -55,7 +56,7 @@ export default function ExpensesPage() {
   const openItem = all.find((item) => item.id === detail) ?? null;
   const { categories, addCategory } = useCategories(user.id);
   const cardsData = useCards(user.id);
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const [tab, setTab] = useState<MovementType>("gasto");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<MovementType | null>(null);
@@ -107,7 +108,9 @@ export default function ExpensesPage() {
   const yaDescontado = plata?.real ? 0 : pendingCards.reduce((sum, { card, summary }) => sum + yaSumadoDelResumen(all, cards, card.id, month, summary.total), 0);
   const enOtraMoneda = textoEnOtraMoneda(ingresosEnOtraMoneda(monthItems));
   const repaso = useMemo(() => (loaded && enCurso ? porOrdenar(all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [loaded, enCurso, all, cobro]);
-  const reinicio = useMemo(() => (loaded && enCurso ? ofrecerReinicio(movements, cobro) : null), [loaded, enCurso, movements, cobro]);
+  const reinicio = useMemo(() => (loaded && enCurso ? ofrecerReinicio(cobro) : null), [loaded, enCurso, cobro]);
+  // Con los saldos cargados esa plata ya está en las cuentas.
+  const adelantado = useMemo(() => (loaded && enCurso && !plata?.real ? sueldoAdelantado(movements, month, cobro) : null), [loaded, enCurso, plata?.real, movements, month, cobro]);
   const aparte = useMemo(() => (loaded && enCurso ? textoDeAhorro(ahorroDeHoy(all, saldos.cuentas)) : ""), [loaded, enCurso, all, saldos.cuentas]);
   const paraElegir = useMemo(() => porUso(categories, all), [categories, all]);
   const usa = useMemo(() => cuentasParaSeparar(all, saldos.cuentas, daysAgoISO(60)), [all, saldos.cuentas]);
@@ -167,6 +170,7 @@ export default function ExpensesPage() {
             ? <Link to="/reinicio?corregir=1" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{textoDelSobrante(month, sobrante)}. <span className="font-semibold text-[var(--primary-text)]">Corregir</span></span></Link>
             : <p className="flex min-h-11 items-center text-sm text-[var(--muted)]">{textoDelSobrante(month, sobrante)}.</p>)}
           {!sinDatos && enCurso && (sobrante === 0 || plata) && <Link to="/saldos" className="toca flex min-h-11 items-center text-sm text-[var(--muted)]"><span>{nota.texto} <span className="font-semibold text-[var(--primary-text)]">{nota.enlace}</span></span></Link>}
+          {adelantado && <button type="button" onClick={() => changeMonth(1)} className="toca flex min-h-11 items-center text-left text-sm text-[var(--muted)]"><span>{textoDelAdelantado(adelantado, month)} <span className="whitespace-nowrap font-semibold text-[var(--primary-text)]">Ver {nombreDelMes(shiftMonth(month, 1))}</span></span></button>}
           {pending > 0 && <p className="text-sm text-[var(--muted)]">Incluye {money(pending)} que todavía no pagaste</p>}
           {enOtraMoneda && <button type="button" onClick={() => setCotizacion(true)} className="toca flex min-h-11 items-center text-left text-sm text-[var(--muted)]"><span>{enOtraMoneda}. <span className="whitespace-nowrap font-semibold text-[var(--primary-text)]">Ver el cambio</span></span></button>}
 
@@ -190,7 +194,7 @@ export default function ExpensesPage() {
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
+          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio} venia={reinicio !== null && veniaDeAntes(movements, reinicio, cobro)}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">

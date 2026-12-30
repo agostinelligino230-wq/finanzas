@@ -17,6 +17,7 @@ import { ProviderIcon } from "./ProviderIcon";
 import { FIXED_ICONS, PaidCheck, confirmAction } from "./fixedUi";
 import { Cabecera } from "./Perfil";
 import { Button, Card, CategoryIcon, ErrorBox, IconButton, MonthPicker, Numero, Renglon, T, styles } from "./ui";
+import { useMes } from "../lib/mes";
 
 type Tab = "fijos" | "tarjetas";
 
@@ -26,7 +27,7 @@ const shortDate = (date: string, month: "long" | "short") => new Date(date + "T1
 export function FijosYTarjetas({ userId, tab }: { userId: string; tab: Tab }) {
   const colors = useColors();
   const cobro = useMiCobro(userId);
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const fixed = useFixed(userId, month);
   const cardsData = useCards(userId);
   const { cards, items, statements, payments } = cardsData;

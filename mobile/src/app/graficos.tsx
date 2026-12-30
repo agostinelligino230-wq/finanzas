@@ -15,6 +15,7 @@ import { useColors } from "../lib/theme";
 import { MonthDetail, MonthlyBars, SeriesLegend, type MonthRow } from "../components/charts";
 import { Dona } from "../components/Dona";
 import { Card, Encabezado, ErrorBox, Loading, Screen, Segmented, T } from "../components/ui";
+import { useMes } from "../lib/mes";
 
 type Range = "6" | "12";
 
@@ -30,7 +31,7 @@ function Graficos({ userId }: { userId: string }) {
   const { categories } = useCategories(userId);
   const [range, setRange] = useState<Range>("6");
   const cobro = useMiCobro(userId);
-  const [selected, setSelected] = useState(() => currentCycle(cobro));
+  const [selected, setSelected] = useMes(cobro);
   const movements = data.movements;
 
   const months = useMemo(() => {

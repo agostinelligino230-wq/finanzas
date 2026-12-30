@@ -7,6 +7,7 @@ import { apagarAvisosAlSalir } from "../lib/avisosWeb";
 import { cobroFromRow, COBRO_COLUMNS, COBRO_SIN_REINICIO, SIN_DIA, type Cobro, type CobroRow } from "../../shared/cobro";
 import { despedirEntrada, useEntradaCorta, useEntradaDeIngreso } from "../lib/entrada";
 import Bienvenida from "./Bienvenida";
+import { useVuelta } from "../lib/vuelta";
 
 // cobro: el día de cobro de la persona (SIN_DIA = mes de calendario). setCobro: después de cambiarlo.
 type AuthValue = { user: User; signOut: () => Promise<void>; cobro: Cobro; setCobro: (cobro: Cobro) => void };
@@ -222,6 +223,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   // Día de cobro: undefined = cargando; null = nunca lo eligió (se le pregunta antes de entrar).
   const userId = session?.user.id;
   const [cobro, setCobro] = useState<Cobro | null | undefined>(undefined);
+  const vuelta = useVuelta();
   useEffect(() => {
     if (!supabase || !userId) { setCobro(undefined); return; }
     let active = true;
@@ -230,10 +232,17 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     leer(COBRO_COLUMNS).then((todo) => (todo.error ? leer(COBRO_SIN_REINICIO) : todo)).then(({ data, error }) => {
       if (!active) return;
       // Si no se pudo leer (sin conexión, o falta la migración 013), se sigue con el mes de calendario sin trabar la entrada.
-      setCobro(error ? SIN_DIA : data ? cobroFromRow(data as unknown as CobroRow) : null);
+      const leido = error ? undefined : data ? cobroFromRow(data as unknown as CobroRow) : null;
+      setCobro((actual) => {
+        if (actual === undefined) return leido === undefined ? SIN_DIA : leido;
+        // Al volver a la app: en la bienvenida, o si no se pudo leer o no cambió, todo sigue igual.
+        if (actual === null || leido === undefined || JSON.stringify(leido) === JSON.stringify(actual)) return actual;
+        if (leido === null) clearCache(); // Se borraron sus datos: empieza de nuevo por la bienvenida.
+        return leido;
+      });
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   if (!supabase) return <Screen><p className="text-base">Falta configurar la conexión con Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY).</p></Screen>;
   if (loading) return <Screen><p className="text-base">Cargando…</p></Screen>;

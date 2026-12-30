@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { confirmarConexion } from "../../shared/conexion";
+import { useVuelta } from "./vuelta";
 
 // Conexión con Gmail: un botón que lleva a Google, el usuario da permiso de solo lectura y vuelve a la app.
 // Desde ahí Gmail avisa al servidor cada vez que llega un mail (al instante) y además se lee todos los días.
@@ -28,7 +29,8 @@ export function useGmail(userId: string) {
     setLoaded(true);
   }, []);
 
-  useEffect(() => { load(); }, [load, userId]);
+  const vuelta = useVuelta();
+  useEffect(() => { load(); }, [load, userId, vuelta]);
 
   const connect = async () => {
     if (!supabase) return;

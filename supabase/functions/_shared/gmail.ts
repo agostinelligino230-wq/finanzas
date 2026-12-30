@@ -1,4 +1,6 @@
 // Pedidos a la API de Gmail (solo lectura) que usan las funciones gmail y gmail-push.
+import { buscarDesde } from "./arranque.ts";
+
 const CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID") ?? "";
 const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/";
@@ -54,7 +56,7 @@ export async function mailHeaders(access: string, id: string) {
 export async function searchIds(access: string, query: string | string[], days: number, max = 100): Promise<string[]> {
   const ids = new Set<string>();
   for (const text of Array.isArray(query) ? query : [query]) {
-    const list = await gmailGet(access, "messages?maxResults=" + max + "&q=" + encodeURIComponent(text + " newer_than:" + days + "d"));
+    const list = await gmailGet(access, "messages?maxResults=" + max + "&q=" + encodeURIComponent(text + " " + buscarDesde(days)));
     for (const item of (list.messages ?? []) as { id: string }[]) ids.add(item.id);
   }
   return [...ids];
