@@ -1,6 +1,7 @@
 // Movimientos: tipos y reglas que comparten la web y la app del celular (qué suma, de dónde vino cada uno).
 import { findProvider } from "./providers";
 import { inCycle, type Cobro } from "./cobro";
+import { daysAgoISO } from "./format";
 import { aMoneda, cambioEnPesos, montoEn, type Currency } from "./monedas";
 
 export type MovementType = "gasto" | "ingreso";
@@ -85,14 +86,19 @@ export function rereadErrorMessage(code?: string) {
   return "No se pudo volver a leer el mail. Probá en un rato.";
 }
 
-// Lo que contesta «Volver a leer todo Gmail»: "Listo: releímos los últimos 60 días. 3 movimientos nuevos y 1 corregido."
+// De Gmail y Mercado Pago se leen 60 días, pero nada anterior al 31/12/2026, cuando todas las cuentas arrancaron de cero
+// (la misma fecha que supabase/functions/_shared/arranque.ts). Va después de «tus movimientos» o «tus avisos».
+export const loQueSeLee = (desde = daysAgoISO(60)) => (desde < "2026-12-31" ? "desde el 31/12" : "de los últimos 60 días");
+
+// Lo que contesta «Volver a leer todo Gmail»: "Listo: releímos tus avisos de los últimos 60 días. 3 movimientos nuevos y 1 corregido."
 export function rereadText(result: { movimientos?: number; corregidos?: number }) {
   const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
   const parts = [
     result.movimientos ? count(result.movimientos, "movimiento nuevo", "movimientos nuevos") : "",
     result.corregidos ? count(result.corregidos, "corregido", "corregidos") : "",
   ].filter(Boolean);
-  return parts.length ? "Listo: releímos los últimos 60 días. " + parts.join(" y ") + "." : "Listo: releímos los últimos 60 días y estaba todo al día.";
+  const listo = "Listo: releímos tus avisos " + loQueSeLee();
+  return parts.length ? listo + ". " + parts.join(" y ") + "." : listo + " y estaba todo al día.";
 }
 
 // Lo dudoso no suma (ni al saldo, ni a los gráficos, ni a la descarga) hasta que lo confirmes.

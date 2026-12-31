@@ -39,6 +39,12 @@ export const dayLabel = (date: string) => capitalize(new Intl.DateTimeFormat("es
 // "Hoy", "Ayer" o "20 dic": para las listas cortas.
 export const diaCorto = (date: string) => (date === todayISO() ? "Hoy" : date === daysAgoISO(1) ? "Ayer" : Number(date.slice(8, 10)) + " " + shortMonth(date.slice(0, 7)));
 
+// Lo mismo dentro de una frase: "hoy", "ayer" o "el 29 dic".
+export const elDia = (date: string) => {
+  const day = diaCorto(date).toLowerCase();
+  return /^\d/.test(day) ? "el " + day : day;
+};
+
 export const timeLabel = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
