@@ -1,11 +1,13 @@
-// Notificaciones de los bancos que manda la app de Android.
+// Notificaciones de los bancos: las manda la app de Android o, en iPhone, una automatización de Atajos.
 // GET  → lista de apps bancarias que el celular deja pasar ({version, paquetes}); así sumar una entidad no pide otra versión de la app.
 // POST (X-Device-Token) → {avisos:[{clave, publicado, paquete, titulo, texto, textoLargo?}], escuchando?}
 //   → {resultados:[{clave, estado}]}. Cada aviso entra por la misma puerta que los mails (ingest_movement).
+// POST /atajo/<token>/<entidad> → {aviso}: lo llama Atajos cuando el iPhone recibe una notificación de esa app. La dirección es personal,
+//   solo sirve para sumar avisos y se corta desde Conectar cuentas. Atajos no manda ni la app ni una clave del aviso: la app va en la dirección.
 // POST (X-Cron-Secret) → lo llama el programador: a la mañana avisa los gastos fijos que vencen; con {tarea:"repaso"}, a las 22, lo de hoy que quedó sin categoría.
 // 401 = token inválido o revocado (la app pide volver a vincular) · 413 = más de 50 avisos · 429 = más de 120 por minuto.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { entidadDePaquete, PAQUETES } from "../_shared/lectores/entidades.ts";
+import { entidad, entidadDePaquete, PAQUETES } from "../_shared/lectores/entidades.ts";
 import { cotizacionPorDia, procesarAviso } from "../_shared/lectores/procesar.ts";
 import { enviarPush } from "../_shared/avisos.ts";
 import { avisoDelRepaso, cardFromRow, cobroFromRow, conDestino, dueDateIn, fromRow, loadAllRows, ordenarPagos, porOrdenar, shiftMonth, statementFromRow } from "../_shared/motor.js";
@@ -40,6 +42,9 @@ Deno.serve(async (req) => {
       return json(tarea === "repaso" ? await avisarRepaso() : await avisarVencimientos());
     }
 
+    const atajo = new URL(req.url).pathname.match(/\/atajo\/([0-9a-f]{64})\/([a-z]+)$/);
+    if (atajo) return await desdeAtajo(req, atajo[1], atajo[2]);
+
     const device = await deviceOf(req.headers.get("X-Device-Token") ?? "");
     if (!device) return json({ error: "dispositivo" }, 401);
     const body = await req.json().catch(() => null) as { avisos?: Aviso[]; escuchando?: boolean } | null;
@@ -48,7 +53,7 @@ Deno.serve(async (req) => {
     const { data: allowed } = await admin.rpc("take_device_quota", { p_device: device.id, p_count: avisos.length, p_limit: MAX_POR_MINUTO, p_listener: typeof body?.escuchando === "boolean" ? body.escuchando : null });
     if (!allowed) return json({ error: "espera" }, 429);
 
-    const ctx = { userId: device.user_id, nombre: null, proveedores: null, cotizacion: cotizacionPorDia() };
+    const ctx = await contextoDe(device.user_id);
     const resultados = [];
     for (const item of avisos) {
       const clave = text(item.clave, 200);
@@ -68,6 +73,37 @@ Deno.serve(async (req) => {
     return json({ error: "interno" }, 500);
   }
 });
+
+// El nombre sirve para reconocer los pases entre cuentas de la misma persona.
+async function contextoDe(userId: string) {
+  const { data } = await admin.from("gmail_links").select("name").eq("user_id", userId).maybeSingle();
+  return { userId, nombre: (data?.name as string | null) ?? null, proveedores: null, cotizacion: cotizacionPorDia() };
+}
+
+// ---------- Atajos de iPhone ----------
+
+// Todo el texto que haya, venga como venga: Atajos puede mandar el aviso como texto o como un diccionario.
+const textos = (value: unknown): string[] => (typeof value === "string" ? [value.trim()].filter(Boolean) : value && typeof value === "object" ? Object.values(value).flatMap(textos) : []);
+const sha256 = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+const MISMO_AVISO = 2 * 60000; // Dos veces el mismo texto en este rato es el mismo aviso repetido.
+
+async function desdeAtajo(req: Request, token: string, id: string) {
+  const device = await deviceOf(token);
+  if (!device) return json({ error: "enlace" }, 401);
+  const ent = entidad(id);
+  if (!ent) return json({ error: "cuenta" }, 404);
+  const { data: allowed } = await admin.rpc("take_device_quota", { p_device: device.id, p_count: 1, p_limit: MAX_POR_MINUTO, p_listener: true });
+  if (!allowed) return json({ error: "espera" }, 429);
+  const cuerpo = (await req.text()).slice(0, 20000);
+  let leido: unknown = cuerpo;
+  try { leido = JSON.parse(cuerpo); } catch { /* vino como texto */ }
+  const texto = textos(leido).join("\n").slice(0, 4000);
+  if (!texto) return json({ estado: "vacio" }); // La prueba del atajo: llegó, pero sin ningún aviso.
+  const ahora = new Date();
+  const clave = await sha256(id + "|" + texto) + "|" + Math.floor(ahora.getTime() / MISMO_AVISO);
+  const { estado } = await procesarAviso(admin, { canal: "push", clave: device.id + "|" + clave, remitente: ent.paquetes[0] ?? ent.id, proveedor: ent.id, dispositivo: device.id, titulo: "", texto, recibido: ahora }, await contextoDe(device.user_id));
+  return json({ estado });
+}
 
 // ---------- Avisos de vencimiento ----------
 
@@ -124,7 +160,7 @@ async function avisarRepaso() {
       ]);
       const falla = movimientos.error ?? plasticos.error ?? resumenes.error;
       if (falla) throw falla;
-      const movements = conDestino(ordenarPagos((movimientos.data as never[]).map(fromRow), ((plasticos.data ?? []) as never[]).map(cardFromRow), ((resumenes.data ?? []) as never[]).map(statementFromRow)));
+      const movements = conDestino(ordenarPagos((movimientos.data as never[]).map(fromRow), ((plasticos.data ?? []) as never[]).map(cardFromRow), ((resumenes.data ?? []) as never[]).map(statementFromRow), ajustes ? cobroFromRow(ajustes) : null));
       const aviso = avisoDelRepaso(porOrdenar(movements, hoy, ajustes ? cobroFromRow(ajustes) : null));
       if (!aviso) continue;
       await enviarPush(admin, userId, aviso, "/repaso");
@@ -139,7 +175,6 @@ async function avisarRepaso() {
 // El token viaja en claro (HTTPS) y en la base está solo su sha256.
 async function deviceOf(token: string) {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  const { data } = await admin.from("devices").select("id, user_id").eq("token_hash", hash).is("revoked_at", null).maybeSingle();
+  const { data } = await admin.from("devices").select("id, user_id").eq("token_hash", await sha256(token)).is("revoked_at", null).maybeSingle();
   return data as { id: string; user_id: string } | null;
 }

@@ -27,7 +27,7 @@ const esDeHoy = (item: Movement, today: string) => item.date === today || diaDe(
 // Lo cargado a mano no se pregunta: ahí la categoría la eligió la persona.
 export function porOrdenar(movements: Movement[], today: string, cobro?: Cobro | null) {
   const month = currentCycle(cobro, today);
-  const lista = movements.filter((item) => sinOrdenar(item.category) && !item.revisado && counts(item) && !item.propio && !item.fijoDe && !item.pagoDe && item.amount > 0 && Boolean(findProvider(item.source)) && (inCycle(item.date, month, cobro) || esDeHoy(item, today)))
+  const lista = movements.filter((item) => sinOrdenar(item.category) && !item.revisado && counts(item) && !item.devuelve && !item.propio && !item.fijoDe && !item.pagoDe && item.amount > 0 && Boolean(findProvider(item.source)) && (inCycle(item.date, month, cobro) || esDeHoy(item, today)))
     .sort((a, b) => Number(esDeHoy(b, today)) - Number(esDeHoy(a, today)) || b.createdAt.localeCompare(a.createdAt));
   return { lista, deHoy: lista.filter((item) => esDeHoy(item, today)).length };
 }
@@ -72,7 +72,7 @@ export const ordenarEn = (item: Pick<Movement, "id">, category: string | null, a
 // No era un gasto ni un ingreso: la plata fue a otra cuenta de la misma persona. Deja de sumar.
 export const esUnPase = (item: Pick<Movement, "id">, ahora = new Date()): CambioDeMovimiento => ({ id: item.id, values: { excluded: true, reviewed_at: ahora.toISOString() } });
 // Volver atrás la última respuesta. item: como estaba antes de contestar.
-export const desordenar = (item: Pick<Movement, "id" | "category">): CambioDeMovimiento => ({ id: item.id, values: { category: item.category, excluded: false, reviewed_at: null } });
+export const desordenar = (item: Pick<Movement, "id" | "category" | "pagoCon">): CambioDeMovimiento => ({ id: item.id, values: { category: item.category, excluded: false, reviewed_at: null, paid_via: item.pagoCon } });
 
 // Lo que hoy se ordenó solo, por lo que ya se había contestado para lo mismo: se muestra para poder corregirlo.
 export function ordenadosSolos(movements: Movement[], today: string) {

@@ -17,7 +17,7 @@ export const LEIDOS_POR_MAIL = ENTIDADES.filter((item) => item.dominios.length).
 const de = (aviso: Aviso, from: RegExp, subject: RegExp) => from.test(aviso.remitente) && subject.test(aviso.titulo);
 
 // Un pase a otra cuenta de la misma persona: no es un gasto, pero mueve el saldo de las dos (y puede ser el sueldo que se pasa).
-const pasePropio = (monto: number, desde: string, { ref, ...extra }: { ref?: string; opRef?: string; idExterno?: string; aCuenta?: string } = {}): Movimiento => ({
+export const pasePropio = (monto: number, desde: string, { ref, ...extra }: { ref?: string; opRef?: string; idExterno?: string; aCuenta?: string } = {}): Movimiento => ({
   tipo: "gasto", monto, moneda: "ARS", descripcion: "Pase a otra cuenta tuya (" + desde + ")", categoria: "transferencias", propia: true, ...extra, ...(ref ? { contraparte: { ref } } : {}),
 });
 

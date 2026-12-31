@@ -39,6 +39,7 @@ function Root() {
         <Stack.Screen name="cuota" options={{ presentation: "modal" }} />
         <Stack.Screen name="categoria" options={{ presentation: "modal" }} />
         <Stack.Screen name="separar" options={{ presentation: "modal" }} />
+        <Stack.Screen name="compartido" options={{ presentation: "modal" }} />
         <Stack.Screen name="cotizacion" options={{ presentation: "modal" }} />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar" />

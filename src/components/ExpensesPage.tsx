@@ -37,7 +37,7 @@ import { despedirEntrada, useFase } from "../lib/entrada";
 import { analizar, publicarAnalisis, useInflacion, useLimites } from "../lib/asistente";
 import { useCuentas } from "../lib/cuentas";
 import { useMetas } from "../lib/metas";
-import { preguntasDe, type Respuesta } from "../../shared/preguntas";
+import { hayCompartidos, preguntasDe, type Respuesta } from "../../shared/preguntas";
 import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../shared/cambio";
 import { ahorroDeHoy, ofrecerReinicio, sobranteDe, sueldoAdelantado, textoDeAhorro, textoDelAdelantado, textoDelSobrante, veniaDeAntes } from "../../shared/reinicio";
 import { porOrdenar, textoEnInicio } from "../../shared/repaso";
@@ -194,7 +194,7 @@ export default function ExpensesPage() {
             ))}
           </div>
           {error && <div className="mt-4"><ErrorBox message={error} /></div>}
-          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={reinicio} venia={reinicio !== null && veniaDeAntes(movements, reinicio, cobro)}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
+          <div className="mt-6 empty:hidden [&>*+*]:border-t-0"><ReinicioEnInicio month={enCurso && hayCompartidos(all, todayISO(), cobro) ? null : reinicio} venia={reinicio !== null && veniaDeAntes(movements, reinicio, cobro)}><PreguntaEnInicio preguntas={preguntas} onResponder={responder} /></ReinicioEnInicio>{repaso.lista.length > 0 && <Link to="/repaso" className="toca flex min-h-[52px] items-center gap-3 border-y border-[var(--border)]"><span className="min-w-0 flex-1">{textoEnInicio(repaso.lista.length, repaso.deHoy)}</span><span className="font-semibold text-[var(--primary-text)]">Ordenar</span></Link>}<CargaSola userId={user.id}>{ajustes && <AvisosEnInicio activas={ajustes.avisos} onActivar={() => ajustar({ avisos: true })} />}</CargaSola></div>
         </div>
 
         <div className="inicio-lado mt-5 min-w-0 space-y-9 xl:mt-14">

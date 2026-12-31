@@ -5,7 +5,7 @@ import { currentCycle, cycleRange, inCycle, type Cobro } from "./cobro";
 import { esCompraConTarjeta } from "./compras-tarjeta";
 import { money, shiftMonth } from "./format";
 import { montoEn } from "./monedas";
-import { aporteDe, counts, esAhorro, esReserva, esSeguro, RESERVA, type Currency, type Movement, type NewMovement } from "./movimientos";
+import { aporteDe, counts, esAhorro, esReserva, esSeguro, plenoDe, RESERVA, type Currency, type Movement, type NewMovement } from "./movimientos";
 import { findProvider } from "./providers";
 
 // Los saldos se llevan en pesos o en dólares.
@@ -24,7 +24,7 @@ export const claveDeCuenta = (cuenta: Pick<Cuenta, "provider" | "currency">) => 
 const centavos = (value: number) => Math.round(value * 100) / 100;
 // El día en Argentina (UTC−3 todo el año) de una fecha con hora.
 export const diaDe = (iso: string) => new Date(Date.parse(iso) - 3 * 3600000).toISOString().slice(0, 10);
-const enMoneda = (item: Movement, currency: Currency) => (item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : item.amount + item.yaSumado);
+const enMoneda = (item: Movement, currency: Currency) => (item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : plenoDe(item));
 
 // Ya pasó, y pasó después de que la persona puso el saldo.
 function cuentaDesde(item: Movement, saldoAl: string, today: string) {
@@ -52,7 +52,7 @@ export const saldoDe = (cuenta: Cuenta, movements: Movement[], today: string) =>
 
 // Lo que se cargó a mano (o se marcó pagado) y no se sabe de qué cuenta salió: falta en alguna, así que se resta del total.
 const sinCuenta = (movements: Movement[], desde: string, today: string) => movements.filter((item) =>
-  counts(item) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
+  (counts(item) || item.devuelve) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
 
 // Cuánto hay separado para ahorrar en una cuenta, en su moneda: lo de antes más lo que fue separando y volviendo a usar.
 export const separadoEn = (provider: string, currency: Currency, movements: Movement[]) => centavos(movements.reduce((total, item) => (esReserva(item) && item.cuenta === provider && item.currency === currency
@@ -84,7 +84,7 @@ export function plataDe(cuentas: Cuenta[], movements: Movement[], { today, cobro
   const total = lista.reduce((sum, entry) => sum + (entry.pesos ?? 0), 0);
   const desde = cuentas.reduce<string | null>((min, cuenta) => (min === null || Date.parse(cuenta.saldoAl) < Date.parse(min) ? cuenta.saldoAl : min), null);
   const sueltos = desde === null ? [] : sinCuenta(movements, desde, today);
-  const aparte = sueltos.reduce((sum, item) => sum + (esAhorro(item) ? 0 : (item.type === "gasto" ? 1 : -1) * (item.amount + item.yaSumado)), 0);
+  const aparte = sueltos.reduce((sum, item) => sum + (esAhorro(item) ? 0 : (item.type === "gasto" ? 1 : -1) * plenoDe(item)), 0);
   // Lo que se anotó como ahorro sin decir en qué cuenta está («Separar» en una meta) también es plata apartada.
   const apartado = lista.reduce((sum, { cuenta, saldo, libre }) => sum + (enPesos(saldo - libre, cuenta.currency) ?? 0), 0) + sueltos.reduce((sum, item) => sum + (esAhorro(item) ? aporteDe(item) : 0), 0);
   return {

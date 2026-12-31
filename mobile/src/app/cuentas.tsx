@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Switch, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { OTRA_CUENTA, VENCIDO } from "../../../shared/conexion";
+import { OTRA_CUENTA, ultimaLectura, VENCIDO } from "../../../shared/conexion";
 import { loQueSeLee, rereadText } from "../../../shared/movimientos";
 import { AUTO_PROVIDERS } from "../../../shared/providers";
 import { useAuth } from "../lib/auth";
@@ -49,6 +49,7 @@ function Accounts({ userId }: { userId: string }) {
   const lector = useLector();
   const lectorActivo = lector.estado.activo && lector.estado.vinculado && !lector.estado.revocado;
   const link = gmail.link;
+  const leido = link && ultimaLectura(link);
   const providers = link?.providers ?? AUTO_PROVIDERS.map((provider) => provider.id);
   const toggle = (id: string) => gmail.setProviders(providers.includes(id) ? providers.filter((entry) => entry !== id) : [...providers, id]);
 
@@ -100,7 +101,7 @@ function Accounts({ userId }: { userId: string }) {
               </View>
             </View>
             <T variant="small">{isInstant(link) ? "Al instante: cada aviso entra apenas llega el mail." : "Se lee una vez por día y cuando tocás «Actualizar ahora»."}</T>
-            <T variant="small">{link.last_sync_at ? "Última lectura: " + new Date(link.last_sync_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Todavía no se leyó"}</T>
+            <T variant="small">{leido ? "Última lectura: " + new Date(leido).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Todavía no se leyó"}</T>
             <Button label={gmail.busy && !rereading ? "Leyendo…" : "Actualizar ahora"} icon="RefreshCw" variant="soft" onPress={refresh} busy={gmail.busy && !rereading} disabled={gmail.busy} />
             <View style={{ gap: 2 }}>
               <Button label={rereading ? "Leyendo todo tu Gmail…" : "Volver a leer todo Gmail"} icon="RefreshCw" variant="ghost" onPress={rereadAll} busy={rereading} disabled={gmail.busy} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
@@ -119,7 +120,7 @@ function Accounts({ userId }: { userId: string }) {
         <T variant="label">{link ? "Qué se carga solo" : "Qué se va a cargar solo"}</T>
         {AUTO_PROVIDERS.map((provider) => (
           <View key={provider.id} style={[styles.row, { minHeight: 48 }]}>
-            <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>{provider.name}</T><T variant="small">{provider.auto}</T></View>
+            <View style={{ flex: 1 }}><T style={{ fontWeight: "600" }}>{provider.name}</T><T variant="small">{provider.auto}{provider.falta ? ". " + provider.falta : ""}</T></View>
             {link ? <Switch value={providers.includes(provider.id)} onValueChange={() => toggle(provider.id)} accessibilityLabel={"Leer " + provider.name} trackColor={{ true: colors.primary, false: colors.border }} /> : null}
           </View>
         ))}
@@ -132,7 +133,7 @@ function Accounts({ userId }: { userId: string }) {
       {Platform.OS === "ios" ? (
         <Card style={{ gap: 8 }}>
           <T variant="subtitle">Avisos por mail de tus bancos</T>
-          <T variant="small">En iPhone la app no puede leer las notificaciones de otras apps. Para que todo entre solo: conectá tu Gmail acá arriba y, en la app de cada banco, prendé los avisos por mail de compras, transferencias y plata recibida.</T>
+          <T variant="small">En iPhone la app no puede leer las notificaciones de otras apps. Para que todo entre solo: conectá tu Gmail acá arriba y, en la app de cada banco, prendé los avisos por mail de compras, transferencias y plata recibida. Con iOS 27, desde la web también podés sumar sus notificaciones con un atajo.</T>
         </Card>
       ) : null}
       {link ? <StatementSources userId={userId} /> : null}

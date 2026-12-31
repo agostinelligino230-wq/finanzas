@@ -79,7 +79,7 @@ function currentCycle(cobro, today = todayISO()) {
 
 // shared/providers.ts
 var PROVIDERS = [
-  { id: "uala", name: "Ualá", kind: "billetera", color: "#2F80ED", auto: "Transferencias que hacés y el resumen de la tarjeta" },
+  { id: "uala", name: "Ualá", kind: "billetera", color: "#2F80ED", auto: "Transferencias que hacés y el resumen de la tarjeta", falta: "Por mail no entran tus compras ni lo que recibís" },
   { id: "mercadopago", name: "Mercado Pago", kind: "billetera", color: "#169C8C", auto: "Pagos, cobros y transferencias" },
   { id: "wallbit", name: "Wallbit", kind: "billetera", color: "#3D4A63", auto: "Dólares que recibís (como ingreso en US$)" },
   { id: "naranjax", name: "Naranja X", kind: "billetera", color: "#F08C2E", auto: "Compras con tu tarjeta de crédito" },
@@ -92,8 +92,8 @@ var PROVIDERS = [
   { id: "cuentadni", name: "Cuenta DNI", kind: "billetera", color: "#169C8C" },
   { id: "reba", name: "Reba", kind: "billetera", color: "#3D4A63" },
   { id: "cocos", name: "Cocos", kind: "billetera", color: "#2F80ED" },
-  { id: "nacion", name: "Banco Nación", kind: "banco", color: "#2F80ED", auto: "Transferencias que hacés" },
-  { id: "macro", name: "Banco Macro", kind: "banco", color: "#3D4A63", auto: "Transferencias que hacés" },
+  { id: "nacion", name: "Banco Nación", kind: "banco", color: "#2F80ED", auto: "Transferencias que hacés", falta: "Por mail no entran tus compras ni lo que recibís" },
+  { id: "macro", name: "Banco Macro", kind: "banco", color: "#3D4A63", auto: "Transferencias que hacés", falta: "Por mail no entran tus compras ni lo que recibís" },
   { id: "santander", name: "Santander", kind: "banco", color: "#E0475F" },
   { id: "galicia", name: "Galicia", kind: "banco", color: "#F08C2E", auto: "Movimientos por mail (quedan para revisar)" },
   { id: "bbva", name: "BBVA", kind: "banco", color: "#2F80ED" },
@@ -204,13 +204,16 @@ var fromRow = (row) => ({
   pagoCon: row.paid_via ?? null,
   mismoQue: null,
   unido: null,
+  compartido: null,
+  devuelve: null,
   propio: Boolean(row.own_transfer),
   revisado: Boolean(row.reviewed_at),
   cuenta: row.account ?? null,
   place: { lat: row.lat ?? null, lng: row.lng ?? null, accuracy: row.accuracy_m ?? null, name: row.place_name ?? null, address: row.place_address ?? null, at: row.located_at ?? null }
 });
 var esSeguro = (item) => item.trust !== "doubtful" || item.confirmedAt !== null;
-var counts = (item) => !item.excluded && !item.mismoQue && esSeguro(item);
+var counts = (item) => !item.excluded && !item.mismoQue && !item.devuelve?.todo && esSeguro(item);
+var plenoDe = (item) => Math.round((item.amount + (item.yaSumado ?? 0) + (item.compartido?.descontado ?? 0) + (item.devuelve && !item.devuelve.todo ? item.devuelve.monto : 0)) * 100) / 100;
 var needsReview = (item) => !item.excluded && !item.mismoQue && !esSeguro(item);
 var RESERVA = "reserva";
 var esAhorro = (item) => item.category === "ahorro";
@@ -461,7 +464,7 @@ function repartir(compras, dueDay, pagos) {
     for (const compra of compras) {
       const cuotas2 = cuotasDe(compra);
       const cuota = monthsBetween(primerResumen(compra.date, dueDay), month) + 1;
-      if (cuota >= 1 && cuota <= cuotas2) resto += compra.amount / cuotas2;
+      if (cuota >= 1 && cuota <= cuotas2) resto += plenoDe(compra) / cuotas2;
     }
     for (const pago of pagos.filter((entry) => entry.month === month)) {
       const parte = Math.min(pago.amount, Math.round(resto * 100) / 100);
@@ -472,7 +475,7 @@ function repartir(compras, dueDay, pagos) {
   return ya;
 }
 var grupos = (tarjetas) => COMPRA_POR_COMPRA.map((provider) => ({ provider, cards: tarjetas.filter((card) => card.provider === provider) })).filter((grupo) => grupo.cards.length > 0);
-var total = (item) => item.amount + (item.yaSumado ?? 0);
+var total = plenoDe;
 var pagosDe = (movements, cards) => movements.flatMap((item) => item.pagoDe && counts(item) && cards.some((card) => card.id === item.pagoDe.cardId) ? [{ id: item.id, month: item.pagoDe.month, amount: total(item) }] : []);
 function descontarCompras(movements, tarjetas) {
   const ya = /* @__PURE__ */ new Map();
@@ -488,7 +491,7 @@ function descontarCompras(movements, tarjetas) {
 }
 var fijosDelResumen = (movements, cardId, month) => movements.filter((item) => item.unido?.tarjeta?.cardId === cardId && item.unido.tarjeta.month === month && counts(item));
 function yaSumadoDelResumen(movements, tarjetas, cardId, month, amount) {
-  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + item.amount, 0);
+  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + plenoDe(item), 0);
   return Math.max(0, Math.min(amount, yaCompraPorCompra(movements, tarjetas, cardId, month, amount) + fijos));
 }
 function yaCompraPorCompra(movements, tarjetas, cardId, month, amount) {
@@ -507,7 +510,7 @@ var cuentaFromRow = (row) => ({ provider: row.provider, currency: row.currency =
 var nombreDeCuenta = (id) => id === EFECTIVO ? "Efectivo" : findProvider(id)?.name ?? "Otra cuenta";
 var centavos = (value) => Math.round(value * 100) / 100;
 var diaDe = (iso3) => new Date(Date.parse(iso3) - 3 * 36e5).toISOString().slice(0, 10);
-var enMoneda = (item, currency) => item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : item.amount + item.yaSumado;
+var enMoneda = (item, currency) => item.currency !== currency ? 0 : currency === "USD" ? item.original ?? 0 : plenoDe(item);
 function cuentaDesde(item, saldoAl, today) {
   const day = item.propio ? diaDe(item.createdAt) : item.date;
   return Date.parse(item.createdAt) > Date.parse(saldoAl) && day >= diaDe(saldoAl) && day <= today && (item.type === "ingreso" || item.paid);
@@ -523,7 +526,7 @@ function efecto(item, cuenta, today) {
   return item.type === "ingreso" ? value : -value;
 }
 var saldoDe = (cuenta, movements, today) => centavos(movements.reduce((total2, item) => total2 + efecto(item, cuenta, today), cuenta.saldo));
-var sinCuenta = (movements, desde, today) => movements.filter((item) => counts(item) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
+var sinCuenta = (movements, desde, today) => movements.filter((item) => (counts(item) || item.devuelve) && !esReserva(item) && !item.cuenta && !item.unido && !item.propio && item.source !== AJUSTE && !findProvider(item.source) && cuentaDesde(item, desde, today));
 var separadoEn = (provider, currency, movements) => centavos(movements.reduce((total2, item) => esReserva(item) && item.cuenta === provider && item.currency === currency ? total2 + aporteDe({ type: item.type, amount: currency === "ARS" ? item.amount : item.original ?? 0 }) : total2, 0));
 var ultimaCotizacion = (movements) => movements.reduce((ultimo, item) => item.currency === "USD" && item.rate && (!ultimo || item.date > ultimo.date) ? item : ultimo, null)?.rate ?? null;
 function plataDe(cuentas, movements, { today, cobro, dolar }) {
@@ -539,7 +542,7 @@ function plataDe(cuentas, movements, { today, cobro, dolar }) {
   const total2 = lista.reduce((sum, entry) => sum + (entry.pesos ?? 0), 0);
   const desde = cuentas.reduce((min, cuenta) => min === null || Date.parse(cuenta.saldoAl) < Date.parse(min) ? cuenta.saldoAl : min, null);
   const sueltos = desde === null ? [] : sinCuenta(movements, desde, today);
-  const aparte = sueltos.reduce((sum, item) => sum + (esAhorro(item) ? 0 : (item.type === "gasto" ? 1 : -1) * (item.amount + item.yaSumado)), 0);
+  const aparte = sueltos.reduce((sum, item) => sum + (esAhorro(item) ? 0 : (item.type === "gasto" ? 1 : -1) * plenoDe(item)), 0);
   const apartado = lista.reduce((sum, { cuenta, saldo, libre }) => sum + (enPesos(saldo - libre, cuenta.currency) ?? 0), 0) + sueltos.reduce((sum, item) => sum + (esAhorro(item) ? aporteDe(item) : 0), 0);
   return {
     real,
@@ -579,6 +582,32 @@ function sobranteDe(month, movements, cobro, today = todayISO()) {
 }
 var quedoAfuera = (month, cobro) => Boolean(cobro?.reinicio && month < cobro.reinicio.month);
 
+// shared/compartidos.ts
+var centavos2 = (value) => Math.round(value * 100) / 100;
+var nombreDelGasto = (item) => item.description.replace(/^Transferencia a /, "").trim() || "un gasto";
+var sinCompartir = (item) => item.compartido || item.devuelve ? { ...item, amount: centavos2(item.amount + (item.compartido?.descontado ?? 0) + (item.devuelve && !item.devuelve.todo ? item.devuelve.monto : 0)), compartido: null, devuelve: null } : item;
+function descontarDevoluciones(movements, cobro) {
+  const vuelven = movements.filter((item) => item.type === "ingreso" && item.pagoCon?.startsWith("mov:") && !item.excluded && esSeguro(item));
+  if (vuelven.length === 0) return movements;
+  const porId = new Map(movements.map((item) => [item.id, item]));
+  const nuevos = /* @__PURE__ */ new Map();
+  for (const ingreso of [...vuelven].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const elegido = porId.get(ingreso.pagoCon.slice(4));
+    const base2 = elegido?.mismoQue ? porId.get(elegido.mismoQue.id) : elegido;
+    if (!base2 || base2.type !== "gasto" || !counts(base2) || esAhorro(base2)) continue;
+    const gasto = nuevos.get(base2.id) ?? base2;
+    const mismoMes = currentCycle(cobro, gasto.date) === currentCycle(cobro, ingreso.date);
+    const monto = mismoMes ? centavos2(Math.min(ingreso.amount, gasto.amount)) : 0;
+    const antes = gasto.compartido ?? { descontado: 0, partes: [] };
+    nuevos.set(gasto.id, { ...gasto, amount: centavos2(gasto.amount - monto), compartido: { descontado: centavos2(antes.descontado + monto), partes: [...antes.partes, { id: ingreso.id, nombre: ingreso.counterpartyName ?? "", monto: ingreso.amount, fecha: ingreso.date }] } });
+    const todo = mismoMes && ingreso.amount - monto < 0.01;
+    nuevos.set(ingreso.id, { ...ingreso, amount: todo ? ingreso.amount : centavos2(ingreso.amount - monto), devuelve: { id: gasto.id, nombre: nombreDelGasto(gasto), monto, todo } });
+  }
+  return movements.map((item) => nuevos.get(item.id) ?? item);
+}
+var PARTES = [[1 / 2, 0.06], [1 / 3, 0.02], [2 / 3, 0.02], [1 / 4, 0.02], [3 / 4, 0.02], [1, 0.01]];
+var FRACCIONES = [{ label: "La mitad", parte: 1 / 2 }, { label: "Un tercio", parte: 1 / 3 }, { label: "Todo", parte: 1 }];
+
 // shared/un-pago.ts
 var NINGUNO = "ninguno";
 var CERCA = 7;
@@ -590,7 +619,7 @@ var limpio = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u03
 var GENERICAS = /^(pago|cuota|gasto|servicio|transf|mercado|banco|mensual|tarjeta|debito|total)/;
 var nombra = (fijo, texto) => limpio(fijo).split(/[^a-z0-9]+/).some((word) => word.length >= 4 && !GENERICAS.test(word) && limpio(texto).includes(word));
 var esSuelto = (item) => item.type === "gasto" && Boolean(findProvider(item.source)) && !item.fijoDe && !item.pagoDe && !item.propio && !item.excluded && item.pagoCon !== NINGUNO && item.category !== "ahorro" && esSeguro(item);
-var opcionDeMovimiento = (item) => ({ clave: "mov:" + item.id, monto: item.amount, fecha: item.date, texto: item.description, tarjeta: null });
+var opcionDeMovimiento = (item) => ({ clave: "mov:" + item.id, monto: plenoDe(item), fecha: item.date, texto: item.description, tarjeta: null });
 function lineasDe(statements, cards, movements) {
   const conMails = new Set(movements.filter(esCompraConTarjeta).map((item) => item.source));
   return statements.flatMap((entry) => {
@@ -614,7 +643,8 @@ function parecido(fijo, opcion) {
   if (diferencia < 1) return lejos <= CERCA ? 2 : 1;
   return diferencia <= fijo.monto * PARECIDO && lejos <= CERCA ? 1 : 0;
 }
-var comoEstaba = (item) => item.mismoQue || item.unido ? { ...item, amount: item.unido?.monto ?? item.amount, mismoQue: null, unido: null } : item;
+var sinUnir = (item) => item.mismoQue || item.unido ? { ...item, amount: item.unido?.monto ?? item.amount, mismoQue: null, unido: null } : item;
+var comoEstaba = (item) => sinUnir(sinCompartir(item));
 function resolver(movements, cards, statements) {
   const fijos = movements.filter((item) => item.fijoDe && item.type === "gasto" && !item.excluded && item.amount > 0);
   if (fijos.length === 0) return { enlaces: /* @__PURE__ */ new Map(), dudas: [] };
@@ -656,7 +686,10 @@ function resolver(movements, cards, statements) {
   });
   return { enlaces, dudas };
 }
-function ordenarPagos(todos, cards, statements) {
+function ordenarPagos(todos, cards, statements, cobro) {
+  return descontarDevoluciones(unaSolaVez(todos, cards, statements), cobro);
+}
+function unaSolaVez(todos, cards, statements) {
   const movements = descontarCompras(todos.map(comoEstaba), cards);
   const { enlaces } = resolver(movements, cards, statements);
   if (enlaces.size === 0) return movements;
@@ -716,7 +749,7 @@ var esDiaADia = (item) => item.type === "gasto" && item.source !== "fijo" && ite
 function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobro, inflacion, today, ...extra }) {
   const goals = extra.metas ?? [];
   const ingresoDeclarado = extra.ingresoDeclarado ?? null;
-  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements, cobro);
   const plata = extra.plata ?? null;
   const month = currentCycle(cobro, today);
   const { from, to } = cycleRange(month, cobro);
@@ -956,7 +989,7 @@ function alertaParaAvisar(data, enviadas) {
   return data.alertas.filter((alerta) => turno(alerta) >= 0 && !enviadas.has(data.month + "|" + alerta.clave)).sort((a, b) => turno(a) - turno(b))[0] ?? null;
 }
 function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }) {
-  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements, cobro);
   const n = (value) => value === null ? null : Math.round(value);
   const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && !esAhorro(item) && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
   const nombre = (item) => item.source === "fijo" ? "Gasto fijo" : item.source === "tarjeta" ? "Tarjeta" : data.categorias.find((entry) => entry.category.id === item.category)?.category.name ?? "Otros";
@@ -1002,7 +1035,7 @@ function resumenParaIA(data, { fijos, movements: todos, tarjetas, cobro, today }
     categorias: data.categorias.slice(0, 15).map((entry) => ({ nombre: entry.category.name.slice(0, 40), gastado: n(entry.gastado), limite: n(entry.limite), limite_puesto_por: entry.limiteOrigen === "tuyo" ? "la persona" : entry.limiteOrigen === "auto" ? "el asistente" : null, promedio_mensual: n(entry.promedio), promedio_a_esta_altura: n(entry.habitualHoy) })),
     guia_de_presupuesto: data.guia.map((fila) => ({ renglon: fila.label, porcentaje_guia: fila.percentage, porcentaje_real: n(fila.parte), monto_guia: n(fila.ideal), gastado_y_por_pagar: n(fila.gastado + fila.porPagar) })),
     gastos_fijos: fijos.slice(0, 20).map((row) => ({ nombre: row.item.name.slice(0, 40), monto: n(row.amount), vence: dueDateIn(data.month, row.item.dueDay, cobro), pagado: row.paid })),
-    gastos_mas_grandes: mayores.map((item) => ({ que: sinNombres(item), monto: n(item.amount), categoria: nombre(item), fecha: item.date })),
+    gastos_mas_grandes: mayores.map((item) => ({ que: sinNombres(item), monto: n(item.amount), categoria: nombre(item), fecha: item.date, ...item.compartido ? { compartido: true, pago_en_total: n(plenoDe(item)) } : {} })),
     alertas: data.alertas.filter((alerta) => !alerta.clave.startsWith("grande:")).map((alerta) => alerta.titulo + ": " + alerta.detalle)
   };
 }
@@ -1038,7 +1071,7 @@ var sinOrdenar = (category) => SIN_ORDENAR.includes(category);
 var esDeHoy = (item, today) => item.date === today || diaDe(item.createdAt) === today;
 function porOrdenar(movements, today, cobro) {
   const month = currentCycle(cobro, today);
-  const lista = movements.filter((item) => sinOrdenar(item.category) && !item.revisado && counts(item) && !item.propio && !item.fijoDe && !item.pagoDe && item.amount > 0 && Boolean(findProvider(item.source)) && (inCycle(item.date, month, cobro) || esDeHoy(item, today))).sort((a, b) => Number(esDeHoy(b, today)) - Number(esDeHoy(a, today)) || b.createdAt.localeCompare(a.createdAt));
+  const lista = movements.filter((item) => sinOrdenar(item.category) && !item.revisado && counts(item) && !item.devuelve && !item.propio && !item.fijoDe && !item.pagoDe && item.amount > 0 && Boolean(findProvider(item.source)) && (inCycle(item.date, month, cobro) || esDeHoy(item, today))).sort((a, b) => Number(esDeHoy(b, today)) - Number(esDeHoy(a, today)) || b.createdAt.localeCompare(a.createdAt));
   return { lista, deHoy: lista.filter((item) => esDeHoy(item, today)).length };
 }
 var conQuien = (item) => item.counterpartyName ? (item.type === "gasto" ? "a " : "de ") + item.counterpartyName : "";

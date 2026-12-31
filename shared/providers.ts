@@ -1,13 +1,13 @@
 // Bancos, billeteras y tarjetas que se pueden agregar.
-// "auto" dice qué se trae solo leyendo los mails de esa cuenta (si no tiene, se carga a mano).
+// "auto" dice qué se trae solo leyendo los mails de esa cuenta (si no tiene, se carga a mano o por notificación: shared/atajo.ts). "falta": lo que por mail no entra.
 
 export type ProviderKind = "billetera" | "banco" | "tarjeta" | "servicio";
 // El logo es shared/logos/<id>.webp (160 × 160, a sangre: se recorta en círculo). Si una marca no tiene, se ven sus iniciales.
 // "icon": los servicios sin marca (alquiler, expensas…) usan un ícono de la grilla. "fixedKind": el tipo de gasto fijo que les toca.
-export type Provider = { id: string; name: string; kind: ProviderKind; color: string; auto?: string; icon?: string; fixedKind?: "impuesto" | "suscripcion" | "alquiler" | "servicio" | "otro" };
+export type Provider = { id: string; name: string; kind: ProviderKind; color: string; auto?: string; falta?: string; icon?: string; fixedKind?: "impuesto" | "suscripcion" | "alquiler" | "servicio" | "otro" };
 
 export const PROVIDERS: Provider[] = [
-  { id: "uala", name: "Ualá", kind: "billetera", color: "#2F80ED", auto: "Transferencias que hacés y el resumen de la tarjeta" },
+  { id: "uala", name: "Ualá", kind: "billetera", color: "#2F80ED", auto: "Transferencias que hacés y el resumen de la tarjeta", falta: "Por mail no entran tus compras ni lo que recibís" },
   { id: "mercadopago", name: "Mercado Pago", kind: "billetera", color: "#169C8C", auto: "Pagos, cobros y transferencias" },
   { id: "wallbit", name: "Wallbit", kind: "billetera", color: "#3D4A63", auto: "Dólares que recibís (como ingreso en US$)" },
   { id: "naranjax", name: "Naranja X", kind: "billetera", color: "#F08C2E", auto: "Compras con tu tarjeta de crédito" },
@@ -20,8 +20,8 @@ export const PROVIDERS: Provider[] = [
   { id: "cuentadni", name: "Cuenta DNI", kind: "billetera", color: "#169C8C" },
   { id: "reba", name: "Reba", kind: "billetera", color: "#3D4A63" },
   { id: "cocos", name: "Cocos", kind: "billetera", color: "#2F80ED" },
-  { id: "nacion", name: "Banco Nación", kind: "banco", color: "#2F80ED", auto: "Transferencias que hacés" },
-  { id: "macro", name: "Banco Macro", kind: "banco", color: "#3D4A63", auto: "Transferencias que hacés" },
+  { id: "nacion", name: "Banco Nación", kind: "banco", color: "#2F80ED", auto: "Transferencias que hacés", falta: "Por mail no entran tus compras ni lo que recibís" },
+  { id: "macro", name: "Banco Macro", kind: "banco", color: "#3D4A63", auto: "Transferencias que hacés", falta: "Por mail no entran tus compras ni lo que recibís" },
   { id: "santander", name: "Santander", kind: "banco", color: "#E0475F" },
   { id: "galicia", name: "Galicia", kind: "banco", color: "#F08C2E", auto: "Movimientos por mail (quedan para revisar)" },
   { id: "bbva", name: "BBVA", kind: "banco", color: "#2F80ED" },

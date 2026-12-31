@@ -5,7 +5,7 @@ import { confirmarConexion, type ConnectResult } from "../../../shared/conexion"
 import { supabase, SUPABASE_URL } from "./supabase";
 
 // Conexión con Gmail desde el celular: el mismo botón que la web. Google vuelve a la app (finanzas://conectar).
-export type GmailLink = { email: string | null; name: string | null; providers: string[]; last_sync_at: string | null; last_result: { movimientos?: number; error?: string } | null; watch_expires_at?: string | null };
+export type GmailLink = { email: string | null; name: string | null; providers: string[]; last_sync_at: string | null; last_result: { movimientos?: number; error?: string } | null; watch_expires_at?: string | null; last_push_at?: string | null };
 export type { ConnectResult };
 
 export const isInstant = (link: GmailLink | null) => Boolean(link?.watch_expires_at && new Date(link.watch_expires_at).getTime() > Date.now());
@@ -21,7 +21,7 @@ export function useGmail(userId: string) {
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    let { data, error: loadError } = await supabase.from("gmail_links").select(COLUMNS + ", watch_expires_at").maybeSingle();
+    let { data, error: loadError } = await supabase.from("gmail_links").select(COLUMNS + ", watch_expires_at, last_push_at").maybeSingle();
     if (loadError) ({ data, error: loadError } = await supabase.from("gmail_links").select(COLUMNS).maybeSingle());
     // Si no se pudo leer, no se muestra «Conectá tu Gmail» a quien ya lo tiene conectado: queda el error con Reintentar.
     if (loadError) { setError("No se pudo cargar la conexión con Gmail. Revisá tu conexión."); return; }

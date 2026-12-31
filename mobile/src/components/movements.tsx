@@ -7,7 +7,7 @@ import { findCategory, type Category } from "../../../shared/categorias";
 import { notaDelPago } from "../../../shared/compras-tarjeta";
 import { findPayee } from "../../../shared/destinatarios";
 import { findProvider } from "../../../shared/providers";
-import { esAhorro, hasDetail, noSuma, notaCorta, originLabel, signoDe, textoDelCambio, type Movement } from "../../../shared/movimientos";
+import { apagado, esAhorro, hasDetail, noSuma, notaCorta, originLabel, signoDe, textoDelCambio, type Movement } from "../../../shared/movimientos";
 import { useAuth } from "../lib/auth";
 import { usePayees } from "../lib/payees";
 import { useColors } from "../lib/theme";
@@ -64,12 +64,12 @@ export function MovementRow({ item, categories, onTogglePaid, showDay }: { item:
       <Pressable onPress={() => router.push({ pathname: "/movimiento", params: { id: item.id } })} accessibilityRole="button" accessibilityHint="Abre el detalle del movimiento"
         style={[styles.row, { flex: 1, minWidth: 0 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) || item.excluded ? " · " + notaCorta(item).toLowerCase() : ""}</T>
+          <T numberOfLines={1} color={pending ? colors.muted : undefined} style={{ fontWeight: "500" }}>{title}{pending ? " · pendiente" : ""}{noSuma(item) || item.excluded ? " · " + notaCorta(item).toLowerCase() : item.compartido ? " · compartido" : ""}</T>
           <T variant="small" numberOfLines={1}>{showDay ? diaCorto(item.date) + " · " : ""}{timeLabel(item.createdAt)}{textoDelCambio(item) ? " · " + textoDelCambio(item) : ""}</T>
           {notaDelPago(item) ? <T variant="small" numberOfLines={2}>{notaDelPago(item)}</T> : null}
           <Origin item={item} />
         </View>
-        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
+        <Text style={{ fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"], color: apagado(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
       </Pressable>
     </View>
   );
@@ -86,9 +86,9 @@ export function MovementLine({ item, categories }: { item: Movement; categories:
       <Leading item={item} category={category} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{conDetalle ? item.description : category.name}</T>
-        <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle && !noSuma(item) ? category.name : "", notaCorta(item)].filter(Boolean).join(" · ")}</T>
+        <T variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{[diaCorto(item.date), conDetalle && !apagado(item) ? category.name : "", notaCorta(item)].filter(Boolean).join(" · ")}</T>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: noSuma(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
+      <Text style={{ fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], color: apagado(item) ? colors.muted : item.type === "ingreso" && !esAhorro(item) ? colors.income : colors.text, textDecorationLine: noSuma(item) ? "line-through" : "none" }}>{signoDe(item)}{money(item.amount)}</Text>
     </Pressable>
   );
 }

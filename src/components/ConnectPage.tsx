@@ -8,11 +8,12 @@ import { useAuth } from "./AuthGate";
 import { Card, ErrorBox, sheetLabel as label, Hero } from "./ui";
 import { NewCardSheet, ProviderIcon } from "./sheets";
 import StatementSources from "./StatementSources";
+import IphoneAtajo from "./IphoneAtajo";
 import MercadoPagoCard from "./MercadoPagoCard";
 import CobroForm from "./CobroForm";
 import LocationSettings from "./LocationSettings";
 import { cobroText, currentCycle, cycleText } from "../../shared/cobro";
-import { OTRA_CUENTA, VENCIDO } from "../../shared/conexion";
+import { OTRA_CUENTA, ultimaLectura, VENCIDO } from "../../shared/conexion";
 import { loQueSeLee, rereadText } from "../../shared/movimientos";
 
 const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
@@ -49,6 +50,7 @@ export default function ConnectPage() {
   }, []);
 
   const link = gmail.link;
+  const leido = link && ultimaLectura(link);
   const providers = link?.providers ?? AUTO_PROVIDERS.map((provider) => provider.id);
   const toggle = (id: string) => gmail.setProviders(providers.includes(id) ? providers.filter((entry) => entry !== id) : [...providers, id]);
   const text = query.trim().toLowerCase();
@@ -102,7 +104,7 @@ export default function ConnectPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm">
-              <span className="text-[var(--muted)]">{link.last_sync_at ? "Última lectura: " + new Date(link.last_sync_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Todavía no se leyó"}{link.last_result?.movimientos ? " · " + link.last_result.movimientos + " nuevos" : ""}</span>
+              <span className="text-[var(--muted)]">{leido ? "Última lectura: " + new Date(leido).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Todavía no se leyó"}{link.last_result?.movimientos ? " · " + link.last_result.movimientos + " nuevos" : ""}</span>
               <button type="button" disabled={gmail.busy} onClick={refresh} className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary-text)] disabled:opacity-60"><RefreshCw size={15} className={gmail.busy && !rereading ? "animate-spin" : ""} />{gmail.busy && !rereading ? "Leyendo…" : "Actualizar ahora"}</button>
             </div>
             <div className="space-y-1 px-1 text-sm">
@@ -129,7 +131,7 @@ export default function ConnectPage() {
             {AUTO_PROVIDERS.map((provider) => (
               <label key={provider.id} className={"flex items-center gap-3 py-3 " + (link ? "cursor-pointer" : "")}>
                 <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} />
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{provider.name}</span><span className="block text-xs text-[var(--muted)]">{provider.auto}</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{provider.name}</span><span className="block text-xs text-[var(--muted)]">{provider.auto}{provider.falta && ". " + provider.falta}</span></span>
                 {link && <input type="checkbox" checked={providers.includes(provider.id)} onChange={() => toggle(provider.id)} role="switch" className="interruptor" />}
               </label>
             ))}
@@ -139,6 +141,8 @@ export default function ConnectPage() {
         <p className="flex gap-2 text-xs text-[var(--muted)]"><ShieldCheck size={16} className="shrink-0 text-[var(--income)]" />Solo pedimos permiso para leer: nunca enviamos, borramos ni tocamos tus mails, y solo miramos los avisos de estas cuentas.</p>
         {link && <button type="button" onClick={() => { if (window.confirm("¿Desconectar tu Gmail? Los movimientos que ya se cargaron quedan.")) gmail.disconnect(); }} className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--expense)]">Desconectar Gmail</button>}
       </Card>
+
+      {!/Android/i.test(navigator.userAgent) && <IphoneAtajo userId={user.id} />}
 
       {link && <StatementSources userId={user.id} />}
 

@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { dayText, daysAgoISO, money, parseAmount, parseDay, todayISO } from "../../../shared/format";
 import { A_LA_VISTA, COLORS, porUso } from "../../../shared/categorias";
 import { cambioParaEditar, monedaDe, montoEn } from "../../../shared/monedas";
-import type { Currency, Movement, MovementType } from "../../../shared/movimientos";
+import { plenoDe, type Currency, type Movement, type MovementType } from "../../../shared/movimientos";
 import { cuentasParaSeparar } from "../../../shared/saldos";
 import { useAuth } from "../lib/auth";
 import { useCambioSugerido } from "../lib/cambio";
@@ -56,7 +56,7 @@ function MovementForm({ userId, initialKind, editing }: { userId: string; initia
   const { categories, addCategory } = useCategories(userId);
   const enOtra = Boolean(editing && editing.currency !== "ARS" && editing.original !== null);
   const [kind, setKind] = useState<MovementType>(initialKind);
-  const [amount, setAmount] = useState(editing ? amountText(enOtra ? editing.original : editing.amount + editing.yaSumado) : "");
+  const [amount, setAmount] = useState(editing ? amountText(enOtra ? editing.original : plenoDe(editing)) : "");
   const [category, setCategory] = useState(editing?.category ?? "");
   const [todas, setTodas] = useState(false);
   const [date, setDate] = useState(dayText(editing?.date ?? todayISO()));

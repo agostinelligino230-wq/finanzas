@@ -8,7 +8,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.notificaciones]
-# La llama la app de Android con su propio token de dispositivo (X-Device-Token).
+# La llama la app de Android con su propio token de dispositivo (X-Device-Token) o un atajo de iPhone con su enlace personal.
 verify_jwt = false
 
 [functions.mercadopago]
