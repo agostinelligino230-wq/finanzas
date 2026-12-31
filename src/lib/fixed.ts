@@ -6,6 +6,7 @@ import { shiftMonth } from "./format";
 import { addLinkedExpense, fixedExternalId, payDate, removeLinkedExpense } from "./obligations";
 import { getDollarQuote } from "./dollar";
 import { FIXED_EXPENSE_CATEGORY as EXPENSE_CATEGORY, amountFromRow, fixedDetailColumns, fixedFromRow, fixedPaymentFromRow as paymentFromRow, fixedRowsFor, mergeAmountChanges, scheduled, type AmountChange, type AmountRow, type Fixed, type FixedInput, type FixedPayment as Payment, type FixedPaymentRow as PaymentRow, type FixedRow, type FixedRowView } from "../../shared/fijos";
+import { useVuelta } from "./vuelta";
 // Tipos y cálculos compartidos con la app del celular (shared/fijos.ts).
 export { FIXED_KINDS, FIXED_LABELS, PAYMENT_LABELS, PAYMENT_METHODS, REMINDER_OPTIONS, countedFixedRows, insideStatement, upcomingReminders, type Fixed, type FixedInput, type FixedKind, type FixedRowView, type PaymentMethod } from "../../shared/fijos";
 
@@ -16,6 +17,7 @@ export function useFixed(userId: string, month: string) {
   const [payments, setPayments] = useState<Payment[]>(() => readCache<Payment[]>("payments2:" + month, userId) ?? []);
   const [error, setError] = useState("");
   const [usdRate, setUsdRate] = useState<number | null>(null);
+  const vuelta = useVuelta();
   const hasUsd = items.some((item) => item.currency === "USD");
 
   // Los gastos fijos en dólares se pasan a pesos con la cotización del momento (venta: es lo que cuesta pagarlos).
@@ -42,7 +44,7 @@ export function useFixed(userId: string, month: string) {
       if (!amounts.error) setChanges(((amounts.data ?? []) as AmountRow[]).map(amountFromRow));
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   useEffect(() => {
     setPayments(readCache<Payment[]>("payments2:" + month, userId) ?? []);
@@ -56,7 +58,7 @@ export function useFixed(userId: string, month: string) {
       setPayments(list);
     });
     return () => { active = false; };
-  }, [userId, month]);
+  }, [userId, month, vuelta]);
 
   const setMonthPayments = (update: (current: Payment[]) => Payment[]) => setPayments((current) => { const next = update(current); writeCache("payments2:" + month, userId, next); return next; });
 

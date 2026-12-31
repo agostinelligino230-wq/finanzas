@@ -8,7 +8,7 @@ import { daysAgoISO, parseAmount } from "../../../shared/format";
 import { monedaDe } from "../../../shared/monedas";
 import type { Currency, Movement } from "../../../shared/movimientos";
 import { PROVIDERS } from "../../../shared/providers";
-import { ahorroDeHoy, ajustarAhorro, corregirSobrante, detalleDelSobrante, empezarEn, LO_DE_ANTES, nombreDeMes, preguntaDelSobrante, sobranteDe, type LineaDeAhorro } from "../../../shared/reinicio";
+import { ahorroDeHoy, ajustarAhorro, corregirSobrante, detalleDelSobrante, empezarEn, LO_DE_ANTES, nombreDeMes, preguntaDelSobrante, sobranteDe, veniaDeAntes, type LineaDeAhorro } from "../../../shared/reinicio";
 import { cuentasParaSeparar, EFECTIVO, monedaDeCobro, montoParaEditar, nombreDeCuenta, type Cuenta } from "../../../shared/saldos";
 import { useAuth } from "../lib/auth";
 import { guardarReinicio, saveCobro, useMiCobro } from "../lib/cobro";
@@ -35,9 +35,9 @@ export default function ReinicioScreen() {
 function Empezar({ userId }: { userId: string }) {
   const { corregir } = useLocalSearchParams<{ corregir?: string }>();
   const cobro = useMiCobro(userId);
-  const { all, loaded, error, reload, add } = useMovements(userId);
+  const { all, movements, loaded, error, reload, add } = useMovements(userId);
   const { cuentas, plata, listas } = useCuentas(userId, all, cobro);
-  const [paso, setPaso] = useState<"dia" | "sobro" | "ahorro">("dia");
+  const [elegido, setPaso] = useState<"dia" | "sobro" | "ahorro" | null>(null);
   const [sobro, setSobro] = useState<number | null>(null);
   if (!loaded || !listas) return <Screen title="Empezar de cero"><ErrorBox message={error} onRetry={reload} />{error ? null : <Loading label="Cargando…" />}</Screen>;
 
@@ -55,13 +55,19 @@ function Empezar({ userId }: { userId: string }) {
     return <Sobrante month={month} cobro={cobro} inicial={previsto} boton="Guardar" onSeguir={(monto) => guardar(corregirSobrante(reinicio, month, monto))} onVolver={salir} />;
   }
 
-  const de = conSaldos ? 2 : 3;
+  // Quien recién empieza acaba de decir qué día cobra.
+  const venia = veniaDeAntes(movements, month, cobro);
+  const pasos = (["dia", "sobro", "ahorro"] as const).filter((cada) => (cada === "dia" ? venia : cada === "sobro" ? !conSaldos : true));
+  const paso = elegido ?? pasos[0];
+  const donde = pasos.findIndex((cada) => cada === paso);
+  const volver = () => (donde > 0 ? setPaso(pasos[donde - 1]) : salir());
+  const avance = <Pasos numero={donde + 1} de={pasos.length} />;
   if (paso === "dia") return (
-    <CobroForm current={cobro} boton="Seguir" onCancel={salir} arriba={<Pasos numero={1} de={de} />} onSave={(value) => saveCobro(userId, value)} onDone={() => setPaso(conSaldos ? "ahorro" : "sobro")}
+    <CobroForm current={cobro} boton="Seguir" onCancel={salir} arriba={avance} onSave={(value) => saveCobro(userId, value)} onDone={() => setPaso(conSaldos ? "ahorro" : "sobro")}
       pie={<><T variant="small">{LO_DE_ANTES}</T>{cobro.reinicio ? <VolverAContar desde={cobro.reinicio.month} onVolver={() => guardar(null)} /> : null}</>} />
   );
-  if (paso === "sobro") return <Sobrante key="sobro" pasos={<Pasos numero={2} de={de} />} month={month} cobro={cobro} inicial={sobro ?? previsto} boton="Seguir" onSeguir={async (monto) => { setSobro(monto); setPaso("ahorro"); return true; }} onVolver={() => setPaso("dia")} />;
-  return <Ahorrado key="ahorro" pasos={<Pasos numero={de} de={de} />} movements={all} cuentas={cuentas} month={month} onVolver={() => setPaso(conSaldos ? "dia" : "sobro")} onGuardar={async (lineas) => {
+  if (paso === "sobro") return <Sobrante key="sobro" pasos={avance} month={month} cobro={cobro} inicial={sobro ?? previsto} boton="Seguir" onSeguir={async (monto) => { setSobro(monto); setPaso("ahorro"); return true; }} onVolver={volver} />;
+  return <Ahorrado key="ahorro" pasos={avance} movements={all} cuentas={cuentas} month={month} onVolver={volver} onGuardar={async (lineas) => {
     const cambio: Partial<Record<Currency, number>> = {};
     for (const { currency } of lineas) if (currency !== "ARS" && cambio[currency] === undefined) { const hoy = await cambioSugerido(currency); if (hoy) cambio[currency] = hoy.compra; }
     const { nuevos, falta } = ajustarAhorro(lineas, all, cuentas, month, cobro, cambio);

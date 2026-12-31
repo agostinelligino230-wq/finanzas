@@ -9,6 +9,7 @@ import { entidad, entidadDeMail, entidadDePaquete, type Entidad } from "./entida
 import { officialSignature } from "./autenticidad.ts";
 import { day } from "./texto.ts";
 import { cobroFromRow, descripcionDelSueldo, diaDelSueldo } from "../motor.js";
+import { esDeAntes } from "../arranque.ts";
 import { avisarApp } from "../avisos.ts";
 import type { Aviso, Lectura, Resumen } from "./tipos.ts";
 import type { Mail } from "../gmail.ts";
@@ -53,6 +54,8 @@ export async function leerAviso(admin: SupabaseClient, aviso: Aviso, ctx: Pick<C
 }
 
 export async function procesarAviso(admin: SupabaseClient, aviso: Aviso, ctx: Contexto): Promise<Resultado> {
+  // De antes de que todo arrancara de cero: ni se lee ni se guarda.
+  if (esDeAntes(aviso.recibido)) return { estado: "ignored", proveedor: null, reconocido: false, leido: false };
   const leido = await leerAviso(admin, aviso, ctx);
   // No es de ninguna entidad (o la persona no la eligió): no se guarda nada.
   if (!leido) return { estado: "ignored", proveedor: null, reconocido: false, leido: false };
@@ -96,7 +99,11 @@ export async function procesarAviso(admin: SupabaseClient, aviso: Aviso, ctx: Co
   if (lectura.propia) Object.assign(movement, { own_transfer: true, account: lectura.aCuenta ?? null }, await sueldoOPase(admin, ctx.userId, ent.id, movement.date));
   const saved = await ingest(admin, ctx.userId, movement, notice);
   // Movimiento nuevo por mail: aviso propio de la app (si llegó por notificación, el banco ya avisó). De un pase entre cuentas propias no se avisa.
-  if (saved.estado === "new" && aviso.canal === "mail" && !("excluded" in movement)) await avisarApp(admin, ctx.userId, movement, ent.nombre, aviso.recibido);
+  if (saved.estado === "new" && aviso.canal === "mail" && !("excluded" in movement)) {
+    // El sueldo que se pasa unos días antes es del mes que empieza: hoy no cambia lo que queda, y hay que decirlo.
+    const cuando = movement.date > day(aviso.recibido) ? " · Cuenta desde el " + Number(movement.date.slice(8)) + "/" + Number(movement.date.slice(5, 7)) : "";
+    await avisarApp(admin, ctx.userId, { ...movement, description: movement.description + cuando }, ent.nombre, aviso.recibido);
+  }
   return { ...base, leido: true, ...saved };
 }
 

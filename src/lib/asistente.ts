@@ -13,6 +13,7 @@ import { todayISO } from "./format";
 import { useMetas } from "./metas";
 import { useMovements } from "./movements";
 import { analizar, errorDelAsistente, limiteFromRow, type Analisis, type Limite, type LimiteRow } from "../../shared/asistente";
+import { useVuelta } from "./vuelta";
 // El motor (cuentas y alertas) lo comparten la web y los avisos al celular (shared/asistente.ts).
 export * from "../../shared/asistente";
 
@@ -26,6 +27,7 @@ export function useLimites(userId: string) {
   const [ingreso, setIngreso] = useState<number | null>(() => readCache<number | null>("monthly_income", userId) ?? null);
   const [repaso, setRepaso] = useState<boolean | null>(null); // El aviso de las 22. null: todavía no se sabe.
   const [error, setError] = useState("");
+  const vuelta = useVuelta();
 
   useEffect(() => { writeCache("monthly_income", userId, ingreso); }, [ingreso, userId]);
   useEffect(() => { writeCache("spending_limits", userId, limites); }, [limites, userId]);
@@ -43,7 +45,7 @@ export function useLimites(userId: string) {
     supabase.from("user_settings").select("monthly_income").maybeSingle().then(({ data, error: loadError }) => { if (active && !loadError) setIngreso(data?.monthly_income ? Number(data.monthly_income) : null); });
     supabase.from("user_settings").select("daily_review").maybeSingle().then(({ data, error: loadError }) => { if (active && !loadError) setRepaso(data?.daily_review !== false); }); // Migración 022.
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   const guardarIngreso = async (amount: number | null) => {
     if (!supabase) return false;

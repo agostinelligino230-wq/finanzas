@@ -6,6 +6,7 @@ import type { Cobro } from "../../shared/cobro";
 import { getDollarQuote } from "../../shared/dollar";
 import type { Movement } from "../../shared/movimientos";
 import { claveDeCuenta, corregirSaldo, cuentaFromRow, plataDe, type Cuenta, type CuentaRow, type MonedaDeCuenta } from "../../shared/saldos";
+import { useVuelta } from "./vuelta";
 
 export async function guardarDondeCobra(userId: string, provider: string | null) {
   if (!supabase) return false;
@@ -31,6 +32,7 @@ export function useCuentas(userId: string, movements: Movement[], cobro: Cobro |
   useEffect(() => { writeCache("pay_account", userId, cobraEn); }, [cobraEn, userId]);
 
   // Si la base todavía no tiene la migración 021, todo sigue como antes: sin saldos.
+  const vuelta = useVuelta();
   useEffect(() => {
     if (!supabase) return;
     let active = true;
@@ -41,7 +43,7 @@ export function useCuentas(userId: string, movements: Movement[], cobro: Cobro |
     });
     supabase.from("user_settings").select("pay_account").maybeSingle().then(({ data, error: loadError }) => { if (active && !loadError) setCobraEn((data?.pay_account as string | null | undefined) ?? null); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   const hayDolares = cuentas.some((cuenta) => cuenta.currency === "USD");
   useEffect(() => {

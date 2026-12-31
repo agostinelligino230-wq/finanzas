@@ -9,7 +9,7 @@ import { findCategory } from "../../../../shared/categorias";
 import { compararConElAnterior } from "../../../../shared/comparar";
 import { esAhorro, monthTotals, type MovementType } from "../../../../shared/movimientos";
 import { repartir } from "../../../../shared/prisma";
-import { ahorroDeHoy, ofrecerReinicio, sobranteDe, textoDeAhorro, textoDelSobrante } from "../../../../shared/reinicio";
+import { ahorroDeHoy, ofrecerReinicio, sobranteDe, sueldoAdelantado, textoDeAhorro, textoDelAdelantado, textoDelSobrante, veniaDeAntes } from "../../../../shared/reinicio";
 import { porOrdenar, textoEnInicio } from "../../../../shared/repaso";
 import { loQueQueda, notaDeLoQueQueda, tituloDeLoQueQueda } from "../../../../shared/saldos";
 import { useAuth } from "../../lib/auth";
@@ -36,6 +36,7 @@ import { Seccion } from "../../components/Seccion";
 import { StatementSources } from "../../components/statements";
 import { UbicacionAlAbrir } from "../../components/ubicacion";
 import { Button, ErrorBox, IconButton, Loading, Numero, Screen, T, TituloSeccion } from "../../components/ui";
+import { useMes } from "../../lib/mes";
 
 const ULTIMOS = 5; // Cuántos movimientos se ven en Inicio; el resto, en Movimientos.
 const MARGEN = 20;
@@ -48,7 +49,7 @@ export default function Home() {
   const data = useMovements(userId);
   const { categories } = useCategories(userId);
   const cobro = useMiCobro(userId);
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const [tab, setTab] = useState<MovementType>("gasto");
   const { analisis, ingreso, cuentas: saldos } = useAsistente(userId);
   const fase = useFase();
@@ -68,7 +69,9 @@ export default function Home() {
   const available = loQueQueda(plata, totals.available + sobrante);
   const aviso = notaDeLoQueQueda(plata);
   const repaso = useMemo(() => (known && enCurso ? porOrdenar(data.all, todayISO(), cobro) : { lista: [], deHoy: 0 }), [known, enCurso, data.all, cobro]);
-  const reinicio = useMemo(() => (known && enCurso ? ofrecerReinicio(data.movements, cobro) : null), [known, enCurso, data.movements, cobro]);
+  const reinicio = useMemo(() => (known && enCurso ? ofrecerReinicio(cobro) : null), [known, enCurso, cobro]);
+  // Con los saldos cargados esa plata ya está en las cuentas.
+  const adelantado = useMemo(() => (known && enCurso && !plata?.real ? sueldoAdelantado(data.movements, month, cobro) : null), [known, enCurso, plata?.real, data.movements, month, cobro]);
   const aparte = useMemo(() => (known && enCurso ? textoDeAhorro(ahorroDeHoy(data.all, saldos.cuentas)) : ""), [known, enCurso, data.all, saldos.cuentas]);
   const waiting = !known && !data.error;
   const agrupar = useMemo(() => (type: MovementType) => {
@@ -121,6 +124,11 @@ export default function Home() {
             <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{aviso.texto} <Text style={{ fontWeight: "600", color: colors.primaryText }}>{aviso.enlace}</Text></T>
           </Pressable>
         ) : null}
+        {adelantado ? (
+          <Pressable accessibilityRole="button" onPress={() => setMonth(shiftMonth(month, 1))} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, lineHeight: 20 }} color={colors.muted}>{textoDelAdelantado(adelantado, month)} <Text style={{ fontWeight: "600", color: colors.primaryText }}>{"Ver\u00a0" + nombreDelMes(shiftMonth(month, 1))}</Text></T>
+          </Pressable>
+        ) : null}
         {known && totals.pending > 0 ? nota("Incluye " + money(totals.pending) + " que todavía no pagaste") : null}
         {enOtraMoneda ? (
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/cotizacion", params: { mes: month } })} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
@@ -149,7 +157,7 @@ export default function Home() {
       </View>
 
       <ErrorBox message={data.error} onRetry={data.reload} />
-      {enCurso ? <ReinicioEnInicio month={reinicio}><PreguntaEnInicio userId={userId} month={month} saldos={saldos} /></ReinicioEnInicio> : null}
+      {enCurso ? <ReinicioEnInicio month={reinicio} venia={reinicio !== null && veniaDeAntes(data.movements, reinicio, cobro)}><PreguntaEnInicio userId={userId} month={month} saldos={saldos} /></ReinicioEnInicio> : null}
       {repaso.lista.length > 0 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push("/repaso")} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
           <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{textoEnInicio(repaso.lista.length, repaso.deHoy)}</T><Text style={{ fontSize: 16, fontWeight: "600", color: colors.primaryText }}>Ordenar</Text>

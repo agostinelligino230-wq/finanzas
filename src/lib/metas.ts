@@ -5,6 +5,7 @@ import type { Plan } from "../../shared/metas";
 import { readCache, writeCache } from "./cache";
 import type { Movement } from "./movements";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 export type NuevaMeta = { name: string; target: number; saved: number; plan: Plan | null };
 // saved solo si se corrigió a mano: lo que se escribe pasa a ser el punto de partida y desde ahí se sigue sumando solo.
@@ -21,6 +22,7 @@ export async function crearMeta(userId: string, { name, target, saved, plan }: N
 export function useMetas(userId: string, movements: Movement[], cobro: Cobro | null) {
   const [goals, setGoals] = useState<Goal[]>(() => readCache<Goal[]>("savings_goals", userId) ?? (readCache<GoalRow[]>("raw:savings_goals", userId) ?? []).map(goalFromRow));
   const [error, setError] = useState("");
+  const vuelta = useVuelta();
   useEffect(() => { writeCache("savings_goals", userId, goals); }, [goals, userId]);
   useEffect(() => {
     if (!supabase) return;
@@ -30,7 +32,7 @@ export function useMetas(userId: string, movements: Movement[], cobro: Cobro | n
       if (loadError) setError("No se pudieron cargar las metas."); else setGoals(((data ?? []) as GoalRow[]).map(goalFromRow));
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
   const { metas, sinMeta } = useMemo(() => metasConMovimientos(goals, movements, cobro), [goals, movements, cobro]);
 
   const crear = async (nueva: NuevaMeta) => {

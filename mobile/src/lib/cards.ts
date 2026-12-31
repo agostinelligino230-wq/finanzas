@@ -9,6 +9,7 @@ import { createStore } from "./store";
 import { useMiCobro } from "./cobro";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 // Tarjetas, sus cuotas y fijos, los resúmenes que llegaron y lo que se pagó cada mes (lo mismo que en la web).
 const store = createStore<CardsState & { loaded: boolean }>({ cards: [], items: [], statements: [], payments: [], loaded: false });
@@ -20,9 +21,9 @@ export function useCards(userId: string) {
   const [refreshing, setRefreshing] = useState(false);
   const set = (update: (current: CardsState) => CardsState) => store.set(userId, (current) => ({ ...update(current), loaded: current.loaded }));
 
-  const reload = useCallback(async () => {
+  const cargar = useCallback(async (callado: boolean) => {
     if (!supabase) return;
-    setRefreshing(true);
+    if (!callado) setRefreshing(true);
     const [cards, items, statements, payments] = await Promise.all([
       supabase.from("credit_cards").select("*").order("created_at", { ascending: true }),
       supabase.from("card_items").select("*").order("created_at", { ascending: true }),
@@ -38,7 +39,9 @@ export function useCards(userId: string) {
     }));
   }, [userId]);
 
-  useEffect(() => { reload(); }, [reload]);
+  const reload = useCallback(() => cargar(false), [cargar]);
+  const vuelta = useVuelta();
+  useEffect(() => { cargar(vuelta > 0); }, [cargar, vuelta]);
 
   // Las acciones que fallan avisan arriba de la pantalla (la lista puede estar scrolleada); el error fijo queda para la carga.
   const fail = (message: string) => { toast(message + " Revisá tu conexión."); return false; };

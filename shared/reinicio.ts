@@ -32,17 +32,26 @@ export function acumuladoDe(movements: Movement[], cobro?: Cobro | null, today =
   return sobranteDe(month, movements, cobro, today) + monthTotals(movements, month, cobro).available;
 }
 
-// Los primeros días de un mes, a quien ya venía usando la app y nunca empezó de cero. null: no hay que ofrecerlo.
-export function ofrecerReinicio(movements: Movement[], cobro?: Cobro | null, today = todayISO()): string | null {
+// Los primeros días de un mes, a quien nunca dijo con cuánto arrancó. null: no hay que ofrecerlo.
+export function ofrecerReinicio(cobro?: Cobro | null, today = todayISO()): string | null {
   if (cobro?.reinicio) return null;
   const month = currentCycle(cobro, today);
-  const { from } = cycleRange(month, cobro);
-  return dias(from, today) < DIAS_PARA_OFRECERLO && movements.some((item) => counts(item) && item.date < from) ? month : null;
+  return dias(cycleRange(month, cobro).from, today) < DIAS_PARA_OFRECERLO ? month : null;
 }
+
+// Ya venía usando la app: tiene movimientos de antes de ese mes.
+export const veniaDeAntes = (movements: Movement[], month: string, cobro?: Cobro | null) => movements.some((item) => counts(item) && item.date < cycleRange(month, cobro).from);
 
 // Empezar en ese mes, o corregir con cuánto arrancó si ya había empezado antes.
 export const empezarEn = (month: string, sobrante: number): Reinicio => ({ month, sobrantes: { [month]: sobrante } });
 export const corregirSobrante = (reinicio: Reinicio, month: string, sobrante: number): Reinicio => ({ ...reinicio, sobrantes: { ...reinicio.sobrantes, [month]: sobrante } });
+
+// El sueldo que llegó unos días antes es del mes que empieza (diaDelSueldo): hasta ese día no suma, y hay que decirlo para que no parezca perdido.
+export function sueldoAdelantado(movements: Movement[], month: string, cobro?: Cobro | null) {
+  const { from, to } = cycleRange(shiftMonth(month, 1), cobro);
+  const monto = movements.reduce((sum, item) => (counts(item) && item.propio && item.type === "ingreso" && item.date >= from && item.date <= to ? sum + item.amount : sum), 0);
+  return monto > 0 ? { monto: Math.round(monto), desde: from } : null;
+}
 
 // ---------- Lo ahorrado hasta ese día ----------
 
@@ -100,5 +109,8 @@ const fecha = (day: string) => Number(day.slice(8, 10)) + "/" + Number(day.slice
 export const textoDelSobrante = (month: string, sobrante: number) => "Incluye " + money(sobrante) + " que te sobraron de " + nombreDeMes(shiftMonth(month, -1));
 export const preguntaDelSobrante = (month: string) => "¿Cuánto te había sobrado de " + nombreDeMes(shiftMonth(month, -1)) + "?";
 export const detalleDelSobrante = (month: string, cobro?: Cobro | null) => "Lo que tenías para gastar antes del " + fecha(cycleRange(month, cobro).from) + ", cuando arrancó tu " + nombreDeMes(month) + ". Sin contar el sueldo nuevo ni lo que tenés ahorrado.";
-export const invitacion = (month: string) => ({ titulo: "Arrancó " + nombreDeMes(month), detalle: "Decime cuánto te sobró y cuánto tenés ahorrado, y los números empiezan de cero." });
+export const invitacion = (month: string, venia: boolean) => (venia
+  ? { titulo: "Arrancó " + nombreDeMes(month), detalle: "Decime cuánto te sobró y cuánto tenés ahorrado, y los números empiezan de cero.", boton: "Empezar de cero" }
+  : { titulo: "¿Con cuánto arrancás " + nombreDeMes(month) + "?", detalle: "Decime cuánto te sobró y cuánto tenés ahorrado, así lo que ves es lo que tenés.", boton: "Completar" });
+export const textoDelAdelantado = ({ monto, desde }: { monto: number; desde: string }, month: string) => "Ya entró tu sueldo de " + nombreDeMes(shiftMonth(month, 1)) + ": " + money(monto) + ". Suma desde el " + fecha(desde) + ".";
 export const LO_DE_ANTES = "Lo de antes no se borra: queda en cada mes para mirarlo, pero ya no suma ni se compara.";

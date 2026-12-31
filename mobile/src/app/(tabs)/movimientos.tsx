@@ -16,6 +16,7 @@ import { Cargar } from "../../components/Cargar";
 import { MovementLine, ReviewList } from "../../components/movements";
 import { Cabecera } from "../../components/Perfil";
 import { Button, Card, ErrorBox, IconButton, Loading, Screen, T } from "../../components/ui";
+import { useMes } from "../../lib/mes";
 
 type Filter = "todos" | "gasto" | "ingreso";
 const FILTROS: { value: Filter; label: string }[] = [{ value: "todos", label: "Todos" }, { value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }];
@@ -29,7 +30,7 @@ export default function Movements() {
   const data = useMovements(userId);
   const { categories } = useCategories(userId);
   const cobro = useMiCobro(userId);
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const [filter, setFilter] = useState<Filter>("todos");
   const [buscando, setBuscando] = useState(false);
   const [query, setQuery] = useState("");

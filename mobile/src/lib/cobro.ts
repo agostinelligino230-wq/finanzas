@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { cobroFromRow, COBRO_COLUMNS, COBRO_SIN_REINICIO, cobroToRow, reinicioToRow, SIN_DIA, type Cobro, type CobroRow, type Reinicio } from "../../../shared/cobro";
 import { createStore } from "./store";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 // Día de cobro de la persona. undefined = cargando; null = nunca lo eligió (se le pregunta al entrar).
 // Va envuelto: el store devuelve «vacío» para un null guardado (usa ??) y quedaría cargando para siempre.
@@ -11,8 +12,8 @@ const loading = new Set<string>();
 async function load(userId: string) {
   if (!supabase || loading.has(userId)) return;
   loading.add(userId);
-  // Si no se pudo leer (sin conexión, o falta la migración 013), se sigue con el mes de calendario sin trabar la entrada.
-  let valor: Cobro | null = SIN_DIA;
+  // undefined: no se pudo leer (sin conexión, o falta la migración 013).
+  let valor: Cobro | null | undefined;
   try {
     const base = supabase;
     const leer = (columnas: string) => base.from("user_settings").select(columnas).maybeSingle();
@@ -21,17 +22,23 @@ async function load(userId: string) {
     const { data, error } = respuesta;
     if (!error) valor = data ? cobroFromRow(data as unknown as CobroRow) : null;
   } catch {
-    // Queda SIN_DIA.
+    // Queda sin leer.
   }
   loading.delete(userId);
-  store.set(userId, () => ({ valor }));
+  store.set(userId, (actual) => {
+    // La primera vez, sin poder leer, se sigue con el mes de calendario sin trabar la entrada.
+    if (!actual) return { valor: valor === undefined ? SIN_DIA : valor };
+    // Al volver a la app: en la bienvenida, o si no se pudo leer o no cambió, todo sigue igual. Si se borraron sus datos (null), otra vez la bienvenida.
+    return actual.valor === null || valor === undefined || JSON.stringify(valor) === JSON.stringify(actual.valor) ? actual : { valor };
+  });
 }
 
 export function useCobro(userId: string | undefined) {
   const value = store.useValue(userId ?? "");
+  const vuelta = useVuelta();
   useEffect(() => {
-    if (userId && !store.has(userId)) load(userId);
-  }, [userId]);
+    if (userId && (vuelta > 0 || !store.has(userId))) load(userId);
+  }, [userId, vuelta]);
   return userId ? value?.valor : undefined;
 }
 

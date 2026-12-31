@@ -11,6 +11,7 @@ import { useAuth } from "./AuthGate";
 import IconColorPicker from "./IconColorPicker";
 import { Card, CategoryIcon, ErrorBox, MonthPicker, Sheet, sheetField as field, sheetLabel as label, Hero, Numero } from "./ui";
 import { CardItemSheet, NewCardSheet, PaySheet, ProviderIcon, type ItemDraft } from "./sheets";
+import { useMes } from "../lib/mes";
 
 const ICONS = { impuesto: Zap, suscripcion: CardIcon, alquiler: Home, servicio: Wifi, otro: MoreHorizontal };
 
@@ -169,7 +170,7 @@ type Paying = { kind: "fijo"; row: FixedRowView } | { kind: "tarjeta"; card: Cre
 
 export default function FixedExpensesPage() {
   const { user, cobro } = useAuth();
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const fixed = useFixed(user.id, month);
   const cardsData = useCards(user.id);
   const { cards, items, statements, payments } = cardsData;

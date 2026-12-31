@@ -4,6 +4,7 @@ import type { Plan } from "../../../shared/metas";
 import { createStore } from "./store";
 import { toast } from "../components/Toast";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 // Metas de ahorro (las mismas que en la web).
 const store = createStore<Goal[]>([]);
@@ -23,7 +24,8 @@ export function useSavings(userId: string) {
     store.set(userId, () => ((data ?? []) as GoalRow[]).map(goalFromRow));
   }, [userId]);
 
-  useEffect(() => { reload(); }, [reload]);
+  const vuelta = useVuelta();
+  useEffect(() => { reload(); }, [reload, vuelta]);
 
   const crear = async ({ name, target, saved, plan }: NuevaMeta) => {
     if (!supabase) return false;

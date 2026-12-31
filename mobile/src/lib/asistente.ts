@@ -14,6 +14,7 @@ import { useMovements } from "./movements";
 import { useSavings } from "./savings";
 import { createStore } from "./store";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 // El motor (cuentas y alertas) es el mismo que usa la web (shared/asistente.ts).
 export * from "../../../shared/asistente";
 
@@ -59,7 +60,8 @@ export function useAsistente(userId: string) {
     }));
   }, [userId]);
 
-  useEffect(() => { loadAjustes(); }, [loadAjustes]);
+  const vuelta = useVuelta();
+  useEffect(() => { loadAjustes(); }, [loadAjustes, vuelta]);
   // Mientras llega la inflación, o si no se pudo traer, se compara sin ajustar.
   useEffect(() => { getInflacion().then((data) => { if (data) inflacionStore.set("todos", () => data); }); }, []);
 

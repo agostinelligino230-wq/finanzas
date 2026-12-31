@@ -7,9 +7,9 @@ import { cobroFromRow, currentCycle, cycleRange, diaDeCobro, type Cobro } from "
 import { compararConElAnterior } from "../shared/comparar";
 import { shiftMonth } from "../shared/format";
 import { fromRow, monthTotals, type Movement, type MovementRow, type NewMovement } from "../shared/movimientos";
-import { acumuladoDe, ahorroDeHoy, ajustarAhorro, corregirSobrante, empezarEn, ofrecerReinicio, sobranteDe, textoDeAhorro } from "../shared/reinicio";
+import { acumuladoDe, ahorroDeHoy, ajustarAhorro, corregirSobrante, empezarEn, ofrecerReinicio, sobranteDe, sueldoAdelantado, textoDeAhorro, textoDelAdelantado, veniaDeAntes } from "../shared/reinicio";
 import { categoriasPara } from "../shared/repaso";
-import { plataDe, separados, separarPara } from "../shared/saldos";
+import { diaDelSueldo, plataDe, separados, separarPara } from "../shared/saldos";
 
 const ULTIMO: Cobro = { dia: null, ultimoHabil: true };
 let numero = 0;
@@ -71,13 +71,14 @@ test("Pris cuenta lo que sobró y no compara con los meses de antes", () => {
   assert.deepEqual([correr(con(150_000), plata).disponible, correr(con(150_000), plata).sobrante], [400_000, 0]);
 });
 
-test("se ofrece los primeros días del mes, a quien ya tenía movimientos y nunca empezó de cero", () => {
-  assert.equal(ofrecerReinicio(diciembre, ULTIMO, "2026-12-31"), "2027-01");
-  assert.equal(ofrecerReinicio(diciembre, ULTIMO, "2027-01-09"), "2027-01");
-  assert.equal(ofrecerReinicio(diciembre, ULTIMO, "2027-01-15"), null);
-  assert.equal(ofrecerReinicio(diciembre, ULTIMO, "2026-12-29"), null);
-  assert.equal(ofrecerReinicio(enero, ULTIMO, "2027-01-02"), null);
-  assert.equal(ofrecerReinicio(diciembre, con(0), "2027-01-02"), null);
+test("se ofrece los primeros días del mes, a quien nunca dijo con cuánto arrancó", () => {
+  assert.equal(ofrecerReinicio(ULTIMO, "2026-12-31"), "2027-01");
+  assert.equal(ofrecerReinicio(ULTIMO, "2027-01-09"), "2027-01");
+  assert.equal(ofrecerReinicio(ULTIMO, "2027-01-15"), null);
+  assert.equal(ofrecerReinicio(ULTIMO, "2026-12-29"), null);
+  assert.equal(ofrecerReinicio(con(0), "2027-01-02"), null);
+  // A quien recién empieza no se le habla de lo de antes ni se le vuelve a preguntar qué día cobra.
+  assert.deepEqual([veniaDeAntes(diciembre, "2027-01", ULTIMO), veniaDeAntes(enero, "2027-01", ULTIMO), veniaDeAntes([], "2027-01", ULTIMO)], [true, false, false]);
 });
 
 test("lo ahorrado de antes queda aparte sin restar de lo que entró en ningún mes", () => {
@@ -127,4 +128,14 @@ test("las categorías nuevas se sugieren solas y no pisan las que creó la perso
   const lista = todasLasCategorias([propia]);
   assert.deepEqual([lista.filter((item) => /comida r/i.test(item.name)).map((item) => item.id), lista.length], [["c:1"], DEFAULT_CATEGORIES.length]);
   assert.equal(new Set(DEFAULT_CATEGORIES.map((item) => item.kind + item.id)).size, DEFAULT_CATEGORIES.length);
+});
+
+test("el sueldo que llega unos días antes de que empiece su mes no suma todavía, y se avisa desde cuándo", () => {
+  const dia5: Cobro = { dia: 5, ultimoHabil: false };
+  const pase = entra(diaDelSueldo("2026-12-30", dia5), 1_200_000, { own_transfer: true, source: "bna", created_at: "2026-12-30T15:00:00Z" });
+  const movements = [...diciembre, pase];
+  assert.deepEqual(sueldoAdelantado(movements, "2026-12", dia5), { monto: 1_200_000, desde: "2027-01-05" });
+  assert.equal(textoDelAdelantado(sueldoAdelantado(movements, "2026-12", dia5)!, "2026-12").replace(/\u00a0/g, " "), "Ya entró tu sueldo de enero: $ 1.200.000. Suma desde el 5/1.");
+  assert.equal(sueldoAdelantado(movements, "2027-01", dia5), null);
+  assert.equal(sueldoAdelantado([...diciembre, entra("2027-01-05", 50_000)], "2026-12", dia5), null); // Cargado a mano con fecha futura: todavía no entró.
 });

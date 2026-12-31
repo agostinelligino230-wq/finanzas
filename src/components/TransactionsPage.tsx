@@ -12,6 +12,7 @@ import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
 import { counts, esAhorro, useMovements, type Movement } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { ReviewCard } from "./ReviewCard";
+import { useMes } from "../lib/mes";
 
 type Filter = "todos" | "gasto" | "ingreso";
 const FILTROS: { value: Filter; label: string }[] = [{ value: "todos", label: "Todos" }, { value: "gasto", label: "Gastos" }, { value: "ingreso", label: "Ingresos" }];
@@ -48,7 +49,7 @@ export default function TransactionsPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const open = all.find((item) => item.id === detail) ?? null;
   const { categories } = useCategories(user.id);
-  const [month, setMonth] = useState(() => currentCycle(cobro));
+  const [month, setMonth] = useMes(cobro);
   const [filter, setFilter] = useState<Filter>("todos");
   const [buscando, setBuscando] = useState(false);
   const [query, setQuery] = useState("");

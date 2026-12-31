@@ -7,6 +7,7 @@ import { claveDeCuenta, corregirSaldo, cuentaFromRow, plataDe, type Cuenta, type
 import { toast } from "../components/Toast";
 import { createStore } from "./store";
 import { supabase } from "./supabase";
+import { useVuelta } from "./vuelta";
 
 // El saldo de cada cuenta, lo apartado y dónde cobra (lo mismo que en la web, src/lib/cuentas.ts). Las cuentas están en shared/saldos.ts.
 const store = createStore<{ cuentas: Cuenta[]; cobraEn: string | null; cargadas: boolean }>({ cuentas: [], cobraEn: null, cargadas: false });
@@ -28,7 +29,8 @@ export function useCuentas(userId: string, movements: Movement[], cobro: Cobro |
       cobraEn: ajustes.error ? current.cobraEn : (ajustes.data?.pay_account as string | null | undefined) ?? null, cargadas: true,
     }));
   }, [userId]);
-  useEffect(() => { reload(); }, [reload]);
+  const vuelta = useVuelta();
+  useEffect(() => { reload(); }, [reload, vuelta]);
 
   const hayDolares = cuentas.some((cuenta) => cuenta.currency === "USD");
   useEffect(() => {

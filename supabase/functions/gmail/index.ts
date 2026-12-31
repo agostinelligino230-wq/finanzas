@@ -14,6 +14,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getDocumentProxy } from "npm:unpdf@1.8.1";
 import { confirmarPendiente, dejarPendiente, olvidarPedido, pedidoVigente, tomarPedido, vuelta } from "../_shared/conexion.ts";
 import { GOOGLE_TOKEN_URL, accessToken, base64url, fullMail, gmailGet, searchIds, stopWatch, watch, type Mail } from "../_shared/gmail.ts";
+import { buscarDesde } from "../_shared/arranque.ts";
 import { BUSQUEDA, LEIDOS_POR_MAIL } from "../_shared/lectores/mail.ts";
 import { avisoDeMail, cotizacionPorDia, leerAviso, procesarAviso, type Leido } from "../_shared/lectores/procesar.ts";
 import type { Resumen } from "../_shared/lectores/tipos.ts";
@@ -644,7 +645,7 @@ function pdfParts(part: MailPart, found: MailPart[] = []) {
 
 // Busca los últimos resúmenes con PDF (uno por tarjeta) y los anota para preguntarte si los analizamos.
 async function discoverStatements(access: string, link: Link) {
-  const query = 'has:attachment filename:pdf newer_than:75d {resumen "estado de cuenta" liquidacion liquidación} {tarjeta visa mastercard master amex "american express" cabal naranja crédito credito}';
+  const query = 'has:attachment filename:pdf ' + buscarDesde(75) + ' {resumen "estado de cuenta" liquidacion liquidación} {tarjeta visa mastercard master amex "american express" cabal naranja crédito credito}';
   const list = await gmailGet(access, "messages?maxResults=40&q=" + encodeURIComponent(query));
   const latest = new Map<string, Record<string, unknown>>();
   for (const item of (list.messages ?? []) as { id: string }[]) {

@@ -7,6 +7,7 @@
 // POST sin sesión → 401.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { confirmarPendiente, dejarPendiente, olvidarPedido, pedidoVigente, tomarPedido, vuelta } from "../_shared/conexion.ts";
+import { diasDesdeElArranque, esDeAntes } from "../_shared/arranque.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -156,7 +157,8 @@ const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, yea
 const titleCase = (text: string) => text.toLowerCase().replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
 const clean = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
 
-async function sync(link: Link, days: number) {
+async function sync(link: Link, dias: number) {
+  const days = diasDesdeElArranque(dias);
   const access = await validAccess(link);
   if (!access) {
     await admin.from("mp_links").update({ last_result: { error: "permiso" } }).eq("user_id", link.user_id);
@@ -186,6 +188,7 @@ async function sync(link: Link, days: number) {
   for (const pago of ordenados) {
     const leido = leerPago(pago, me);
     const cuando = new Date(pago.date_approved ?? pago.date_created ?? Date.now());
+    if (esDeAntes(cuando)) continue;
     // Un pago que todavía no se aprobó se vuelve a mirar cuando cambie de estado.
     const clave = "pago:" + pago.id + (pago.status === "approved" ? "" : ":" + (pago.status ?? "?"));
     const { estado, movimiento } = await ingresar(link.user_id, leido, {
@@ -205,6 +208,7 @@ async function sync(link: Link, days: number) {
     fuentes.reporte = result.filas ? result.filas.length : result.estado;
     for (const fila of result.filas ?? []) {
       if (fila.sourceId && pagos.has(fila.sourceId)) continue; // Ya vino en la lista de pagos.
+      if (esDeAntes(fila.cuando)) continue;
       const { estado, movimiento } = await ingresar(link.user_id, fila, {
         clave: "reporte:" + fila.clave, titulo: fila.descripcion, cuando: fila.cuando, opRef: fila.opRef, idExterno: "mpapi:rep:" + fila.clave,
         cuerpo: fila.cuerpo,

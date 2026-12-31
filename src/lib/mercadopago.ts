@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { confirmarConexion } from "../../shared/conexion";
+import { useVuelta } from "./vuelta";
 
 // Mercado Pago por API (versión de prueba): un botón lleva a la pantalla oficial de Mercado Pago, la persona
 // autoriza y la app trae sus movimientos. El permiso queda cifrado en el servidor y nunca es visible en la app.
@@ -31,7 +32,8 @@ export function useMercadoPago(userId: string) {
     setLoaded(true);
   }, []);
 
-  useEffect(() => { load(); }, [load, userId]);
+  const vuelta = useVuelta();
+  useEffect(() => { load(); }, [load, userId, vuelta]);
 
   const connect = async () => {
     if (!supabase) return;

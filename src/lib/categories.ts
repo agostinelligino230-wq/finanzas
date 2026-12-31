@@ -8,6 +8,7 @@ import { supabase } from "./supabase";
 import { readCache, writeCache } from "./cache";
 import type { MovementType } from "./movements";
 import { categoryFromRow, todasLasCategorias, type Category, type CategoryRow } from "../../shared/categorias";
+import { useVuelta } from "./vuelta";
 
 export const ICONS: Record<string, LucideIcon> = {
   Baby, Banknote, Beer, Bike, BookOpen, Briefcase, Building2, Bus, Car, Cigarette, Coffee, Coins, CreditCard, Dog, Droplets, Dumbbell, Film, Flame, Fuel, Gamepad2, Gift,
@@ -23,6 +24,7 @@ const fromRow = (row: CategoryRow): Category => categoryFromRow(row, (name) => B
 export function useCategories(userId: string) {
   const [custom, setCustom] = useState<Category[]>(() => readCache<Category[]>("categories", userId) ?? []);
 
+  const vuelta = useVuelta();
   useEffect(() => { writeCache("categories", userId, custom); }, [custom, userId]);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function useCategories(userId: string) {
       if (active && !error) setCustom(((data ?? []) as CategoryRow[]).map(fromRow));
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, vuelta]);
 
   const addCategory = async (input: { name: string; kind: MovementType; icon: string; color: string }) => {
     if (!supabase) return null;
