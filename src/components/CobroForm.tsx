@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
 import { cobroToRow, detalleDelDia, type Cobro } from "../../shared/cobro";
+import { loQueSeLee } from "../../shared/movimientos";
 
 type Choice = "dia" | "ultimo" | "ninguno";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
@@ -57,7 +58,7 @@ export default function CobroForm({ userId, current, ingreso, boton, onSaved }: 
       <p className="text-sm text-[var(--muted)]">
         {detalleDelDia(cobro)}
       </p>
-      {!current && <p className="text-sm text-[var(--muted)]">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos de los últimos 60 días.</p>}
+      {!current && <p className="text-sm text-[var(--muted)]">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos {loQueSeLee()}.</p>}
       {error && <p role="alert" className="rounded-xl bg-[var(--expense-soft)] px-3 py-2 text-sm text-[var(--expense)]">{error}</p>}
       <button type="button" onClick={save} disabled={busy} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] disabled:opacity-60">{busy ? "Guardando…" : boton ?? (current ? "Guardar" : "Seguir")}</button>
     </div>

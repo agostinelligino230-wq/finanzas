@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Switch, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { OTRA_CUENTA, VENCIDO } from "../../../shared/conexion";
-import { rereadText } from "../../../shared/movimientos";
+import { loQueSeLee, rereadText } from "../../../shared/movimientos";
 import { AUTO_PROVIDERS } from "../../../shared/providers";
 import { useAuth } from "../lib/auth";
 import { isInstant, useGmail, type ConnectResult } from "../lib/gmail";
@@ -104,7 +104,7 @@ function Accounts({ userId }: { userId: string }) {
             <Button label={gmail.busy && !rereading ? "Leyendo…" : "Actualizar ahora"} icon="RefreshCw" variant="soft" onPress={refresh} busy={gmail.busy && !rereading} disabled={gmail.busy} />
             <View style={{ gap: 2 }}>
               <Button label={rereading ? "Leyendo todo tu Gmail…" : "Volver a leer todo Gmail"} icon="RefreshCw" variant="ghost" onPress={rereadAll} busy={rereading} disabled={gmail.busy} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
-              <T variant="small">Lee de nuevo los últimos 60 días con los lectores de hoy: corrige lo que ya entró (menos lo que confirmaste o corregiste vos) y suma lo que falte. Puede tardar un minuto.</T>
+              <T variant="small">Lee de nuevo tus avisos {loQueSeLee()} con los lectores de hoy: corrige lo que ya entró (menos lo que confirmaste o corregiste vos) y suma lo que falte. Puede tardar un minuto.</T>
             </View>
             <Renglon icon="Bell" title="Avisarme en el celular" detail="Cuando entra un movimiento te llega «Entró $…» o «Gastaste $…»." onPress={() => router.push("/avisos")} />
           </>

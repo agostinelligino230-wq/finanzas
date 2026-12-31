@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Switch, View } from "react-native";
 import { router } from "expo-router";
 import { money, monthLabel, usd } from "../../../shared/format";
+import { loQueSeLee } from "../../../shared/movimientos";
 import { resolveProvider } from "../../../shared/providers";
 import { isPending, needsPassword, type AnalyzeOptions, type StatementSource } from "../../../shared/resumenes";
 import { useStatementSources } from "../lib/statements";
@@ -58,7 +59,7 @@ export function StatementSources({ userId, onlyPending = false }: { userId: stri
 
       {data.loaded && !onlyPending && visible.length === 0 ? (
         <View style={{ gap: 4, padding: 12, borderRadius: radius.field, backgroundColor: colors.surface2 }}>
-          <T style={{ fontSize: 14 }}>No encontramos resúmenes de tarjeta en PDF en tu Gmail de los últimos dos meses.</T>
+          <T style={{ fontSize: 14 }}>No encontramos resúmenes de tarjeta en PDF en tu Gmail {loQueSeLee()}.</T>
           <Button label={scanning ? "Buscando…" : "Buscar de nuevo"} icon="Search" variant="ghost" onPress={data.scan} busy={scanning} disabled={!scanning && data.busy !== null} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
         </View>
       ) : null}

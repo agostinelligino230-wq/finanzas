@@ -5,6 +5,7 @@ import { Redirect, router } from "expo-router";
 import type { Cobro } from "../../../shared/cobro";
 import { money, parseAmount } from "../../../shared/format";
 import { hoyEn, repartoDe } from "../../../shared/metas";
+import { loQueSeLee } from "../../../shared/movimientos";
 import { useAuth } from "../lib/auth";
 import { entrarCon, saveCobro, useCobro } from "../lib/cobro";
 import { useSavings } from "../lib/savings";
@@ -57,7 +58,7 @@ function Bienvenida({ userId }: { userId: string }) {
     </Screen>
   );
   if (paso === "cobro" || !cobro) return <CobroForm current={null} boton="Seguir" onCancel={null} arriba={<Pasos numero={2} />}
-    pie={<T variant="small">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos de los últimos 60 días.</T>}
+    pie={<T variant="small">Después, en «Conectar cuentas», conectá tu Gmail y traemos tus movimientos {loQueSeLee()}.</T>}
     onSave={(value) => saveCobro(userId, value, { ingreso: ingreso > 0 ? ingreso : null, entrar: false })} onDone={(value) => { setCobro(value); setPaso("meta"); }} />;
   return (
     <Screen title="¿Tenés alguna meta?" edges={["top", "bottom"]}>

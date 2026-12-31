@@ -2,7 +2,7 @@
 // Acá se decide qué preguntar, con qué palabras y qué se guarda; cada app solo lo muestra y lo guarda con su cliente.
 import { cycleRange, type Cobro } from "./cobro";
 import type { FixedRowView } from "./fijos";
-import { diaCorto, money } from "./format";
+import { diaCorto, elDia, money } from "./format";
 import { counts, type Movement } from "./movimientos";
 import { diaDe, diaDelSueldo, DIAS_ANTES, nombreDeCuenta, OTRA_CUENTA, type Cuenta } from "./saldos";
 import { dudasDePago, NINGUNO, pendientesConPago, type OpcionDePago } from "./un-pago";
@@ -42,7 +42,7 @@ export function preguntasDe({ movements, rows, month, cards, statements, cuentas
     const cuenta = nombreDeCuenta(item.source);
     return {
       clave: "sueldo:" + item.id, titulo: "¿Los " + money(item.amount) + " que pasaste de " + cuenta + " son un ingreso?",
-      detalle: "Fue el " + cuando(item.date) + ". No vi entrar plata en esa cuenta: si es tu sueldo, lo sumo" + (day !== item.date ? " al mes que empieza el " + cuando(day) : "") + " y los próximos entran solos.",
+      detalle: "Fue " + elDia(item.date) + ". No vi entrar plata en esa cuenta: si es tu sueldo, lo sumo" + (day !== item.date ? " al mes que empieza " + elDia(day) : "") + " y los próximos entran solos.",
       opciones: [{ id: "si", label: "Sí, es un ingreso", respuesta: esIngreso(item, cobro) }],
       no: { label: cobraEn === item.source ? "No, esta vez no" : "No, ya estaba contado", respuesta: { cambios: [{ id: item.id, values: { paid_via: NINGUNO } }] } },
     };
@@ -76,7 +76,7 @@ export function preguntasDe({ movements, rows, month, cards, statements, cuentas
     if (posibles.length === 0) return [];
     return [{
       clave: "destino:" + item.id, titulo: "¿A qué cuenta fueron los " + money(item.amount) + "?",
-      detalle: "Los pasaste de " + nombreDeCuenta(item.source) + " a otra cuenta tuya, el " + cuando(diaDe(item.createdAt)) + ".",
+      detalle: "Los pasaste de " + nombreDeCuenta(item.source) + " a otra cuenta tuya, " + elDia(diaDe(item.createdAt)) + ".",
       opciones: posibles.map((cuenta) => ({ id: cuenta.provider, label: nombreDeCuenta(cuenta.provider), respuesta: { cambios: [{ id: item.id, values: { account: cuenta.provider } }] } })),
       no: { label: "A otra", respuesta: { cambios: [{ id: item.id, values: { account: OTRA_CUENTA } }] } },
     }];
@@ -97,7 +97,7 @@ export const noEsIngreso = (item: Movement): Respuesta => ({
 export const separarPago = (fijo: string): Respuesta => ({ cambios: [{ id: fijo, values: { paid_via: NINGUNO } }] });
 export const volverAUnir = (fijo: string): Respuesta => ({ cambios: [{ id: fijo, values: { paid_via: null } }] });
 // Un sueldo que cuenta para otro día: cuándo se pasó de verdad.
-export const notaDelSueldo = (item: Movement) => (item.propio && item.type === "ingreso" && diaDe(item.createdAt) !== item.date ? "Lo pasaste el " + cuando(diaDe(item.createdAt)) + " y cuenta para el mes que empieza el " + cuando(item.date) : "");
+export const notaDelSueldo = (item: Movement) => (item.propio && item.type === "ingreso" && diaDe(item.createdAt) !== item.date ? "Lo pasaste " + elDia(diaDe(item.createdAt)) + " y cuenta para el mes que empieza " + elDia(item.date) : "");
 
 export const descripcionDelSueldo = (source: string | null) => "Sueldo (" + nombreDeCuenta(source) + ")";
 

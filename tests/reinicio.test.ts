@@ -5,8 +5,8 @@ import { analizar } from "../shared/asistente";
 import { DEFAULT_CATEGORIES, todasLasCategorias, type Category } from "../shared/categorias";
 import { cobroFromRow, currentCycle, cycleRange, diaDeCobro, type Cobro } from "../shared/cobro";
 import { compararConElAnterior } from "../shared/comparar";
-import { shiftMonth } from "../shared/format";
-import { fromRow, monthTotals, type Movement, type MovementRow, type NewMovement } from "../shared/movimientos";
+import { daysAgoISO, elDia, shiftMonth, todayISO } from "../shared/format";
+import { fromRow, loQueSeLee, monthTotals, rereadText, type Movement, type MovementRow, type NewMovement } from "../shared/movimientos";
 import { acumuladoDe, ahorroDeHoy, ajustarAhorro, corregirSobrante, empezarEn, ofrecerReinicio, sobranteDe, sueldoAdelantado, textoDeAhorro, textoDelAdelantado, veniaDeAntes } from "../shared/reinicio";
 import { categoriasPara } from "../shared/repaso";
 import { diaDelSueldo, plataDe, separados, separarPara } from "../shared/saldos";
@@ -138,4 +138,15 @@ test("el sueldo que llega unos días antes de que empiece su mes no suma todaví
   assert.equal(textoDelAdelantado(sueldoAdelantado(movements, "2026-12", dia5)!, "2026-12").replace(/\u00a0/g, " "), "Ya entró tu sueldo de enero: $ 1.200.000. Suma desde el 5/1.");
   assert.equal(sueldoAdelantado(movements, "2027-01", dia5), null);
   assert.equal(sueldoAdelantado([...diciembre, entra("2027-01-05", 50_000)], "2026-12", dia5), null); // Cargado a mano con fecha futura: todavía no entró.
+});
+
+test("los textos dicen desde cuándo se lee de verdad, y el día sin «el ayer»", () => {
+  assert.equal(loQueSeLee("2026-11-01"), "desde el 31/12");
+  assert.equal(loQueSeLee("2026-12-30"), "desde el 31/12");
+  assert.equal(loQueSeLee("2026-12-31"), "de los últimos 60 días");
+  assert.equal(rereadText({}), "Listo: releímos tus avisos " + loQueSeLee() + " y estaba todo al día.");
+  assert.equal(rereadText({ movimientos: 1, corregidos: 2 }), "Listo: releímos tus avisos " + loQueSeLee() + ". 1 movimiento nuevo y 2 corregidos.");
+  assert.equal(elDia(todayISO()), "hoy");
+  assert.equal(elDia(daysAgoISO(1)), "ayer");
+  assert.match(elDia("2020-10-29"), /^el 29 oct/);
 });

@@ -6,6 +6,7 @@ import { money, monthLabel, usd } from "../lib/format";
 import { resolveProvider } from "../lib/providers";
 import { ProviderIcon } from "./sheets";
 import { ErrorBox } from "./ui";
+import { loQueSeLee } from "../../shared/movimientos";
 
 const shortDate = (value: string) => new Date(value.length === 10 ? value + "T12:00:00" : value).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
 
@@ -56,7 +57,7 @@ export default function StatementSources({ userId, onlyPending = false }: { user
 
       {data.loaded && !onlyPending && visible.length === 0 && (
         <div className="rounded-2xl bg-[var(--surface-2)] p-3 text-sm">
-          <p>No encontramos resúmenes de tarjeta en PDF en tu Gmail de los últimos dos meses.</p>
+          <p>No encontramos resúmenes de tarjeta en PDF en tu Gmail {loQueSeLee()}.</p>
           <button type="button" disabled={data.busy !== null} onClick={data.scan} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-[var(--primary-text)] disabled:opacity-60"><Search size={15} />{data.busy === "buscar" ? "Buscando…" : "Buscar de nuevo"}</button>
         </div>
       )}

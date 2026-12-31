@@ -13,7 +13,7 @@ import CobroForm from "./CobroForm";
 import LocationSettings from "./LocationSettings";
 import { cobroText, currentCycle, cycleText } from "../../shared/cobro";
 import { OTRA_CUENTA, VENCIDO } from "../../shared/conexion";
-import { rereadText } from "../../shared/movimientos";
+import { loQueSeLee, rereadText } from "../../shared/movimientos";
 
 const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   ok: { text: "¡Listo! Tu Gmail quedó conectado y ya trajimos tus últimos movimientos. Abajo te preguntamos si analizamos los resúmenes de tus tarjetas.", ok: true },
@@ -107,7 +107,7 @@ export default function ConnectPage() {
             </div>
             <div className="space-y-1 px-1 text-sm">
               <button type="button" disabled={gmail.busy} onClick={rereadAll} className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary-text)] disabled:opacity-60"><RefreshCw size={15} className={rereading ? "animate-spin" : ""} />{rereading ? "Leyendo todo tu Gmail…" : "Volver a leer todo Gmail"}</button>
-              <p className="text-xs text-[var(--muted)]">Lee de nuevo los últimos 60 días con los lectores de hoy: corrige lo que ya entró (menos lo que confirmaste o corregiste vos) y suma lo que falte. Puede tardar un minuto.</p>
+              <p className="text-xs text-[var(--muted)]">Lee de nuevo tus avisos {loQueSeLee()} con los lectores de hoy: corrige lo que ya entró (menos lo que confirmaste o corregiste vos) y suma lo que falte. Puede tardar un minuto.</p>
             </div>
           </>
         ) : (
