@@ -6,7 +6,7 @@ import { Card, ErrorBox, sheetField, sheetLabel } from "./ui";
 import { dayLabel, money, usd } from "../lib/format";
 import { useGmail } from "../lib/gmail";
 import { importar, leerArchivo } from "../lib/importar";
-import { useMovements } from "../lib/movements";
+import { counts, needsReview, plenoDe, useMovements } from "../lib/movements";
 import { AUTO_PROVIDERS, PROVIDERS } from "../lib/providers";
 import { NOMBRES_COLUMNAS, detectarColumnas, estadoDe, leerFilas, type Celda, type Columna, type Columnas, type Estado } from "../../shared/importar";
 
@@ -37,7 +37,7 @@ export default function ImportPage() {
   const [listo, setListo] = useState("");
 
   const nombre = gmail.link?.name ?? (user.user_metadata?.full_name as string | undefined) ?? null;
-  const existentes = useMemo(() => [...data.movements, ...data.toReview].map((item) => (item.yaSumado ? { ...item, amount: item.amount + item.yaSumado } : item)), [data.movements, data.toReview]);
+  const existentes = useMemo(() => data.all.filter((item) => counts(item) || needsReview(item) || item.devuelve).map((item) => ({ ...item, amount: plenoDe(item) })), [data.all]);
   const items = useMemo(() => (filas ? leerFilas(filas, header, columnas) : []), [filas, header, columnas]);
   const estados = useMemo(() => new Map(items.map((item) => [item.clave, estadoDe(item, proveedor, existentes, nombre)])), [items, proveedor, existentes, nombre]);
   // Cada vez que cambia lo leído, quedan tildados solo los nuevos.

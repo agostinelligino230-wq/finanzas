@@ -82,7 +82,7 @@ async function datosDe(client: SupabaseClient, userId: string, today: string) {
   const fijosDe = lista(fijos).map(fixedFromRow);
   const dolar = fijosDe.some((item: { currency: string }) => item.currency === "USD") || cuentas.some((cuenta: { currency: string }) => cuenta.currency === "USD") ? await getDollarQuote() : null;
   const tarjetas = { cards: lista(plasticos).map(cardFromRow), items: lista(items).map(cardItemFromRow), statements: lista(resumenes).map(statementFromRow), payments: lista(pagosTarjeta).map(cardPaymentFromRow) };
-  const movements = conDestino(ordenarPagos(lista(movimientos).map(fromRow), tarjetas.cards, tarjetas.statements));
+  const movements = conDestino(ordenarPagos(lista(movimientos).map(fromRow), tarjetas.cards, tarjetas.statements, cobro));
   return {
     movements, categories: todasLasCategorias(lista(categorias).map((row) => categoryFromRow(row, () => true))),
     fijos: fixedRowsFor(fijosDe, lista(pagos).map(fixedPaymentFromRow), lista(montos).map(amountFromRow), month, dolar?.sell ?? null),

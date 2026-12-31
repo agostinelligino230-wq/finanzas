@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
+import { useAuth } from "../components/AuthGate";
 import { readCache, writeCache } from "./cache";
 import { conCambio, type CambioDeMovimiento } from "../../shared/preguntas";
 import { conDestino } from "../../shared/saldos";
@@ -30,12 +31,13 @@ export async function photoUrl(path: string) {
 
 export function useMovements(userId: string) {
   const [crudos, setAll] = useState<Movement[]>(() => readCache<Movement[]>("movements_v2", userId) ?? (readCache<MovementRow[]>("raw:movements", userId) ?? []).map(fromRow));
+  const { cobro } = useAuth();
   const [error, setError] = useState("");
   // Todavía no llegó la primera carga: no hay que decir «no tenés gastos».
   const [loaded, setLoaded] = useState(crudos.length > 0);
   const [{ cards, statements }, setTarjetas] = useState<Pick<CardsState, "cards" | "statements">>(() => readCache<CardsState>("cards_v3", userId) ?? { cards: [], statements: [] });
   // Cada pago suma una sola vez: el del resumen, solo lo que no había entrado compra por compra; el de un fijo, sin repetir la transferencia.
-  const all = useMemo(() => conDestino(ordenarPagos(crudos, cards, statements)), [crudos, cards, statements]);
+  const all = useMemo(() => conDestino(ordenarPagos(crudos, cards, statements, cobro)), [crudos, cards, statements, cobro]);
 
   useEffect(() => { writeCache("movements_v2", userId, crudos); }, [crudos, userId]);
 
@@ -89,7 +91,7 @@ export function useMovements(userId: string) {
 
   const add = async (input: NewMovement) => {
     if (!supabase) return false;
-    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}), ...(input.excluded ? { excluded: true } : {}) }).select().single();
+    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}), ...(input.excluded ? { excluded: true } : {}), ...(input.pagoCon ? { paid_via: input.pagoCon } : {}) }).select().single();
     if (saveError || !data) { setError("No se pudo guardar. Probá de nuevo."); return false; }
     setError("");
     setAll((current) => sortMovements([fromRow(data as MovementRow), ...current.filter((item) => item.id !== (data as MovementRow).id)]));

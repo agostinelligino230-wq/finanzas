@@ -30,7 +30,7 @@ export type Leido = { ent: Entidad; reconocido: boolean; lectura: Lectura; parse
 export async function leerAviso(admin: SupabaseClient, aviso: Aviso, ctx: Pick<Contexto, "nombre" | "proveedores">): Promise<Leido | null> {
   const permitido = (id: string) => !ctx.proveedores || ctx.proveedores.includes(id);
   const lector = LECTORES.find((item) => item.canal === aviso.canal && permitido(item.proveedor) && item.reconoce(aviso));
-  const ent = lector ? entidad(lector.proveedor) : aviso.canal === "push" ? entidadDePaquete(aviso.remitente) : entidadDeMail(aviso.remitente, ctx.proveedores);
+  const ent = lector ? entidad(lector.proveedor) : aviso.canal === "push" ? entidad(aviso.proveedor) ?? entidadDePaquete(aviso.remitente) : entidadDeMail(aviso.remitente, ctx.proveedores);
   if (!ent) return null;
 
   let lectura: Lectura = lector ? lector.leer(aviso, { nombre: ctx.nombre }) : null;
@@ -96,7 +96,15 @@ export async function procesarAviso(admin: SupabaseClient, aviso: Aviso, ctx: Co
     counterparty_name: lectura.contraparte?.nombre ?? null, counterparty_ref: lectura.contraparte?.ref ?? null,
     lat: aviso.ubicacion?.lat ?? null, lng: aviso.ubicacion?.lng ?? null, accuracy_m: aviso.ubicacion?.precision ?? null,
   };
-  if (lectura.propia) Object.assign(movement, { own_transfer: true, account: lectura.aCuenta ?? null }, await sueldoOPase(admin, ctx.userId, ent.id, movement.date));
+  if (lectura.propia && lectura.tipo === "ingreso") {
+    // La otra punta de un pase propio. Si la cuenta de la que salió también avisa, ya está: solo se anota adónde fue.
+    if (await unirConLaSalida(admin, ctx.userId, ent.id, pesos, aviso.recibido)) return { ...base, leido: false, ...(await ingest(admin, ctx.userId, null, { ...notice, outcome: "discarded", detail: "pase propio: ya entró por la otra cuenta" })) };
+    // Si no avisó, puede ser el sueldo o plata que ya tenía: lo confirma la persona.
+    Object.assign(movement, { own_transfer: true, account: ent.id, trust: "doubtful" });
+  } else if (lectura.propia) {
+    const entro = await entradaSinConfirmar(admin, ctx.userId, ent.id, pesos, aviso.recibido);
+    Object.assign(movement, { own_transfer: true, account: lectura.aCuenta ?? entro }, await sueldoOPase(admin, ctx.userId, ent.id, movement.date));
+  }
   const saved = await ingest(admin, ctx.userId, movement, notice);
   // Movimiento nuevo por mail: aviso propio de la app (si llegó por notificación, el banco ya avisó). De un pase entre cuentas propias no se avisa.
   if (saved.estado === "new" && aviso.canal === "mail" && !("excluded" in movement)) {
@@ -113,6 +121,27 @@ async function sueldoOPase(admin: SupabaseClient, userId: string, desde: string,
   const { data } = await admin.from("user_settings").select("pay_day, pay_last_business_day, pay_account").eq("user_id", userId).maybeSingle();
   if (data?.pay_account !== desde) return { excluded: true };
   return { type: "ingreso", category: "salario", description: descripcionDelSueldo(desde), date: diaDelSueldo(date, cobroFromRow(data)) };
+}
+
+const UN_PASE = 3 * 86400000; // Entre que sale de una cuenta y avisa la otra.
+const cerca = (cuando: Date) => [new Date(cuando.getTime() - UN_PASE).toISOString(), new Date(cuando.getTime() + UN_PASE).toISOString()];
+
+// Entró plata propia en «cuenta»: ¿ya se había visto salir de otra? Se le anota el destino, si no lo tenía.
+async function unirConLaSalida(admin: SupabaseClient, userId: string, cuenta: string, monto: number, cuando: Date) {
+  const [desde, hasta] = cerca(cuando);
+  const { data } = await admin.from("movements").select("id, account").eq("user_id", userId).eq("own_transfer", true).neq("source", cuenta).eq("amount", monto).neq("trust", "doubtful").gte("created_at", desde).lte("created_at", hasta).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return false;
+  if (!data.account) await admin.from("movements").update({ account: cuenta }).eq("id", data.id).eq("user_id", userId);
+  return true;
+}
+
+// Sale plata propia de «cuenta» y la entrada había llegado antes, sin confirmar: es la misma. Se saca y queda la salida, con su destino.
+async function entradaSinConfirmar(admin: SupabaseClient, userId: string, cuenta: string, monto: number, cuando: Date): Promise<string | null> {
+  const [desde, hasta] = cerca(cuando);
+  const { data } = await admin.from("movements").select("id, source").eq("user_id", userId).eq("own_transfer", true).eq("movement_type", "ingreso").neq("source", cuenta).eq("amount", monto).eq("trust", "doubtful").is("confirmed_at", null).gte("created_at", desde).lte("created_at", hasta).limit(1).maybeSingle();
+  if (!data) return null;
+  await admin.from("movements").delete().eq("id", data.id).eq("user_id", userId);
+  return data.source as string;
 }
 
 async function ingest(admin: SupabaseClient, userId: string, movement: Record<string, unknown> | null, notice: Record<string, unknown>): Promise<{ estado: Estado; movimiento?: string | null }> {

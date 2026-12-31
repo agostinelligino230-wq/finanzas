@@ -5,6 +5,7 @@ import { conDestino } from "../../../shared/saldos";
 import { cardFromRow, statementFromRow, type CardRow, type CardStatementRow, type CardsState } from "../../../shared/tarjetas";
 import { ordenarPagos } from "../../../shared/un-pago";
 import { toast } from "../components/Toast";
+import { useMiCobro } from "./cobro";
 import { supabase } from "./supabase";
 import { reintentar, useVuelta, volvio } from "./vuelta";
 
@@ -28,9 +29,10 @@ export function useMovements(userId: string) {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const crudos = cache.get(userId) ?? VACIO;
+  const cobro = useMiCobro(userId);
   const { cards, statements } = tarjetas.get(userId) ?? SIN_TARJETAS;
   // Cada pago suma una sola vez: el del resumen, solo lo que no había entrado compra por compra; el de un fijo, sin repetir la transferencia.
-  const all = useMemo(() => conDestino(ordenarPagos(crudos, cards, statements)), [crudos, cards, statements]);
+  const all = useMemo(() => conDestino(ordenarPagos(crudos, cards, statements, cobro)), [crudos, cards, statements, cobro]);
   const loaded = cache.has(userId);
   const set = (update: (current: Movement[]) => Movement[]) => publish(userId, update(cache.get(userId) ?? []));
 
@@ -86,7 +88,7 @@ export function useMovements(userId: string) {
 
   const add = async (input: NewMovement) => {
     if (!supabase) return false;
-    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}), ...(input.excluded ? { excluded: true } : {}) }).select().single();
+    const { data, error: saveError } = await supabase.from("movements").insert({ user_id: userId, description: input.description, amount: input.amount, category: input.category, movement_type: input.type, movement_date: input.date, paid: input.paid, ...(input.currency && input.currency !== "ARS" ? { currency: input.currency, original_amount: input.original, exchange_rate: input.rate } : {}), ...(input.source ? { source: input.source, account: input.account } : {}), ...(input.excluded ? { excluded: true } : {}), ...(input.pagoCon ? { paid_via: input.pagoCon } : {}) }).select().single();
     if (saveError || !data) { setError("No se pudo guardar. Probá de nuevo."); return false; }
     setError("");
     const item = fromRow(data as MovementRow);

@@ -8,7 +8,7 @@ import { countedFixedRows, dueDateIn, FIXED_EXPENSE_CATEGORY, type FixedRowView 
 import { money, monthLabel, shiftMonth } from "./format";
 import { factorInflacion, type Inflacion } from "./inflacion";
 import { estadoDeMeta, guiaConPlan, mesEnTexto, planPara, reservaDelMes, textoDelPlan, type EstadoMeta } from "./metas";
-import { counts, esAhorro, needsReview, totalesDe, type Movement } from "./movimientos";
+import { counts, esAhorro, needsReview, plenoDe, totalesDe, type Movement } from "./movimientos";
 import { fijosDelResumen, yaSumadoDelResumen } from "./compras-tarjeta";
 import { quedoAfuera, sobranteDe } from "./reinicio";
 import { loQueQueda, type Plata } from "./saldos";
@@ -71,7 +71,7 @@ export const esDiaADia = (item: Movement) => item.type === "gasto" && item.sourc
 export function analizar({ movements: todos, categories, fijos, tarjetas, limites, cobro, inflacion, today, ...extra }: Entrada): Analisis {
   const goals = extra.metas ?? [];
   const ingresoDeclarado = extra.ingresoDeclarado ?? null;
-  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements, cobro);
   const plata = extra.plata ?? null;
   const month = currentCycle(cobro, today);
   const { from, to } = cycleRange(month, cobro);
@@ -346,7 +346,7 @@ export function alertaParaAvisar(data: Analisis, enviadas: ReadonlySet<string>) 
 
 // Lo que ve la IA: totales y nombres de categorías. Nunca con quién fue una transferencia, ni CBU, notas, fotos o lugares.
 export function resumenParaIA(data: Analisis, { fijos, movements: todos, tarjetas, cobro, today }: Pick<Entrada, "fijos" | "movements" | "tarjetas" | "cobro" | "today">) {
-  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements);
+  const movements = ordenarPagos(todos, tarjetas.cards, tarjetas.statements, cobro);
   const n = (value: number | null) => (value === null ? null : Math.round(value));
   const mayores = movements.filter((item) => counts(item) && item.type === "gasto" && !esAhorro(item) && item.date <= today && inCycle(item.date, data.month, cobro)).sort((a, b) => b.amount - a.amount).slice(0, 10);
   const nombre = (item: Movement) => (item.source === "fijo" ? "Gasto fijo" : item.source === "tarjeta" ? "Tarjeta" : data.categorias.find((entry) => entry.category.id === item.category)?.category.name ?? "Otros");
@@ -370,7 +370,7 @@ export function resumenParaIA(data: Analisis, { fijos, movements: todos, tarjeta
     categorias: data.categorias.slice(0, 15).map((entry) => ({ nombre: entry.category.name.slice(0, 40), gastado: n(entry.gastado), limite: n(entry.limite), limite_puesto_por: entry.limiteOrigen === "tuyo" ? "la persona" : entry.limiteOrigen === "auto" ? "el asistente" : null, promedio_mensual: n(entry.promedio), promedio_a_esta_altura: n(entry.habitualHoy) })),
     guia_de_presupuesto: data.guia.map((fila) => ({ renglon: fila.label, porcentaje_guia: fila.percentage, porcentaje_real: n(fila.parte), monto_guia: n(fila.ideal), gastado_y_por_pagar: n(fila.gastado + fila.porPagar) })),
     gastos_fijos: fijos.slice(0, 20).map((row) => ({ nombre: row.item.name.slice(0, 40), monto: n(row.amount), vence: dueDateIn(data.month, row.item.dueDay, cobro), pagado: row.paid })),
-    gastos_mas_grandes: mayores.map((item) => ({ que: sinNombres(item), monto: n(item.amount), categoria: nombre(item), fecha: item.date })),
+    gastos_mas_grandes: mayores.map((item) => ({ que: sinNombres(item), monto: n(item.amount), categoria: nombre(item), fecha: item.date, ...(item.compartido ? { compartido: true, pago_en_total: n(plenoDe(item)) } : {}) })),
     alertas: data.alertas.filter((alerta) => !alerta.clave.startsWith("grande:")).map((alerta) => alerta.titulo + ": " + alerta.detalle),
   };
 }

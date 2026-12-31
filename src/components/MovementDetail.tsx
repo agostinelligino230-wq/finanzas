@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ExternalLink, MapPin, Pencil, PiggyBank, Scissors, Split, Trash2, Undo2, X } from "lucide-react";
+import { Camera, Check, ExternalLink, HandCoins, MapPin, Pencil, PiggyBank, Scissors, Split, Trash2, Undo2, X } from "lucide-react";
 import { useAuth } from "./AuthGate";
 import IconColorPicker from "./IconColorPicker";
 import { CategoryIcon, sheetField as field, sheetLabel as label } from "./ui";
@@ -7,15 +7,17 @@ import { ProviderIcon } from "./sheets";
 import { RereadButton } from "./ReviewCard";
 import CotizacionSheet from "./CotizacionSheet";
 import SepararSheet from "./SepararSheet";
+import CompartidoSheet from "./CompartidoSheet";
 import { COLORS, findCategory, type Category } from "../lib/categories";
 import { guardarDondeCobra } from "../lib/cuentas";
-import { dayLabel, money, parseAmount, timeLabel } from "../lib/format";
+import { dayLabel, diaCorto, money, parseAmount, timeLabel } from "../lib/format";
 import { currentPosition, nearbyPlaces, type Point } from "../lib/location";
 import { counts, esAhorro, esReserva, notaDelPago, photoUrl, readFrom, signoDe, textoDelCambio, type useMovements, type Movement } from "../lib/movements";
 import { findPayee, payeeKey, type usePayees } from "../lib/payees";
 import { findProvider } from "../lib/providers";
 import { esIngreso, noEsIngreso, notaDelSueldo, separarPago, volverAUnir, type Respuesta } from "../../shared/preguntas";
 import { EFECTIVO, nombreDeCuenta } from "../../shared/saldos";
+import { COMPARTIDO, gastosDe, noDevuelve, notaDelCompartido, puedeCompartirse, puedeDevolver, seBorraAlQuitar } from "../../shared/compartidos";
 import { NINGUNO, notaDelFijo } from "../../shared/un-pago";
 import { MAP_CREDIT, mapLink, mapTile, type NearbyPlace } from "../../shared/mapa";
 
@@ -147,7 +149,7 @@ export default function MovementDetail({ item, categories, data, payees, onClose
   const [styling, setStyling] = useState(false);
   const [icon, setIcon] = useState(payee?.icon ?? "Tag");
   const [color, setColor] = useState(payee?.color ?? COLORS[5]);
-  const [encima, setEncima] = useState<"separar" | "cambio" | null>(null); // Lo que se abre arriba del detalle.
+  const [encima, setEncima] = useState<"separar" | "cambio" | "compartido" | null>(null); // Lo que se abre arriba del detalle.
   const separado = esReserva(item); // Lo separado para ahorrar no es un gasto: acá solo se ve y se borra.
   const cambio = textoDelCambio(item);
   const person = payee?.name ?? item.counterpartyName;
@@ -180,6 +182,11 @@ export default function MovementDetail({ item, categories, data, payees, onClose
     setError(ok ? "" : "No se pudo guardar. Probá de nuevo.");
   };
 
+  const quitarParte = (id: string) => {
+    const parte = data.all.find((entry) => entry.id === id);
+    if (parte && seBorraAlQuitar(parte)) data.remove(parte); else responder(noDevuelve({ id }));
+  };
+
   const savePlace = async (point: Point | null, name: string, address: string) => {
     const ok = await data.setPlace(item, point, name, address);
     if (ok && payeeKey(item)) await payees.save(item, { placeName: name });
@@ -193,11 +200,12 @@ export default function MovementDetail({ item, categories, data, payees, onClose
         <div className="flex justify-end"><button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--surface-2)]" aria-label="Cerrar"><X size={20} /></button></div>
         <div className="flex flex-col items-center text-center">
           {payee?.icon ? <CategoryIcon category={{ icon: payee.icon, color: payee.color ?? COLORS[5] }} size={56} /> : provider ? <ProviderIcon name={provider.name} color={provider.color} provider={provider.id} size={56} /> : <CategoryIcon category={category} size={56} />}
-          <p className="mt-3 text-3xl font-bold tabular-nums" style={{ color: item.type === "ingreso" && !esAhorro(item) ? "var(--income)" : undefined }}>{signoDe(item)}{money(item.amount)}</p>
+          <p className="mt-3 text-3xl font-bold tabular-nums" style={{ color: item.devuelve?.todo ? "var(--muted)" : item.type === "ingreso" && !esAhorro(item) ? "var(--income)" : undefined }}>{signoDe(item)}{money(item.amount)}</p>
           {cambio && (item.type === "ingreso" && !separado ? <button type="button" onClick={() => setEncima("cambio")} className="toca min-h-11 px-2 text-sm text-[var(--muted)]">{cambio} · <span className="font-semibold text-[var(--primary-text)]">Ver el cambio</span></button> : <p className="text-sm text-[var(--muted)]">{cambio}</p>)}
           <p className="mt-1 font-semibold">{heading}</p>
           {notaDelPago(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelPago(item)}. Acá se suma solo la diferencia.</p>}
           {(notaDelFijo(item) || notaDelSueldo(item)) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelFijo(item) || notaDelSueldo(item)}.</p>}
+          {notaDelCompartido(item) && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{notaDelCompartido(item)}.</p>}
           {separado && <p className="mt-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">{item.excluded ? "Es lo que ya tenías ahorrado: no se descontó de ningún mes." : item.type === "gasto" ? "Sigue en tu cuenta, pero no figura en lo que te queda." : "Volvió a figurar en lo que te queda."} Si lo borrás, queda como antes.</p>}
           {item.excluded && !separado && <p className="mt-2 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">{item.propio ? "Es un pase entre tus cuentas: no suma" : "No es un gasto: no suma"}</p>}
         </div>
@@ -221,6 +229,17 @@ export default function MovementDetail({ item, categories, data, payees, onClose
           {item.opRef && <Row title="Operación">{item.opRef}</Row>}
           <Row title="Se leyó de"><span className="flex items-center justify-end gap-1">{readFrom(item)}{item.fromMail && <span className="-my-3 -mr-3"><RereadButton item={item} onReread={data.reread} /></span>}</span></Row>
         </div>
+
+        {item.compartido && (
+          <Block title="Te devolvieron">
+            <ul className="divide-y divide-[var(--border)]">
+              {item.compartido.partes.map((parte) => (
+                <li key={parte.id} className="flex items-center gap-3 text-sm"><span className="min-w-0 flex-1 truncate font-medium">{[parte.nombre, diaCorto(parte.fecha)].filter(Boolean).join(" · ")}</span><span className="font-semibold tabular-nums">{money(parte.monto)}</span>
+                  <button type="button" disabled={saving} onClick={() => quitarParte(parte.id)} className="toca -mr-2 min-h-11 px-2 font-semibold text-[var(--primary-text)] disabled:opacity-60">Quitar</button></li>
+              ))}
+            </ul>
+          </Block>
+        )}
 
         {payeeKey(item) && (
           <div className="mt-2">
@@ -261,17 +280,21 @@ export default function MovementDetail({ item, categories, data, payees, onClose
 
         <div className="mt-5 grid gap-2">
           {item.type === "ingreso" && !esAhorro(item) && counts(item) && <button type="button" onClick={() => setEncima("separar")} className={accion + " !border-transparent bg-[var(--primary-soft)] text-[var(--primary-text)]"}><PiggyBank size={16} />Separar para ahorrar</button>}
+          {puedeCompartirse(item) && <button type="button" onClick={() => setEncima("compartido")} className={accion}><HandCoins size={16} />{item.compartido ? COMPARTIDO.otra : COMPARTIDO.boton}</button>}
+          {item.devuelve ? <button type="button" disabled={saving} onClick={() => responder(noDevuelve(item))} className={accion}><Undo2 size={16} />{COMPARTIDO.noEra}</button>
+            : puedeDevolver(item) && gastosDe(item, data.all).length > 0 && <button type="button" onClick={() => setEncima("compartido")} className={accion}><HandCoins size={16} />{COMPARTIDO.botonIngreso}</button>}
           {item.mismoQue || item.unido ? <button type="button" disabled={saving} onClick={() => responder(separarPago(item.mismoQue?.id ?? item.id))} className={accion}><Split size={16} />Son dos gastos distintos</button>
             : item.fijoDe && item.pagoCon === NINGUNO && <button type="button" disabled={saving} onClick={() => responder(volverAUnir(item.id))} className={accion}><Undo2 size={16} />Volver a buscar con qué se pagó</button>}
           {item.propio && (item.type === "gasto" ? <button type="button" disabled={saving} onClick={() => responder(esIngreso(item, cobro))} className={accion}><Undo2 size={16} />Es un ingreso (mi sueldo)</button>
             : <button type="button" disabled={saving} onClick={() => responder(noEsIngreso(item))} className={accion}><Undo2 size={16} />No es un ingreso (pase entre mis cuentas)</button>)}
           {item.type === "gasto" && !separado && !item.mismoQue && !item.propio && <button type="button" onClick={() => data.setExcluded(item, !item.excluded)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Undo2 size={16} />{item.excluded ? "Volver a contarlo como gasto" : "No es un gasto (pase entre mis cuentas)"}</button>}
-          {item.currency === "ARS" && !separado && !splitting && <button type="button" onClick={() => setSplitting(true)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Scissors size={16} />Dividir en dos categorías</button>}
+          {item.currency === "ARS" && !separado && !item.compartido && !item.devuelve && !splitting && <button type="button" onClick={() => setSplitting(true)} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold"><Scissors size={16} />Dividir en dos categorías</button>}
           <button type="button" onClick={() => { if (window.confirm("¿Eliminar este movimiento?")) { data.remove(item); onClose(); } }} className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-semibold text-[var(--expense)]"><Trash2 size={16} />Borrar</button>
         </div>
       </div>
     </div>
     {encima === "cambio" && <CotizacionSheet items={[item]} onCorregir={data.responder} onClose={() => setEncima(null)} />}
+    {encima === "compartido" && <CompartidoSheet item={item} data={data} onClose={() => setEncima(null)} />}
     {encima === "separar" && <SepararSheet movements={data.all} cuentas={[]} desde={{ provider: [item.cuenta, item.source].find((id) => id === EFECTIVO || findProvider(id)), currency: item.currency }} onSave={data.add} onClose={() => setEncima(null)} />}
     </>
   );

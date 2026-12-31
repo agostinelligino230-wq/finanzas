@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Redirect, router } from "expo-router";
 import { findCategory } from "../../../shared/categorias";
+import { COMPARTIDO, gastosDe } from "../../../shared/compartidos";
 import { money, todayISO } from "../../../shared/format";
 import type { Movement } from "../../../shared/movimientos";
 import type { CambioDeMovimiento } from "../../../shared/preguntas";
@@ -83,6 +84,7 @@ function Repaso({ userId }: { userId: string }) {
             <Button variant="secondary" label="Dejarlo así" disabled={busy} onPress={() => elegir(null)} style={{ flex: 1 }} />
             <Button variant="secondary" label="Es un pase mío" accessibilityLabel="Es un pase entre mis cuentas" disabled={busy} onPress={() => hacer(esUnPase(item), { item, texto: "Ya no suma: es un pase entre tus cuentas." })} style={{ flex: 1 }} />
           </View>
+          {item.type === "ingreso" && gastosDe(item, all).length > 0 ? <Button variant="secondary" label={COMPARTIDO.botonIngreso} disabled={busy} onPress={() => router.push({ pathname: "/compartido", params: { id: item.id } })} style={{ marginTop: 10 }} /> : null}
           <T style={{ marginTop: 16, fontSize: 14, textAlign: "center" }} color={colors.muted}>{lista.length === 1 ? "Es el último." : lista.length === 2 ? "Queda 1 más." : "Quedan " + (lista.length - 1) + " más."}</T>
         </Aparece>
       ) : (

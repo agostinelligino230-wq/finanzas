@@ -4,8 +4,9 @@
 // y lo otro se ve en la lista sin sumar. Si es seguro se une solo; si hay duda, se pregunta (shared/preguntas.ts).
 import { COMPRA_POR_COMPRA, descontarCompras, esCompraConTarjeta } from "./compras-tarjeta";
 import { inCycle, type Cobro } from "./cobro";
+import { descontarDevoluciones, sinCompartir } from "./compartidos";
 import type { FixedRowView } from "./fijos";
-import { esSeguro, type Movement } from "./movimientos";
+import { esSeguro, plenoDe, type Movement } from "./movimientos";
 import { findProvider } from "./providers";
 import type { CardStatement, CreditCard } from "./tarjetas";
 
@@ -30,7 +31,7 @@ const nombra = (fijo: string, texto: string) => limpio(fijo).split(/[^a-z0-9]+/)
 
 // Lo que pudo pagar un fijo: un gasto que avisó un banco o una billetera, que no sea ya de otra cosa.
 const esSuelto = (item: Movement) => item.type === "gasto" && Boolean(findProvider(item.source)) && !item.fijoDe && !item.pagoDe && !item.propio && !item.excluded && item.pagoCon !== NINGUNO && item.category !== "ahorro" && esSeguro(item);
-const opcionDeMovimiento = (item: Movement): OpcionDePago => ({ clave: "mov:" + item.id, monto: item.amount, fecha: item.date, texto: item.description, tarjeta: null });
+const opcionDeMovimiento = (item: Movement): OpcionDePago => ({ clave: "mov:" + item.id, monto: plenoDe(item), fecha: item.date, texto: item.description, tarjeta: null });
 
 // Los consumos de cada resumen. Las tarjetas que avisan cada compra ya entraron por mail: esas líneas no se miran.
 function lineasDe(statements: CardStatement[], cards: Tarjeta[], movements: Movement[]): OpcionDePago[] {
@@ -59,7 +60,8 @@ function parecido(fijo: { nombre: string; monto: number; fecha: string }, opcion
   return diferencia <= fijo.monto * PARECIDO && lejos <= CERCA ? 1 : 0;
 }
 
-const comoEstaba = (item: Movement): Movement => (item.mismoQue || item.unido ? { ...item, amount: item.unido?.monto ?? item.amount, mismoQue: null, unido: null } : item);
+const sinUnir = (item: Movement): Movement => (item.mismoQue || item.unido ? { ...item, amount: item.unido?.monto ?? item.amount, mismoQue: null, unido: null } : item);
+const comoEstaba = (item: Movement) => sinUnir(sinCompartir(item));
 
 function resolver(movements: Movement[], cards: Tarjeta[], statements: CardStatement[]) {
   const fijos = movements.filter((item) => item.fijoDe && item.type === "gasto" && !item.excluded && item.amount > 0);
@@ -105,9 +107,14 @@ function resolver(movements: Movement[], cards: Tarjeta[], statements: CardState
   return { enlaces, dudas };
 }
 
-// La lista como se muestra y como suma: compras con tarjeta descontadas del resumen y cada pago una sola vez.
+// La lista como se muestra y como suma: compras con tarjeta descontadas del resumen, cada pago una sola vez y los gastos compartidos sin lo que devolvieron.
 // Se le puede pasar una lista que ya pasó por acá: vuelve a empezar de cero.
-export function ordenarPagos(todos: Movement[], cards: Tarjeta[], statements: CardStatement[]): Movement[] {
+// cobro: cuándo empieza el mes de la persona (lo que devuelven se descuenta solo si es del mismo mes que el gasto).
+export function ordenarPagos(todos: Movement[], cards: Tarjeta[], statements: CardStatement[], cobro?: Cobro | null): Movement[] {
+  return descontarDevoluciones(unaSolaVez(todos, cards, statements), cobro);
+}
+
+function unaSolaVez(todos: Movement[], cards: Tarjeta[], statements: CardStatement[]): Movement[] {
   const movements = descontarCompras(todos.map(comoEstaba), cards);
   const { enlaces } = resolver(movements, cards, statements);
   if (enlaces.size === 0) return movements;
@@ -140,7 +147,7 @@ export function dudasDePago(todos: Movement[], cards: Tarjeta[], statements: Car
 export function pendientesConPago(movements: Movement[], rows: FixedRowView[], month: string, cobro?: Cobro | null): PendienteConPago[] {
   const sueltos = movements.filter((item) => esSuelto(item) && !item.mismoQue && inCycle(item.date, month, cobro));
   return rows.filter((row) => !row.paid && row.amount > 0).flatMap((row) => {
-    const opciones = sueltos.filter((item) => Math.abs(item.amount - row.amount) < 1 || (Math.abs(item.amount - row.amount) <= row.amount * CON_NOMBRE && nombra(row.item.name, item.description))).slice(0, 3).map(opcionDeMovimiento);
+    const opciones = sueltos.filter((item) => Math.abs(plenoDe(item) - row.amount) < 1 || (Math.abs(plenoDe(item) - row.amount) <= row.amount * CON_NOMBRE && nombra(row.item.name, item.description))).slice(0, 3).map(opcionDeMovimiento);
     return opciones.length > 0 ? [{ row, opciones }] : [];
   });
 }

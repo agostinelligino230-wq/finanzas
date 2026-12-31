@@ -2,7 +2,7 @@
 // así que el pago del resumen solo suma lo que no había entrado. Se calcula al mostrar y corrige también los pagos viejos:
 // en la base queda guardado lo que se pagó de verdad.
 import { money, monthsBetween, shiftMonth } from "./format";
-import { counts, esSeguro, type Movement } from "./movimientos";
+import { counts, esSeguro, plenoDe, type Movement } from "./movimientos";
 import type { CreditCard } from "./tarjetas";
 
 export const COMPRA_POR_COMPRA = ["naranjax"];
@@ -30,7 +30,7 @@ function repartir(compras: Movement[], dueDay: number | null, pagos: Pago[]) {
     for (const compra of compras) {
       const cuotas = cuotasDe(compra);
       const cuota = monthsBetween(primerResumen(compra.date, dueDay), month) + 1;
-      if (cuota >= 1 && cuota <= cuotas) resto += compra.amount / cuotas;
+      if (cuota >= 1 && cuota <= cuotas) resto += plenoDe(compra) / cuotas;
     }
     for (const pago of pagos.filter((entry) => entry.month === month)) {
       const parte = Math.min(pago.amount, Math.round(resto * 100) / 100);
@@ -42,7 +42,7 @@ function repartir(compras: Movement[], dueDay: number | null, pagos: Pago[]) {
 }
 
 const grupos = (tarjetas: Tarjeta[]) => COMPRA_POR_COMPRA.map((provider) => ({ provider, cards: tarjetas.filter((card) => card.provider === provider) })).filter((grupo) => grupo.cards.length > 0);
-const total = (item: Movement) => item.amount + (item.yaSumado ?? 0); // Sirve igual si la lista ya pasó por acá.
+const total = plenoDe; // Sirve igual si la lista ya pasó por acá.
 const pagosDe = (movements: Movement[], cards: Tarjeta[]): Pago[] => movements.flatMap((item) => (item.pagoDe && counts(item) && cards.some((card) => card.id === item.pagoDe!.cardId) ? [{ id: item.id, month: item.pagoDe.month, amount: total(item) }] : []));
 
 // La lista de movimientos con cada pago de resumen sumando solo la diferencia.
@@ -64,7 +64,7 @@ export const fijosDelResumen = (movements: Movement[], cardId: string, month: st
 
 // De un resumen de «amount», cuánto ya está sumado: compra por compra y en los fijos (esté pagado o todavía no).
 export function yaSumadoDelResumen(movements: Movement[], tarjetas: Tarjeta[], cardId: string, month: string, amount: number) {
-  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + item.amount, 0);
+  const fijos = fijosDelResumen(movements, cardId, month).reduce((sum, item) => sum + plenoDe(item), 0);
   return Math.max(0, Math.min(amount, yaCompraPorCompra(movements, tarjetas, cardId, month, amount) + fijos));
 }
 

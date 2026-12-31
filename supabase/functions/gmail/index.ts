@@ -7,7 +7,7 @@
 //                        volver a leer el mail de un movimiento ({accion:"releer", movimiento}),
 //                        volver a leer todo Gmail, los últimos 60 días ({accion:"releer-todo"})
 //                        o desconectar Gmail ({accion:"desconectar"}).
-// POST (con X-Cron-Secret) → lo llama el programador diario: actualiza las cuentas que hace más de 20 horas no se leen
+// POST (con X-Cron-Secret) → lo llama el programador diario: actualiza las cuentas que hace más de 3 horas no se leen
 //                        y renueva el aviso al instante (vence a los 7 días). Es la red de seguridad de gmail-push.
 // POST sin sesión ni clave → 401: nadie de afuera puede disparar la lectura de las cuentas.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -18,6 +18,7 @@ import { buscarDesde } from "../_shared/arranque.ts";
 import { BUSQUEDA, LEIDOS_POR_MAIL } from "../_shared/lectores/mail.ts";
 import { avisoDeMail, cotizacionPorDia, leerAviso, procesarAviso, type Leido } from "../_shared/lectores/procesar.ts";
 import type { Resumen } from "../_shared/lectores/tipos.ts";
+import { guardarResumenes } from "../_shared/resumenes.ts";
 import { day } from "../_shared/lectores/texto.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -139,8 +140,8 @@ async function syncRequest(req: Request) {
   }
   // Programador diario: solo con la clave secreta. Sin sesión ni clave no se lee ninguna cuenta.
   if (!CRON_SECRET || !sameText(req.headers.get("X-Cron-Secret") ?? "", CRON_SECRET)) return json({ error: "No autorizado" }, 401);
-  // Solo las cuentas que hace más de 20 horas no se leen.
-  const limit = new Date(Date.now() - 20 * 3600 * 1000).toISOString();
+  // Las que se leyeron recién no hace falta. Con un tope más largo, tocar «Actualizar ahora» a la tarde dejaba sin lectura al día siguiente.
+  const limit = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
   const { data: rows } = await admin.from("gmail_links").select("*").or("last_sync_at.is.null,last_sync_at.lt." + limit);
   const results = [];
   for (const row of (rows ?? []) as Link[]) {
@@ -163,7 +164,7 @@ async function syncLink(link: Link, options: { days?: number; releer?: boolean }
     return { error: "permiso" };
   }
   const { added, fixed, statements, mails } = await readMails(access, link, window, options.releer ?? false);
-  const saved = await saveStatements(link.user_id, statements);
+  const saved = await guardarResumenes(admin, link.user_id, statements);
   await renewWatch(access, link);
   // Resúmenes de tarjeta en PDF: se anotan los nuevos y se analizan solos los que autorizaste.
   let tarjetas = 0;
@@ -330,23 +331,6 @@ async function disconnect(link: Link) {
 
 // ---------- Resúmenes que llegan en el cuerpo del mail ----------
 
-async function saveStatements(userId: string, statements: Statement[]) {
-  let count = 0;
-  for (const item of statements) {
-    let { data: card } = await admin.from("credit_cards").select("id").eq("user_id", userId).or("provider.eq." + item.provider + ",name.ilike." + item.card.slice(0, 3) + "%").order("created_at").limit(1).maybeSingle();
-    if (!card) {
-      const created = await admin.from("credit_cards").insert({ user_id: userId, name: item.card, color: item.color, provider: item.provider }).select("id").single();
-      card = created.data;
-    }
-    if (!card) continue;
-    // Si ya se leyó el PDF de ese mes, manda el PDF (tiene el detalle completo).
-    const { data: fromPdf } = await admin.from("card_statements").select("id").eq("card_id", card.id).eq("month", item.month).eq("source", "pdf").maybeSingle();
-    if (fromPdf) continue;
-    const { error } = await admin.from("card_statements").upsert({ user_id: userId, card_id: card.id, month: item.month, total: item.total, total_usd: item.total_usd, due_date: item.due_date, source: "gmail" }, { onConflict: "card_id,month" });
-    if (!error) count++;
-  }
-  return count;
-}
 // ---------- Resúmenes de tarjeta en PDF ----------
 // Se arma el texto del PDF renglón por renglón (respetando columnas) y se buscan:
 // vencimiento, cierre, total a pagar (pesos y dólares), pago mínimo, consumos y cuotas.

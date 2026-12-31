@@ -1,6 +1,7 @@
 // Lo que la app no puede saber sola: se pregunta de a una cosa, con un toque, y la respuesta queda guardada.
 // Acá se decide qué preguntar, con qué palabras y qué se guarda; cada app solo lo muestra y lo guarda con su cliente.
 import { cycleRange, type Cobro } from "./cobro";
+import { preguntasDeCompartidos } from "./compartidos";
 import type { FixedRowView } from "./fijos";
 import { diaCorto, elDia, money } from "./format";
 import { counts, type Movement } from "./movimientos";
@@ -24,6 +25,12 @@ const haceDias = (day: string, count: number) => new Date(Date.parse(day) - coun
 const cuando = (day: string | null) => (day ? diaCorto(day).toLowerCase() : "");
 const conMonto = (opcion: OpcionDePago) => [money(opcion.monto), cuando(opcion.fecha)].filter(Boolean).join(" · ");
 
+const arranqueDe = (cobro?: Cobro | null) => (cobro?.reinicio ? cycleRange(cobro.reinicio.month, cobro).from : null);
+const desdeCuando = (today: string, cobro?: Cobro | null) => { const arranque = arranqueDe(cobro); return [haceDias(today, DIAS), ...(arranque ? [haceDias(arranque, DIAS_ANTES)] : [])].sort().at(-1)!; };
+
+// Recién entró plata que parece una devolución: en Inicio va antes que la invitación a empezar de cero.
+export const hayCompartidos = (movements: Movement[], today: string, cobro?: Cobro | null) => preguntasDeCompartidos(movements, today, desdeCuando(today, cobro)).length > 0;
+
 export type DatosDePreguntas = {
   movements: Movement[]; // La lista ya ordenada (ordenarPagos).
   rows: FixedRowView[]; month: string; // Los fijos del mes en curso, sin los que van adentro de un resumen.
@@ -32,8 +39,8 @@ export type DatosDePreguntas = {
 
 export function preguntasDe({ movements, rows, month, cards, statements, cuentas, cobraEn, cobro, today }: DatosDePreguntas): Pregunta[] {
   // Si empezó de cero, lo de antes ya no cambia nada: solo importa el sueldo que se pasó unos días antes de ese mes.
-  const arranque = cobro?.reinicio ? cycleRange(cobro.reinicio.month, cobro).from : null;
-  const desde = [haceDias(today, DIAS), ...(arranque ? [haceDias(arranque, DIAS_ANTES)] : [])].sort().at(-1)!;
+  const arranque = arranqueDe(cobro);
+  const desde = desdeCuando(today, cobro);
 
   // 1) ¿Lo que pasaste desde esa cuenta es tu sueldo? Solo si la app nunca vio entrar plata ahí: si la vio, ya está contada.
   const pases = movements.filter((item) => item.propio && diaDe(item.createdAt) >= desde);
@@ -82,7 +89,10 @@ export function preguntasDe({ movements, rows, month, cards, statements, cuentas
     }];
   });
 
-  return [...sueldos, ...pagos, ...pendientes, ...destinos];
+  // 5) Lo que entró, ¿es la parte de otro en un gasto compartido? Va primero: recién entró y cambia lo que queda.
+  const compartidos = preguntasDeCompartidos(movements, today, desde);
+
+  return [...compartidos, ...sueldos, ...pagos, ...pendientes, ...destinos];
 }
 
 // Un pase propio que en realidad es plata que entró (el sueldo), y volver atrás.

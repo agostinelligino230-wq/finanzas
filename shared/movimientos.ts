@@ -24,14 +24,16 @@ export type Movement = {
   pagoDe: { cardId: string; month: string } | null; // Es el pago del resumen de una tarjeta.
   yaSumado: number; // De ese pago, lo que ya estaba sumado (compras y fijos): «amount» es solo la diferencia (ver shared/compras-tarjeta.ts).
   fijoDe: { fixedId: string; month: string } | null; // Es el pago de un gasto fijo, marcado en la app.
-  pagoCon: string | null; // Lo que contestó la persona sobre ese pago: «mov:<id>», «linea:<…>» o NINGUNO (ver shared/un-pago.ts).
+  pagoCon: string | null; // Lo que contestó la persona: en un fijo, con qué se pagó («mov:<id>», «linea:<…>» o NINGUNO, ver shared/un-pago.ts); en un ingreso, qué gasto le devolvieron.
   mismoQue: { id: string; nombre: string } | null; // Es el pago de ese fijo, que ya suma: este no suma otra vez (se calcula al mostrar).
   unido: { clave: string; texto: string; monto: number; tarjeta: { cardId: string; month: string } | null } | null; // En el fijo: con qué se pagó (se calcula al mostrar). monto: el que tenía cargado.
+  compartido?: { descontado: number; partes: { id: string; nombre: string; monto: number; fecha: string }[] } | null; // En un gasto: lo que le devolvieron (se calcula al mostrar, shared/compartidos.ts). «amount» ya es lo que puso la persona.
+  devuelve?: { id: string; nombre: string; monto: number; todo: boolean } | null; // En lo que entró: de qué gasto es. todo: se descontó entero y no suma como ingreso.
   propio: boolean; // Pase entre cuentas propias que avisó el banco.
   revisado: boolean; // La persona ya dijo para qué fue (ver shared/repaso.ts).
   cuenta: string | null; // En un pase propio, a qué cuenta entró. En lo cargado a mano, de qué cuenta salió. En lo separado para ahorrar, en cuál está. null: no se sabe.
 };
-export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null; source?: string | null; account?: string | null; excluded?: boolean };
+export type NewMovement = { description: string; amount: number; category: string; date: string; type: MovementType; paid: boolean; currency?: Currency; original?: number | null; rate?: number | null; source?: string | null; account?: string | null; excluded?: boolean; pagoCon?: string | null };
 export type MovementRow = {
   id: string; description: string; amount: number | string; category: string; movement_type: MovementType; movement_date: string; paid: boolean; created_at: string;
   currency?: string | null; original_amount?: number | string | null; exchange_rate?: number | string | null; source?: string | null; external_id?: string | null;
@@ -73,7 +75,7 @@ export const fromRow = (row: MovementRow): Movement => ({
   readByAI: (row.incoming_notices ?? []).some((notice) => notice.parser === "ai") && !(row.incoming_notices ?? []).some((notice) => notice.parser === "rule"),
   fromMail: (row.incoming_notices ?? []).some((notice) => notice.channel === "mail") || (row.external_id ?? "").startsWith("mail:"),
   note: row.note ?? null, photoPath: row.photo_path ?? null, opRef: row.op_ref ?? null, counterpartyName: row.counterparty_name ?? null, counterpartyRef: row.counterparty_ref ?? null, excluded: Boolean(row.excluded), pagoDe: pagoDe(row.external_id), yaSumado: 0,
-  fijoDe: fijoDe(row.external_id), pagoCon: row.paid_via ?? null, mismoQue: null, unido: null, propio: Boolean(row.own_transfer), revisado: Boolean(row.reviewed_at), cuenta: row.account ?? null,
+  fijoDe: fijoDe(row.external_id), pagoCon: row.paid_via ?? null, mismoQue: null, unido: null, compartido: null, devuelve: null, propio: Boolean(row.own_transfer), revisado: Boolean(row.reviewed_at), cuenta: row.account ?? null,
   place: { lat: row.lat ?? null, lng: row.lng ?? null, accuracy: row.accuracy_m ?? null, name: row.place_name ?? null, address: row.place_address ?? null, at: row.located_at ?? null },
 });
 
@@ -105,10 +107,13 @@ export function rereadText(result: { movimientos?: number; corregidos?: number }
 // Lo marcado «no es un gasto» tampoco suma, pero sigue en la lista para poder deshacerlo.
 // Lo que es el pago de un fijo que ya suma, lo mismo: se ve, y no cuenta dos veces.
 export const esSeguro = (item: Movement) => item.trust !== "doubtful" || item.confirmedAt !== null;
-export const counts = (item: Movement) => !item.excluded && !item.mismoQue && esSeguro(item);
+// Lo que vuelve de un gasto compartido tampoco es un ingreso: ya se descontó de ese gasto.
+export const counts = (item: Movement) => !item.excluded && !item.mismoQue && !item.devuelve?.todo && esSeguro(item);
+// Lo que entró o salió de verdad, aunque «amount» sea solo la parte que suma.
+export const plenoDe = (item: Movement) => Math.round((item.amount + (item.yaSumado ?? 0) + (item.compartido?.descontado ?? 0) + (item.devuelve && !item.devuelve.todo ? item.devuelve.monto : 0)) * 100) / 100;
 export const needsReview = (item: Movement) => !item.excluded && !item.mismoQue && !esSeguro(item);
 // En la lista, por qué algo no suma (o que falta pagarlo). Vacío si suma como siempre.
-export const notaCorta = (item: Movement) => (item.mismoQue ? "Pago de " + item.mismoQue.nombre : item.excluded ? (item.propio ? "Pase entre tus cuentas" : esReserva(item) ? "Ya lo tenías" : "No cuenta") : item.type === "gasto" && !item.paid ? "Pendiente" : "");
+export const notaCorta = (item: Movement) => (item.mismoQue ? "Pago de " + item.mismoQue.nombre : item.excluded ? (item.propio ? "Pase entre tus cuentas" : esReserva(item) ? "Ya lo tenías" : "No cuenta") : item.devuelve ? "Devolución de " + item.devuelve.nombre : item.compartido ? "Compartido" : item.type === "gasto" && !item.paid ? "Pendiente" : "");
 // ---------- Ahorro ----------
 // Lo que se separó y sigue en la cuenta: lo anota la persona desde «Separar para ahorrar». Volver a usarlo es lo mismo, pero como ingreso.
 // Con excluded es lo que ya tenía ahorrado al empezar de cero: está en lo ahorrado, pero no sale de lo que entró en ningún mes.
@@ -123,7 +128,9 @@ export const esReserva = (item: Pick<Movement, "source">) => item.source === RES
 export const aporteDe = (item: Pick<Movement, "type" | "amount">) => (item.type === "gasto" ? item.amount : -item.amount);
 // Lo que se muestra tachado. Lo que ya tenía ahorrado no suma en el mes, pero la plata está: va como siempre.
 export const noSuma = (item: Movement) => (item.excluded && !esReserva(item)) || Boolean(item.mismoQue);
-export const isListed = (item: Movement) => counts(item) || item.excluded || Boolean(item.mismoQue);
+// Con el monto apagado: lo que no suma y lo que ya se descontó de un gasto compartido.
+export const apagado = (item: Movement) => noSuma(item) || Boolean(item.devuelve?.todo);
+export const isListed = (item: Movement) => counts(item) || item.excluded || Boolean(item.mismoQue || item.devuelve);
 
 // De dónde se leyó, para el detalle: «Mail y aviso del celular», «Carga manual»…
 export function readFrom(item: Movement) {

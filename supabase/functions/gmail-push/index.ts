@@ -10,6 +10,8 @@ import { accessToken, addedSince, fullMail, mailHeaders, search } from "../_shar
 import { BUSQUEDA } from "../_shared/lectores/mail.ts";
 import { entidadPorDominio } from "../_shared/lectores/entidades.ts";
 import { avisoDeMail, cotizacionPorDia, procesarAviso } from "../_shared/lectores/procesar.ts";
+import { guardarResumenes } from "../_shared/resumenes.ts";
+import type { Mail } from "../_shared/gmail.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -71,6 +73,11 @@ async function processLink(link: Link, notified: string): Promise<"ok" | "busy">
       return "ok";
     }
     const ctx = { userId: link.user_id, nombre: link.name, proveedores: link.providers ?? [], cotizacion: cotizacionPorDia() };
+    // Un resumen de tarjeta no es un movimiento: se guarda aparte.
+    const leer = async (mail: Mail) => {
+      const { resumen } = await procesarAviso(admin, avisoDeMail(mail), ctx);
+      if (resumen) await guardarResumenes(admin, link.user_id, [resumen]);
+    };
     if (!link.history_id) {
       next = notified || null; // Primera vez: desde acá en adelante.
       return "ok";
@@ -78,7 +85,7 @@ async function processLink(link: Link, notified: string): Promise<"ok" | "busy">
     const added = await addedSince(access, link.history_id);
     if (added === null) {
       // El historial venció (Gmail lo guarda unos días): se releen los últimos 3 días con la búsqueda de siempre.
-      for (const mail of await search(access, BUSQUEDA, 3, 100)) await procesarAviso(admin, avisoDeMail(mail), ctx);
+      for (const mail of await search(access, BUSQUEDA, 3, 100)) await leer(mail);
       next = notified || null;
       return "ok";
     }
@@ -86,7 +93,7 @@ async function processLink(link: Link, notified: string): Promise<"ok" | "busy">
       const head = await mailHeaders(access, id);
       if (!head || !entidadPorDominio(head.from, ctx.proveedores)) continue; // No es de un banco: no se lee ni se guarda.
       const mail = await fullMail(access, id);
-      if (mail) await procesarAviso(admin, avisoDeMail(mail), ctx);
+      if (mail) await leer(mail);
     }
     next = added.historyId;
     return "ok";

@@ -9,7 +9,7 @@ import MovementRow from "./MovementRow";
 import { findCategory, useCategories, type Category } from "../lib/categories";
 import { money, monthLabel, shiftMonth, timeLabel } from "../lib/format";
 import { currentCycle, cycleText, inCycle } from "../../shared/cobro";
-import { counts, esAhorro, useMovements, type Movement } from "../lib/movements";
+import { counts, esAhorro, plenoDe, useMovements, type Movement } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { ReviewCard } from "./ReviewCard";
 import { useMes } from "../lib/mes";
@@ -27,7 +27,9 @@ function downloadCsv(rows: Movement[], categories: Category[], fileName: string)
   const header = ["Fecha", "Hora", "Tipo", "Categoría", "Detalle", "Monto (pesos)", "Estado", "Moneda original", "Monto original", "Cotización"];
   const lines = rows.map((item) => {
     const category = findCategory(categories, item.type, item.category);
-    return [item.date, timeLabel(item.createdAt), esAhorro(item) ? "Ahorro" : item.type === "gasto" ? "Gasto" : "Ingreso", category.name, item.description, item.type === "gasto" ? -item.amount : item.amount, esAhorro(item) ? (item.type === "gasto" ? "Separado" : "Vuelto a usar") : item.type === "gasto" ? (item.paid ? "Pagado" : "Pendiente") : "Cobrado", item.currency, item.original ?? "", item.rate ?? ""].map(csvCell).join(";");
+    // Un gasto compartido va entero y su devolución aparte: así la suma de la planilla da lo que salió y entró de verdad.
+    const monto = Math.round((plenoDe(item) - item.yaSumado) * 100) / 100;
+    return [item.date, timeLabel(item.createdAt), esAhorro(item) ? "Ahorro" : item.type === "gasto" ? "Gasto" : "Ingreso", category.name, item.description, item.type === "gasto" ? -monto : monto, esAhorro(item) ? (item.type === "gasto" ? "Separado" : "Vuelto a usar") : item.type === "gasto" ? (item.paid ? "Pagado" : "Pendiente") : "Cobrado", item.currency, item.original ?? "", item.rate ?? ""].map(csvCell).join(";");
   });
   const blob = new Blob(["﻿" + [header.join(";"), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthGate";
 import Cara from "./Cara";
+import CompartidoSheet from "./CompartidoSheet";
 import MovementDetail from "./MovementDetail";
 import MovementRow from "./MovementRow";
 import { ProviderIcon } from "./sheets";
@@ -12,6 +13,7 @@ import { money, todayISO } from "../lib/format";
 import { useMovements, type Movement } from "../lib/movements";
 import { usePayees } from "../lib/payees";
 import { findProvider } from "../lib/providers";
+import { COMPARTIDO, gastosDe } from "../../shared/compartidos";
 import type { CambioDeMovimiento } from "../../shared/preguntas";
 import { categoriasPara, desordenar, detalleDelRepaso, esUnPase, ordenadosSolos, ordenarEn, porOrdenar, tituloDelRepaso } from "../../shared/repaso";
 
@@ -28,6 +30,7 @@ export default function RepasoPage() {
   const [todas, setTodas] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [compartido, setCompartido] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const today = todayISO();
   const { lista } = useMemo(() => porOrdenar(all, today, cobro), [all, today, cobro]);
@@ -68,6 +71,7 @@ export default function RepasoPage() {
             <div className="mt-2 grid grid-cols-2 gap-2.5 text-sm font-semibold">
               <button type="button" disabled={busy} onClick={() => elegir(null)} className="toca min-h-12 rounded-xl border border-[var(--border)] px-3 py-2 leading-5">Dejarlo así</button>
               <button type="button" disabled={busy} onClick={pase} className="toca min-h-12 rounded-xl border border-[var(--border)] px-3 py-2 leading-5">Es un pase entre mis cuentas</button>
+              {item.type === "ingreso" && gastosDe(item, all).length > 0 && <button type="button" disabled={busy} onClick={() => setCompartido(true)} className="toca col-span-2 min-h-12 rounded-xl border border-[var(--border)] px-3 py-2 leading-5">{COMPARTIDO.botonIngreso}</button>}
             </div>
             <p className="mt-4 text-sm text-[var(--muted)]">{lista.length === 1 ? "Es el último." : lista.length === 2 ? "Queda 1 más." : "Quedan " + (lista.length - 1) + " más."}</p>
           </section>
@@ -88,6 +92,7 @@ export default function RepasoPage() {
           <div className="mt-2 divide-y divide-[var(--border)] border-t border-[var(--border)]">{solos.map((entry) => <MovementRow key={entry.id} item={entry} categories={categories} payees={payees.payees} onOpen={() => setDetail(entry.id)} />)}</div>
         </Seccion>
       )}
+      {compartido && item && <CompartidoSheet item={item} data={data} onClose={() => setCompartido(false)} />}
       {abierto && <MovementDetail key={abierto.id + abierto.type} item={abierto} categories={categories} data={data} payees={payees} onClose={() => setDetail(null)} />}
     </div>
   );

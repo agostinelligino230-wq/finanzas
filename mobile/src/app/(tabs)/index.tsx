@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View, useWindowDimensions } from "react-n
 import { Text } from "../../components/Texto";
 import { router } from "expo-router";
 import { monthLabel, money, shiftMonth, todayISO } from "../../../../shared/format";
+import { hayCompartidos } from "../../../../shared/preguntas";
 import { ingresosEnOtraMoneda, textoEnOtraMoneda } from "../../../../shared/cambio";
 import { currentCycle, cycleText } from "../../../../shared/cobro";
 import { findCategory } from "../../../../shared/categorias";
@@ -157,7 +158,7 @@ export default function Home() {
       </View>
 
       <ErrorBox message={data.error} onRetry={data.reload} />
-      {enCurso ? <ReinicioEnInicio month={reinicio} venia={reinicio !== null && veniaDeAntes(data.movements, reinicio, cobro)}><PreguntaEnInicio userId={userId} month={month} saldos={saldos} /></ReinicioEnInicio> : null}
+      {enCurso ? <ReinicioEnInicio month={hayCompartidos(data.all, todayISO(), cobro) ? null : reinicio} venia={reinicio !== null && veniaDeAntes(data.movements, reinicio, cobro)}><PreguntaEnInicio userId={userId} month={month} saldos={saldos} /></ReinicioEnInicio> : null}
       {repaso.lista.length > 0 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push("/repaso")} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
           <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{textoEnInicio(repaso.lista.length, repaso.deHoy)}</T><Text style={{ fontSize: 16, fontWeight: "600", color: colors.primaryText }}>Ordenar</Text>
